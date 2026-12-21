@@ -1,5 +1,7 @@
 # 1.2.1-rc.2 — native terminal savings candidate
 
+Subsequent Director-authorized local installation and continuously updated usage accounting are documented in [RC2 live deployment and monitoring](RC2-LIVE-MONITOR.md). The following acceptance evidence describes the pre-install candidate.
+
 **State:** local integration candidate, based on e75f030 (including the usage monitor) and preserving b32d0c1. The published and live adapter remains 1.2.0. The Director authorized implementation, full fidelity and fresh-session acceptance, with publication held. This candidate is separate from the public packaging lane.
 
 Candidate executable SHA-256 A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34. The normal Core installer was used only for a disposable fresh-session Codex home. No live profile or public release change occurred. [Portable verified totals](evidence/rc2-savings.json).

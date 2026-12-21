@@ -25,10 +25,27 @@ KNOWN_AUDIT = "01a29793-12f0-7673-bfed-dc8b13f517b3"
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,140}$")
 SAFE_LABEL = re.compile(r"^[A-Za-z0-9_. -]{1,80}$")
-NATIVE_HINT = re.compile(
-    r"^\[full output: & '(?:[^'\r\n]|'')+[/\\]rtk-codex\.exe' recall ([a-f0-9]{32}) --full\]\s*$",
-    re.M | re.I,
+NATIVE_HANDLE = r"& '(?:[^'\r\n]|'')+[/\\]rtk-codex\.exe' recall ([a-f0-9]{32})"
+NATIVE_INLINE = r"\[full output: " + NATIVE_HANDLE + r" --full\]"
+NATIVE_HINT = re.compile(r"^" + NATIVE_INLINE + r"[^\S\r\n]*\r?$", re.M | re.I)
+STDERR_HEADER_TEXT = ("@RTK-UNITTEST-1 Exact Python unittest stderr. @RTK-OK lists passing method names in order: "
+                      "NAME (CLASS.NAME) ... ok, with declared newline. @RTK-FILE keeps exact path and frame details. "
+                      "Use --find 'TEXT' or --grep REGEX for original lines. ")
+STDERR_HEADER = re.compile(r"^" + re.escape(STDERR_HEADER_TEXT) + NATIVE_INLINE + r"\r?$", re.M)
+STDERR_FOOTER = re.compile(r"^@RTK-END stderr " + NATIVE_INLINE + r"\r?$", re.M)
+SNAPSHOT_HEADER = re.compile(
+    r"^\[RTK snapshot (retained|UNCHANGED against prior verified snapshot \(stdout, stderr and exit match\)); "
+    r"(stdout|stderr); exit (-?\d+)\]\r?\n" + NATIVE_INLINE +
+    r"\r?\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery\.\r?$",
+    re.M,
 )
+SNAPSHOT_FOOTER = re.compile(r"^\[RTK snapshot stderr recovery\] " + NATIVE_INLINE + r"\r?$", re.M)
+PAGE_HEADER = re.compile(r"^Paged records ([0-9]{1,4})-([0-9]{1,4}) of ([0-9]{1,4}); keys \[.*\]; '-' unquoted = missing\r?$", re.M)
+TABLE_HEADER = re.compile(r"^(?:JSON array|NDJSON): ([0-9]{1,4}) rows; keys \[.*\]; '-' unquoted = missing\r?$", re.M)
+PAGE_NEXT = re.compile(r"^\[next rows: " + NATIVE_HANDLE + r" --table-(?:dict-)?page ([0-9]{1,4})\]\r?$", re.M | re.I)
+GENERAL_VIEW = re.compile(r"\[x[0-9]+\]|\[previous [0-9]+ lines x[0-9]+ total\]|"
+                          r"\[(?:Go package|Cargo) PASS:| ordered progress records; template|"
+                          r"\[Large terminal output: exact original retained for narrow recovery\]")
 LEGACY_HINT = re.compile(r"^\[full output: rtk recall ([a-f0-9]{16})\]\s*$", re.M | re.I)
 ANY_HINT = re.compile(r"\[full output:[^\r\n]*?\brecall\s+([a-f0-9]{16,32})\b", re.I)
 RECALL_CMD = re.compile(
@@ -39,13 +56,26 @@ TRUNCATED = re.compile(
     r"(?im)^(?:Warning: truncated output|Output truncated|\[.*?output (?:truncated|clipped)\]|Original token count:).*|…\s*\d+ tokens truncated|\.\.\.\s*\d+ tokens truncated"
 )
 FAILED_RECALL = re.compile(
-    r"(?im)RTK recall: (?:missing|invalid|ambiguous)|(?:rtk(?:-codex)?(?:\.exe)?)[^\r\n]{0,100}(?:not recognized|not found)|(?:Process exited with code|exit code:)\s*[1-9]\d*|[\"']exit_code[\"']\s*:\s*[1-9]\d*"
+    r"(?im)RTK recall: (?:missing|invalid|ambiguous)|(?:rtk(?:-codex)?(?:\.exe)?)[^\r\n]{0,100}(?:not recognized|not found)|(?:Process exited with code|exit code:)\s*[1-9]\d*|[\"']exit_code[\"']\s*:\s*[1-9]\d*|^No exact literal match\.?$|^table page row out of range|^invalid native recall entry"
 )
 JS_SHELL = re.compile(r"\btools\.(?:exec_command|shell_command)\s*\(")
-JS_CMD_LITERAL = re.compile(r"""\btools\.(?:exec_command|shell_command)\s*\(\s*\{\s*(?:cmd|command)\s*:\s*(?P<literal>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)""", re.S)
+JS_TOOL = re.compile(r"\btools\.[A-Za-z0-9_]+\s*\(")
+JS_STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)"""
+# Workdir, time and token bounds are often passed before cmd. Admit only
+# literal known options; computed variables/objects are not attributable.
+JS_PRE_OPTION = r"(?:(?:workdir|shell)\s*:\s*" + JS_STRING + r"|(?:yield_time_ms|max_output_tokens)\s*:\s*[0-9]+|(?:login|tty)\s*:\s*(?:true|false))\s*,\s*"
+JS_CMD_LITERAL = re.compile(r"\btools\.(?:exec_command|shell_command)\s*\(\s*\{\s*(?:" + JS_PRE_OPTION
+                            + r")*(?:cmd|command)\s*:\s*(?P<literal>" + JS_STRING + r")", re.S)
 PRODUCER = re.compile(
-    r"^(?:(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|typecheck|check)|(?:mvn|gradle|gradlew) (?:test|build)|ninja(?: -j \d+)?|make(?: (?:all|test|build|check))?|node --test|(?:python3? -m )?(?:pytest|unittest)|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild|git (?:log|status))(?:\s|$)",
+    r"^(?:(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|typecheck|check)|(?:mvn|gradle|gradlew) (?:test|build)|ninja(?: -j \d+)?|make(?: (?:all|test|build|check))?|node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild|git (?:log|status))(?:\s|$)",
     re.I,
+)
+JOB_ARG = r"""(?: (?:[a-zA-Z0-9_.][a-zA-Z0-9_./-]*|'[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*'|"[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*"|-q|-v|-vv|--(?:quiet|verbose|noEmit|runInBand|workspace|all-targets|release|locked|offline|no-build|no-restore)))*"""
+EXPLICIT_JOB = re.compile(
+    r"(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|typecheck|check)|(?:mvn|gradle|gradlew) (?:test|build)|"
+    r"ninja(?: -j [1-9][0-9]{0,2})?|make(?: (?:all|test|build|check))?|"
+    r"(?:node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|cargo (?:test|build|check|clippy)|"
+    r"go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild)" + JOB_ARG
 )
 USAGE_FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens", "total_tokens")
 
@@ -109,7 +139,7 @@ def literal_command(name: str, text: str):
     if name.lower().split("__")[-1] != "exec":
         return None
     # A single literal nested command excludes batch calls or computed JS.
-    if len(JS_SHELL.findall(text)) != 1:
+    if len(JS_SHELL.findall(text)) != 1 or len(JS_TOOL.findall(text)) != 1:
         return None
     match = JS_CMD_LITERAL.search(text)
     if not match:
@@ -162,19 +192,148 @@ def classify(name: str, text: str, command: str | None):
     return "tool/other", safe_label(leaf, "other")
 
 
-def actual_producer(command):
+def producer_mode(command):
+    """Identify literal producer intent. Specialized views require matching intent."""
     if not command:
-        return False
+        return None
     s = command.strip()
+    mode = "general"
+    explicit = re.search(r" # rtk-(stderr|pages|repeat|evidence)$", s)
+    if explicit:
+        mode = {"repeat": "snapshot", "evidence": "general"}.get(explicit[1], explicit[1])
+        s = s[:explicit.start()]
+        if any(ch in s for ch in "|&<>"):
+            return None
     # Literal automatic producer grammar is intentionally narrower than shell
     # syntax. Reject docs/read replay, raw mode, redirection and compound code.
-    if ("# raw" in s or any(ch in s for ch in "\r\n$;{}") or
+    if ("#" in s or any(ch in s for ch in "\r\n$;{}") or
             re.search(r"\b(?:Get-Content|Out-File|Write-Output|echo|cat)\b", s, re.I)):
-        return False
+        return None
+    if mode != "general":
+        git = mode == "snapshot" and re.fullmatch(r"git (?:status(?: --short| -s| --porcelain)?|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", s)
+        if git:
+            return mode
+        if re.search(r"secret|passwd|password|token|credential|auth|api[-_]?key|\.env|json|xml|junit|sarif|watch|reporter|interactive|\.pem", s, re.I):
+            return None
+        if EXPLICIT_JOB.fullmatch(s) or re.fullmatch(r"(?:node|python3?) [a-zA-Z0-9_.][a-zA-Z0-9_./-]*\.(?:js|cjs|mjs|py)", s):
+            return mode
+        return None
     if PRODUCER.match(s):
-        return True
+        if (not explicit and EXPLICIT_JOB.fullmatch(s) and re.match(r"^python3? (?:-B )?-m unittest ", s)
+                and any(arg in ("-v", "--verbose") for arg in s.split())
+                and not any(ch in s for ch in "|&<>")):
+            return "stderr"
+        return "general"
     # Explicit native filter/run command (not a recall or diagnostic mention).
-    return bool(re.match(r"""(?:&\s+)?(?:['"][^'"\r\n]*rtk-codex\.exe['"]|\S*rtk-codex\.exe)\s+(?:run|filter|git)\b""", s, re.I))
+    native = re.match(r"""(?:&\s+)?(?:['"][^'"\r\n]*rtk-codex\.exe['"]|\S*rtk-codex\.exe)\s+(.+)$""", s, re.I)
+    if not native:
+        return None
+    args = native[1]
+    if re.fullmatch(r"filter --table-(?:dict-)?pages", args):
+        return "pages"
+    if re.match(r"terminal (?:Stderr|Pages) -- \S", args):
+        return "stderr" if args.startswith("terminal Stderr") else "pages"
+    if re.match(r"snapshot [A-Za-z0-9_.:-]{1,128} -- \S", args):
+        return "snapshot"
+    return "general" if re.match(r"(?:run|filter|git)\b", args) else None
+
+
+def actual_producer(command):
+    return producer_mode(command) is not None
+
+
+def recovery_identity(command):
+    if not command:
+        return None, None
+    s = command.strip()
+    # A common status-propagating suffix is part of the same request, not
+    # another producer. Reject additional calls and computed shell input.
+    s = re.sub(r";\s*exit \$LASTEXITCODE\s*$", "", s, flags=re.I)
+    unquoted = re.sub(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"", "", s)
+    if re.search(r"[;\r\n|<>]|(?<!^)\s&\s", unquoted):
+        return None, None
+    m = RECALL_CMD.match(s)
+    if not m:
+        return None, None
+    tail = s[m.end():]
+    mode = "pages" if re.match(r"\s+--table-(?:dict-)?page(?:\s|$)", tail) else None
+    return m[1].lower(), mode
+
+
+def represented_originals(mode, body):
+    """Recognize exact emitted marker relationships, not arbitrary repeated hints.
+
+    Returns the represented stream IDs, and whether one possible companion
+    stream is absent. Distinct explicit snapshot labels can legitimately
+    represent identical bytes twice. Duplicate edge hints never do.
+    """
+    all_ids = [h.lower() for h in ANY_HINT.findall(body)]
+    stand = [h.lower() for h in NATIVE_HINT.findall(body)]
+    legacy = [h.lower() for h in LEGACY_HINT.findall(body)]
+    if not all_ids or not mode:
+        return None
+    if mode == "stderr":
+        head = STDERR_HEADER.findall(body)
+        foot = STDERR_FOOTER.findall(body)
+        if head or foot:
+            if (len(head) != 1 or foot != head or len(stand) > 1 or legacy
+                    or len(all_ids) != 2 + len(stand)):
+                return None
+            first = STDERR_HEADER.search(body)
+            last = STDERR_FOOTER.search(body)
+            if first.start() >= last.start():
+                return None
+            if stand:
+                # The actual final stdout view precedes final stderr
+                # presentation. Require its known native view marker too,
+                # rather than attributing an arbitrary copied recall line.
+                stdout_hint = NATIVE_HINT.search(body)
+                if stdout_hint.start() >= first.start() or not GENERAL_VIEW.search(body[:first.start()]):
+                    return None
+            # The single ordinary native stdout view, if present, follows
+            # the same separate-stream contract. Identical IDs without two
+            # explicit stream labels do not establish two originals.
+            ids = list(dict.fromkeys(stand + head))
+            return ids, len(ids) != 2
+        # Recognized stdout-only compression remains a valid lower bound.
+        if (len(stand) == len(all_ids) == 1 and not legacy and GENERAL_VIEW.search(body)
+                and "@RTK-UNITTEST-1" not in body and "@RTK-END stderr" not in body):
+            return stand, True
+        return None
+    if mode == "snapshot":
+        heads = SNAPSHOT_HEADER.findall(body)
+        tails = SNAPSHOT_FOOTER.findall(body)
+        if not heads or len(heads) > 2 or len({h[1] for h in heads}) != len(heads) or len({(h[0], h[2]) for h in heads}) != 1:
+            return None
+        ids = [h[3] for h in heads]
+        expected_tail = [h[3] for h in heads if h[0] == "retained" and h[1] == "stderr"]
+        if tails != expected_tail or stand != ids or legacy or len(all_ids) != len(ids) + len(tails):
+            return None
+        return ids, len(ids) != 2
+    if mode == "pages":
+        page = PAGE_HEADER.findall(body)
+        table = TABLE_HEADER.findall(body)
+        nxt = PAGE_NEXT.findall(body)
+        if len(stand) != 1 or len(all_ids) != 1 or legacy or len(page) + len(table) != 1:
+            return None
+        header = (PAGE_HEADER if page else TABLE_HEADER).search(body)
+        hint = NATIVE_HINT.search(body)
+        if not header.start() < hint.start() or (nxt and PAGE_NEXT.search(body).start() < hint.start()):
+            return None
+        if page:
+            start, end, total = map(int, page[0])
+            if start != 1 or not 1 <= end <= total <= 8192:
+                return None
+            if (end < total and nxt != [(stand[0], str(end + 1))]) or (end == total and nxt):
+                return None
+        elif nxt:
+            return None
+        # The page represents stdout; the other stream may be present.
+        return stand, True
+    if any(marker in body for marker in ("@RTK-UNITTEST-1", "@RTK-END stderr", "[RTK snapshot ", "Paged records ")):
+        return None
+    strict = stand + legacy
+    return (strict, False) if len(strict) == len(all_ids) == 1 else None
 
 
 def framed_text(block):
@@ -276,7 +435,8 @@ class SessionScanner:
             return
         project = safe_label(ntpath.basename(cwd.rstrip("/\\")))
         self.project = project
-        if project.lower() in ("rtk-codex", "go-ex", "session-audit", "session-stress", "v12-final-live"):
+        if project.lower() in ("rtk-codex", "go-ex", "session-audit", "session-stress", "v12-final-live",
+                               "rc2-worktree", "rc2-runtime", "rc2-validation", "rtk-performance"):
             self.scope = "rtk_audit"
 
     def row(self, kind, event, ordinal, suffix=""):
@@ -371,17 +531,18 @@ class SessionScanner:
                 text = json.dumps(text, ensure_ascii=False)
             command = literal_command(name, text)
             group, family = classify(name, text, command)
-            recovery = RECALL_CMD.findall(command or "")
-            recovery_hash = recovery[0].lower() if len(recovery) == 1 else None
+            recovery_hash, recovery_mode = recovery_identity(command)
             flags = []
             if recovery_hash:
                 flags.append("confirmed_recovery")
             elif re.search(r"\brecall\s+[a-f0-9]{16,32}\b", text, re.I):
                 flags.append("recovery_mention")
-            if actual_producer(command):
+            mode = producer_mode(command) if not recovery_hash else None
+            if mode:
                 flags.append("eligible_producer")
             self.calls[cid] = dict(tool=name, group=group, command_family=family, input_tokens=tokens(text),
-                                   command_hash=digest(name + "\0" + text), recovery_hash=recovery_hash, flags=flags)
+                                   command_hash=digest(name + "\0" + text), recovery_hash=recovery_hash, flags=flags,
+                                   rtk_mode=mode, recovery_mode=recovery_mode)
             return []
         if typ not in ("function_call_output", "custom_tool_call_output"):
             return []
@@ -398,34 +559,50 @@ class SessionScanner:
         flags = list(row["flags"])
         blocks, media = output_text(p.get("output"))
         text = "\n".join(blocks)
-        row.update(output_tokens=sum(tokens(b) for b in blocks), output_hash=digest(text) if blocks and not media else None,
-                   raw_tokens=None, view_tokens=None, savings_tokens=None, recall_hash=None, recovery_tokens=None)
+        row.update(accounting_schema=2, output_tokens=sum(tokens(b) for b in blocks), output_hash=digest(text) if blocks and not media else None,
+                   raw_tokens=None, view_tokens=None, savings_tokens=None, recall_hash=None, recall_hashes=[], recovery_tokens=None)
+        extracted = [framed_text(b)[0] for b in blocks]
+        body = "\n".join(extracted)
         if media:
             flags.append("nontext")
-        if TRUNCATED.search(text):
+        if TRUNCATED.search(text) or TRUNCATED.search(body):
             flags.append("truncated")
         if re.search(r'(?im)^Script running with cell ID|^Wall time:.*\n.*running with session ID|[\"\']session_id[\"\']\s*:\s*\d+', text):
             flags.append("partial_output")
         if row["recovery_hash"]:
             row["recovery_tokens"] = (row["input_tokens"] or 0) + row["output_tokens"]
-            if FAILED_RECALL.search(text):
+            if "partial_output" in flags or "nontext" in flags:
+                # Charge the observed portion, while making clear that a
+                # later poll or media payload may have an unobserved cost.
+                flags.append("incomplete_recovery_cost")
+            if FAILED_RECALL.search(text) or FAILED_RECALL.search(body):
                 flags.append("failed_recovery")
         else:
-            extracted = [framed_text(b)[0] for b in blocks]
-            all_hints = ANY_HINT.findall("\n".join(extracted))
-            native = [h.lower() for b in extracted for h in NATIVE_HINT.findall(b)]
-            legacy = [h.lower() for b in extracted for h in LEGACY_HINT.findall(b)]
-            strict = native + legacy
+            all_hints = ANY_HINT.findall(body)
             if all_hints:
-                if len(strict) != 1 or len(all_hints) != 1 or "eligible_producer" not in flags or "recovery_mention" in flags:
+                mode = row.get("rtk_mode") or ("general" if "eligible_producer" in flags else None)
+                attribution = (represented_originals(mode, body)
+                               if "eligible_producer" in flags and "recovery_mention" not in flags
+                               and (mode == "general" or sum(bool(x.strip()) for x in extracted) == 1) else None)
+                if attribution is None:
                     flags.append("ambiguous_hint")
                 else:
-                    hid = strict[0]
-                    row["recall_hash"] = hid
-                    if hid not in self.raw_cache:
-                        self.raw_cache[hid] = original_tokens(self.home, hid)
-                    raw, confidence = self.raw_cache[hid]
-                    flags.append(confidence)
+                    ids, partial = attribution
+                    row["recall_hashes"] = list(dict.fromkeys(ids))
+                    row["recall_hash"] = ids[0]
+                    row["rtk_mode"] = mode
+                    if partial:
+                        flags.append("partial_baseline")
+                    if len(ids) == 2:
+                        flags.append("multiple_streams")
+                    originals = []
+                    for hid in ids:
+                        if hid not in self.raw_cache:
+                            self.raw_cache[hid] = original_tokens(self.home, hid)
+                        raw, confidence = self.raw_cache[hid]
+                        originals.append(raw)
+                        flags.append(confidence)
+                    raw = sum(originals) if all(n is not None for n in originals) else None
                     row["raw_tokens"] = raw
                     # The original is exact/verified within its own store.
                     # Count the whole recorded result as view, conservatively

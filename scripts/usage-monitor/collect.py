@@ -17,7 +17,7 @@ import sys
 import time
 
 from scan import SessionScanner
-from report import build_report, render_markdown
+from report import build_report, deployment_info, render_markdown
 
 UTC = dt.timezone.utc
 MIB = 1024 * 1024
@@ -51,6 +51,21 @@ def write_atomic(path: pathlib.Path, content: str):
 
 def write_json(path, value):
     write_atomic(path, json.dumps(value, indent=2, ensure_ascii=False) + "\n")
+
+
+def read_deployment(state):
+    """Read only the optional local deployment identity, with a size bound."""
+    path = state / "deployment.json"
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None, path.exists() or path.is_symlink()
+        with path.open("rb") as handle:
+            data = handle.read(4097)
+        if len(data) > 4096:
+            return None, True
+        return deployment_info(json.loads(data)), True
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None, True
 
 
 @contextlib.contextmanager
@@ -231,6 +246,10 @@ def recall_coverage(home, db, cutoff):
         SELECT DISTINCT json_extract(record,'$.recall_hash') FROM events
         WHERE json_extract(record,'$.savings_tokens') IS NOT NULL
           AND json_extract(record,'$.recall_hash') IS NOT NULL
+        UNION
+        SELECT DISTINCT h.value FROM events, json_each(record,'$.recall_hashes') h
+        WHERE json_extract(record,'$.savings_tokens') IS NOT NULL
+          AND json_type(record,'$.recall_hashes')='array' AND h.type='text'
     """)}
     known=len(ids & matched)
     return {"native_entries":native,"legacy_entries":legacy,"entries_with_measured_view":known,"entries_without_measured_view":len(ids)-known}
@@ -274,12 +293,14 @@ def one_scan(home, state, report_dir, mirror_dir, days, initial_hours, max_mib, 
                 except Exception as exc:
                     failed.append({"source":path.stem[-36:],"error":type(exc).__name__})
             # Bound derived metadata only. No Codex or recall data is deleted.
+            retention_start = now-dt.timedelta(days=90)
             with db:
-                db.execute("DELETE FROM events WHERE timestamp<?",(stamp(now-dt.timedelta(days=90)),))
+                db.execute("DELETE FROM events WHERE timestamp<?",(stamp(retention_start),))
             local_now=now.astimezone()
             since=local_now.replace(hour=0,minute=0,second=0,microsecond=0)-dt.timedelta(days=days-1)
             count=db.execute("SELECT count(*) FROM events").fetchone()[0]
             earliest=db.execute("SELECT min(timestamp) FROM events").fetchone()[0]
+            deployment, deployment_present = read_deployment(state)
             meta={
                 "collector_started_at":stamp(started), "snapshot_at":stamp(now),
                 "scan_cutoff":stamp(cutoff), "requested_history_days":days,
@@ -291,10 +312,21 @@ def one_scan(home, state, report_dir, mirror_dir, days, initial_hours, max_mib, 
                 "historical_parse_errors":db.execute("SELECT COALESCE(sum(parse_errors),0) FROM sources").fetchone()[0],
                 "coverage_partial":completed<len(paths) or bool(failed) or invalid>0 or (db.execute("SELECT COALESCE(sum(parse_errors),0) FROM sources").fetchone()[0]>0) or (not configured and initial_hours<days*24),
                 "recall_inventory":recall_coverage(home,db,since),
+                "deployment_manifest_present":deployment_present,
+                "deployment_manifest_valid":deployment is not None,
+                "deployment":deployment,
+                "retention_start":stamp(retention_start),
                 "duration_seconds":round(time.monotonic()-start,3),
                 "note":"Observed local transcripts; first run prioritizes recent modified sessions; older active sessions are backfilled on later runs. No source log or recall contents are persisted by this collector."
             }
-            records=available_records(db,since)
+            # Preserve the rolling report while including all retained
+            # metadata in the post-deployment cohort. Existing cursors and
+            # schema remain intact; this is a read of derived records only.
+            records_since = since
+            if deployment:
+                deployed_at=dt.datetime.fromisoformat(deployment["deployed_at"])
+                records_since=min(since,max(deployed_at,retention_start))
+            records=available_records(db,records_since)
             result=build_report(records,local_now,since,meta)
             receipt=dict(meta,status="partial" if meta["coverage_partial"] else "ok")
             rendered=render_markdown(result)

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scan import SessionScanner, original_tokens, tokens
+from scan import SessionScanner, STDERR_HEADER_TEXT, original_tokens, tokens
 
 
 def ev(kind, p, ts="2026-12-21T12:00:00Z"):
@@ -44,6 +44,130 @@ class ScannerTests(unittest.TestCase):
     def pair(self, cid, cmd, output):
         self.scan.feed(call(cid, cmd), 2)
         return self.scan.feed(result(cid, output), 3)[0]
+
+    def code_pair(self, cid, cmd, view, **envelope):
+        src = 'text(await tools.exec_command({workdir:"C:/scratch",cmd:' + json.dumps(cmd) + '}))'
+        self.scan.feed(call(cid, src, custom=True), 2)
+        # Actual generated Codex validation uses an empty script envelope
+        # block followed by the JSON-wrapped shell result in another block.
+        metadata = {"type": "text", "text": "Script completed\nWall time 1 second\nOutput:\n"}
+        reply = {"type":"text", "text":json.dumps({"output":view, "exit_code":0, "wall_time_seconds":1, **envelope})}
+        return self.scan.feed(result(cid, [metadata, reply], custom=True), 3)[0]
+
+    @staticmethod
+    def stderr_view(hint):
+        return STDERR_HEADER_TEXT + hint + "\n@RTK-OK test.Fixture 2 LF\ntest_a\ntest_b\n@RTK-END stderr " + hint + "\n"
+
+    @staticmethod
+    def snapshot_view(stream, hint, unchanged=False, raw=""):
+        state = "UNCHANGED against prior verified snapshot (stdout, stderr and exit match)" if unchanged else "retained"
+        header = f"[RTK snapshot {state}; {stream}; exit 0]\n{hint}\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery.\n"
+        return header + raw + ("\n[RTK snapshot stderr recovery] " + hint + "\n" if stream == "stderr" and not unchanged else "")
+
+    def test_rc2_stderr_duplicate_and_distinct_stdout(self):
+        raw = "test method (module.Class.method) ... ok\r\n" * 300
+        h, hint = self.native(raw)
+        row = self.code_pair("st1", "python -B -m unittest -v test.test_textwrap", self.stderr_view(hint))
+        self.assertEqual(row["rtk_mode"], "stderr")
+        self.assertEqual(row["raw_tokens"], tokens(raw))
+        self.assertEqual(row["recall_hashes"], [h])
+        self.assertEqual(row["savings_tokens"], tokens(raw) - row["output_tokens"])
+        self.assertEqual(row["accounting_schema"], 2)
+        self.assertIn("partial_baseline", row["flags"])
+        out = "progress stdout\n" * 200
+        hout, hout_hint = self.native(out)
+        mixed = "stdout progress [x200]\n" + hout_hint + "\n" + self.stderr_view(hint)
+        row = self.pair("st2", "python emit.py # rtk-stderr", mixed)
+        self.assertEqual(row["raw_tokens"], tokens(raw) + tokens(out))
+        self.assertEqual(row["recall_hashes"], [hout, h])
+        self.assertIn("multiple_streams", row["flags"])
+        self.assertNotIn("partial_baseline", row["flags"])
+        same_hint = self.pair("st3", "npm test # rtk-stderr", "stdout progress [x200]\n" + hint + "\n" + self.stderr_view(hint))
+        self.assertEqual(same_hint["raw_tokens"], tokens(raw))
+        self.assertIn("partial_baseline", same_hint["flags"])
+        bad_footer = self.pair("st4", "npm test # rtk-stderr", self.stderr_view(hint).replace("@RTK-END stderr " + hint, "@RTK-END stderr " + hout_hint))
+        self.assertIsNone(bad_footer["savings_tokens"])
+        self.assertIn("ambiguous_hint", bad_footer["flags"])
+        foreign = self.pair("st5", "npm test", mixed)
+        self.assertIsNone(foreign["savings_tokens"])
+        self.assertIn("ambiguous_hint", foreign["flags"])
+        clipped = self.code_pair("st6", "python emit.py # rtk-stderr", "Warning: truncated output\n" + mixed)
+        self.assertIsNone(clipped["savings_tokens"])
+        self.assertIn("truncated", clipped["flags"])
+        (self.store / (h + ".gz")).write_bytes(b"corrupt")
+        self.scan.raw_cache.clear()
+        corrupt = self.pair("st7", "npm test # rtk-stderr", mixed)
+        self.assertIsNone(corrupt["raw_tokens"])
+        self.assertIsNone(corrupt["savings_tokens"])
+        self.assertIn("unverified_hint", corrupt["flags"])
+
+    def test_rc2_paged_initial_and_continuation_cost(self):
+        raw = json.dumps([{"repeated_column": str(n)} for n in range(140)])
+        h, hint = self.native(raw)
+        command_prefix = "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall " + h
+        view = "Paged records 1-47 of 140; keys [\"repeated_column\"]; '-' unquoted = missing\n" + "[\"value\"]\n" + hint + "\n[next rows: " + command_prefix + " --table-dict-page 48]\n"
+        row = self.code_pair("p1", "python producer.py # rtk-pages", view)
+        self.assertEqual(row["rtk_mode"], "pages")
+        self.assertEqual(row["raw_tokens"], tokens(raw))
+        self.assertEqual(row["recall_hashes"], [h])
+        self.assertIn("partial_baseline", row["flags"])
+        next_page = view.replace("1-47", "48-95").replace(" 48]", " 96]")
+        recovery = self.code_pair("p2", command_prefix + " --table-dict-page 48", next_page)
+        self.assertIsNone(recovery["raw_tokens"])
+        self.assertEqual(recovery["recovery_mode"], "pages")
+        self.assertEqual(recovery["recovery_tokens"], recovery["input_tokens"] + recovery["output_tokens"])
+        self.assertIsNone(recovery["savings_tokens"])
+        failed = self.code_pair("p3", command_prefix + " --table-page -1", "table page row out of range", exit_code=1)
+        self.assertIn("failed_recovery", failed["flags"])
+        self.assertEqual(failed["recovery_mode"], "pages")
+        self.assertGreater(failed["recovery_tokens"], 0)
+        bad_origin = self.pair("p4", "python producer.py # rtk-pages", next_page)
+        self.assertIsNone(bad_origin["savings_tokens"])
+        bad_next = self.pair("p5", "python producer.py # rtk-pages", view.replace(" 48]", " 49]"))
+        self.assertIsNone(bad_next["savings_tokens"])
+        whole = self.pair("p6", "python producer.py # rtk-pages", "JSON array: 140 rows; keys [\"repeated_column\"]; '-' unquoted = missing\n[\"x\"]\n" + hint)
+        self.assertEqual(whole["raw_tokens"], tokens(raw))
+
+    def test_rc2_snapshot_same_hash_explicit_stream_labels(self):
+        raw = "same stream\r\n" * 300
+        h, hint = self.native(raw)
+        retained = self.snapshot_view("stdout", hint, raw=raw)
+        changed = self.code_pair("sn1", "python poll.py # rtk-repeat", retained)
+        self.assertEqual(changed["rtk_mode"], "snapshot")
+        self.assertLess(changed["savings_tokens"], 0)
+        both = self.snapshot_view("stdout", hint, True) + self.snapshot_view("stderr", hint, True)
+        repeat = self.code_pair("sn2", "git status --short # rtk-repeat", both)
+        self.assertEqual(repeat["raw_tokens"], tokens(raw) * 2)
+        self.assertEqual(repeat["recall_hashes"], [h])
+        self.assertIn("multiple_streams", repeat["flags"])
+        self.assertNotIn("partial_baseline", repeat["flags"])
+        retained_err = self.snapshot_view("stderr", hint, raw=raw)
+        retained_both = self.pair("sn3", "python poll.py # rtk-repeat", retained + retained_err)
+        self.assertEqual(retained_both["raw_tokens"], tokens(raw) * 2)
+        self.assertEqual(retained_both["recall_hashes"], [h])
+        duplicate = self.pair("sn4", "python poll.py # rtk-repeat", retained + retained)
+        self.assertIsNone(duplicate["savings_tokens"])
+        conflicting = self.pair("sn5", "python poll.py # rtk-repeat", both.replace("; stderr; exit 0", "; stderr; exit 1"))
+        self.assertIsNone(conflicting["savings_tokens"])
+        wrong_tail = self.pair("sn6", "python poll.py # rtk-repeat", retained_err.replace("[RTK snapshot stderr recovery]", "[unexpected]"))
+        self.assertIsNone(wrong_tail["savings_tokens"])
+
+    def test_rc2_grouped_computed_foreign_refused(self):
+        _, hint = self.native("test line\n" * 200)
+        view = self.stderr_view(hint)
+        for no, command in enumerate((
+            "python emit.py # raw", "python emit.py > file.txt # rtk-stderr", "python emit.py; python emit.py # rtk-stderr",
+            "Get-Content notes.md", "python emit.py # rtk-pages",
+        )):
+            row = self.pair("amb" + str(no), command, view)
+            self.assertIsNone(row["savings_tokens"])
+            self.assertIn("ambiguous_hint", row["flags"])
+        src = 'text(await tools.exec_command({cmd:"python emit.py # rtk-stderr"})); text(await tools.write_stdin({session_id:3}))'
+        self.scan.feed(call("amb-batch", src, custom=True), 2)
+        row = self.scan.feed(result("amb-batch", view, custom=True), 3)[0]
+        self.assertIsNone(row["savings_tokens"])
+        row = self.pair("amb-result-batch", "python emit.py # rtk-stderr", [{"type":"text","text":"other output"}, {"type":"text","text":view}])
+        self.assertIsNone(row["savings_tokens"])
 
     def test_verified_native_and_dedup(self):
         raw = "repeat line\n" * 500 + "ERROR important\n"
@@ -86,6 +210,20 @@ class ScannerTests(unittest.TestCase):
         mention = self.pair("c", "Write-Output 'rtk recall " + h + "'", hint)
         self.assertIsNone(mention["recovery_hash"])
         self.assertIsNone(mention["savings_tokens"])
+
+    def test_partial_and_nontext_recovery_charge_known_cost(self):
+        h, _ = self.native("repeat\n" * 200)
+        command = "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall " + h + " --full"
+        for cid, output in (
+            ("partial", "Script running with cell ID 7\nSome returned text"),
+            ("media", [{"type":"text","text":"Observed reply"}, {"type":"image","image_url":"opaque"}]),
+        ):
+            row = self.pair(cid, command, output)
+            self.assertEqual(row["recovery_tokens"], row["input_tokens"] + row["output_tokens"])
+            self.assertIn("incomplete_recovery_cost", row["flags"])
+        row = self.pair("cap", command, "Warning: truncated output\nObserved completed text")
+        self.assertEqual(row["recovery_tokens"], row["input_tokens"] + row["output_tokens"])
+        self.assertNotIn("incomplete_recovery_cost", row["flags"])
 
     def test_code_mode_known_json_envelope(self):
         raw = "same\n" * 300

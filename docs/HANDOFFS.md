@@ -9,3 +9,7 @@ Astra implementation on top of fea3b09. Read [the reconciled contract and benchm
 ## Local 1.2.1-rc.2 additional terminal savings
 
 Director-authorized implementation, based on e75f030. Local branch `codex/terminal-savings-rc2`; exact binary A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34. Full regression and fresh model evidence in [the RC2 report](TERMINAL-SAVINGS-RC2.md). Maxwell handoff is informational. No public packaging, remote push, release or live cutover in this task.
+
+## RC2 live installation and monitoring
+
+RC2 has been installed locally at the accepted hash; publication including any older private RTK release instruction is held under the latest Director request. The verified installation, independent persisted validation, updated observer contract and report location are [documented here](RC2-LIVE-MONITOR.md). Continue from the existing local monitor rather than reinstalling or rerunning the original benchmark.

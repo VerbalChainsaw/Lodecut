@@ -84,5 +84,110 @@ class ReportTest(unittest.TestCase):
         for text in ["native-id","secret/file","private raw log"]:
             self.assertNotIn(text,dumped)
 
+    def test_deployment_and_conservative_mode_attribution(self):
+        def view(event, hour, mode, hashes, raw, visible, flags=()):
+            return row(event, hour=hour, rtk_mode=mode, recall_hashes=hashes,
+                       recall_hash=hashes[0], raw_tokens=raw, view_tokens=visible,
+                       savings_tokens=raw-visible, output_tokens=visible,
+                       accounting_schema=2 if hour >= 6 else 1,
+                       flags=["eligible_producer", "lower_bound", *flags])
+        def recall(event, hour, key, cost, flags=()):
+            return row(event, hour=hour, recovery_hash=key, recovery_tokens=cost,
+                       flags=["confirmed_recovery", *flags], accounting_schema=2 if hour >= 6 else 1)
+        records = [
+            view("pre", 3, "general", ["old"], 500, 100),
+            view("stderr", 4, "stderr", ["a", "b", "b"], 1000, 100, ["multiple_streams"]),
+            view("pages", 5, "pages", ["c"], 500, 200),
+            recall("stderr-find", 5, "b", 50),
+            view("snapshot-1", 6, "snapshot", ["a"], 700, 200, ["partial_baseline"]),
+            view("snapshot-2", 6, "snapshot", ["a"], 700, 200),
+            view("repeat-1", 6, "snapshot", ["d"], 1000, 100),
+            view("repeat-2", 6, "snapshot", ["d"], 1000, 100),
+            recall("pages-next", 7, "c", 70),
+            recall("ambiguous-mode", 7, "a", 90),
+            recall("same-mode", 7, "d", 40),
+            recall("predeploy-lookup", 7, "old", 30),
+            recall("failed", 7, "orphan", 10, ["failed_recovery"]),
+            recall("earlier-than-producer", 7, "future", 20),
+            view("future-view", 7, "pages", ["future"], 200, 100),
+            row("clipped", hour=7, rtk_mode="stderr", recall_hashes=["z"], flags=["truncated"], accounting_schema=2),
+            row("ambiguous", hour=7, rtk_mode="stderr", flags=["ambiguous_hint"]),
+            row("partial", hour=7, rtk_mode="pages", recall_hashes=["x"], flags=["partial_output"]),
+            dict(view("validation", 7, "stderr", ["val"], 20000, 100), scope="rtk_audit"),
+        ]
+        meta = {"deployment": {"deployed_at": "2026-12-21T04:00:00Z", "accounting_started_at": "2026-12-21T06:00:00Z", "version": "1.2.1-rc.2", "sha256": "a"*64, "private_path": "should-not-leak"}}
+        report = build_report(records, NOW, SINCE, meta)
+        epoch = report["since_deployment"]
+        data = epoch["day_to_day"]["rtk"]
+        modes = data["by_mode"]
+        self.assertEqual(epoch["excluded_validation_tool_calls"], 1)
+        self.assertEqual(epoch["day_to_day_tool_calls_before_accounting_start"], 3)
+        self.assertEqual(data["gross_savings_tokens"], 4100)
+        self.assertEqual(data["observed_recovery_cost_tokens"], 310)
+        self.assertEqual(data["net_measured_tokens"], 3790)
+        self.assertEqual(data["unlinked_recovery_cost_tokens"], 30)
+        self.assertEqual(data["unattributed_recovery_cost_tokens"], 120)
+        self.assertEqual(data["compared_outputs"], 7)
+        self.assertEqual(data["unmeasured_hint_outputs"], 3)
+        self.assertEqual(data["comparison_coverage"]["partial_baseline_compared_outputs"], 1)
+        self.assertEqual(data["comparison_coverage"]["multiple_stream_compared_outputs"], 1)
+        self.assertEqual(data["comparison_coverage"]["truncated_hint_outputs"], 1)
+        self.assertEqual(data["comparison_coverage"]["partial_result_hint_outputs"], 1)
+        self.assertEqual(data["comparison_coverage"]["ambiguous_hint_outputs"], 1)
+        self.assertEqual(data["eligible_producer_outputs"], 7)
+        self.assertEqual(modes["stderr"]["observed_recovery_cost_tokens"], 50)
+        self.assertEqual(modes["pages"]["observed_recovery_cost_tokens"], 70)
+        self.assertEqual(modes["snapshot"]["observed_recovery_cost_tokens"], 40)
+        self.assertEqual(modes["general"]["observed_recovery_cost_tokens"], 30)
+        self.assertEqual(modes["unattributed_recovery"]["observed_recovery_cost_tokens"], 120)
+        self.assertEqual(sum(m["observed_recovery_cost_tokens"] for m in modes.values()), 310)
+        post = report["since_accounting_start"]["day_to_day"]["rtk"]
+        self.assertEqual(post["net_measured_tokens"], 2640)
+        self.assertEqual(report["last_7_days"]["day_to_day"]["rtk"]["net_measured_tokens"], 4190)
+        md = render_markdown(report)
+        self.assertIn("Since accounting upgrade", md)
+        self.assertIn("unattributed recovery", md)
+        self.assertIn("3,790", md)
+        self.assertNotIn("should-not-leak", json.dumps(report))
+
+    def test_deployment_outside_rolling_window_and_retention(self):
+        marker = {"deployed_at": "2026-12-14T00:00:00Z", "version": "1.2.1-rc.2", "sha256": "b"*64}
+        records = [row("older", day=14, raw_tokens=200, view_tokens=100, savings_tokens=100),
+                   row("new", day=21, raw_tokens=400, view_tokens=100, savings_tokens=300)]
+        report = build_report(records, NOW, SINCE, {"deployment": marker})
+        self.assertEqual(report["since_deployment"]["day_to_day"]["rtk"]["net_measured_tokens"], 400)
+        self.assertEqual(report["last_7_days"]["day_to_day"]["rtk"]["net_measured_tokens"], 300)
+        bounded = build_report(records, NOW, SINCE, {"deployment": marker, "retention_start": "2026-12-15T00:00:00Z"})
+        self.assertTrue(bounded["since_deployment"]["retention_limited"])
+        self.assertEqual(bounded["since_deployment"]["day_to_day"]["rtk"]["net_measured_tokens"], 300)
+        empty = build_report([], NOW, SINCE, {"deployment": marker})
+        self.assertEqual(empty["since_deployment"]["day_to_day"]["tool_calls"], 0)
+        self.assertIsNone(empty["since_deployment"]["day_to_day"]["rtk"]["net_measured_tokens"])
+        invalid = build_report([], NOW, SINCE, {"deployment": {**marker, "sha256": "not-a-digest"}})
+        self.assertIsNone(invalid["since_deployment"])
+
+    def test_incomplete_recovery_known_fragment_charged_once(self):
+        records = [
+            row("view", rtk_mode="stderr", recall_hashes=["a"], raw_tokens=1000, view_tokens=100, savings_tokens=900),
+            row("partial-recall", recovery_hash="a", recovery_tokens=50, flags=["confirmed_recovery", "partial_output", "incomplete_recovery_cost"]),
+            row("unresolved-group", flags=["recovery_mention"], input_tokens=30, output_tokens=100),
+            row("unobserved", recovery_hash="a", flags=["confirmed_recovery"]),
+        ]
+        report = build_report(records, NOW, SINCE, {"deployment": {"version": "1.2.1-rc.2", "sha256": "a"*64, "deployed_at": "2026-12-21T00:00:00Z"}})
+        rtk = report["since_deployment"]["day_to_day"]["rtk"]
+        self.assertEqual(rtk["recovery_attempts"],2)
+        self.assertEqual(rtk["unresolved_recovery_mentions"],1)
+        self.assertEqual(rtk["unknown_recovery_attempts"],1)
+        self.assertEqual(rtk["incomplete_recovery_attempts"],1)
+        self.assertEqual(rtk["incomplete_recovery_observed_cost_tokens"],50)
+        self.assertEqual(rtk["observed_recovery_cost_tokens"],50)
+        self.assertEqual(rtk["net_after_known_recovery_tokens"],850)
+        self.assertIn("known costs only",rtk["recovery_cost_coverage"])
+        mode=rtk["by_mode"]["stderr"]
+        self.assertEqual(mode["incomplete_recovery_attempts"],1)
+        self.assertEqual(mode["unknown_recovery_attempts"],1)
+        self.assertEqual(mode["net_after_known_attributed_recovery_tokens"],850)
+        self.assertIn("incomplete attempts",render_markdown(report))
+
 if __name__=="__main__":
     unittest.main()

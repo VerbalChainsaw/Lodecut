@@ -1,0 +1,30 @@
+{
+  "version": "1.2.1-rc.2",
+  "candidate_sha256": "A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34",
+  "runtime_source_commit": "25a2de1001205fd7788d5beb51d1b1e14258eec2",
+  "deployed_at": "2026-12-21T18:37:40.0860605Z",
+  "accounting_started_at": "2026-12-21T18:47:07.0798396Z",
+  "hook_definition_unchanged": true,
+  "legacy_engine_preserved": true,
+  "publication_held": true,
+  "normal_hook_trust_validation": true,
+  "validation": {
+    "scope": "rtk_audit",
+    "calls": 8,
+    "measured_views": 4,
+    "recoveries": 4,
+    "verified_original_tokens": 15727,
+    "recorded_view_tokens": 5622,
+    "recovery_cost_tokens": 3710,
+    "net_tokens": 6395
+  },
+  "observer": {
+    "accounting_schema": 2,
+    "scheduled_interval": "PT15M",
+    "first_run_exit": 0,
+    "source_and_report_tests": 21,
+    "validation_persisted_exact": true,
+    "existing_db_and_cursors_preserved": true,
+    "day_to_day_measurements_are_local": true
+  }
+}

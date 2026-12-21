@@ -6,8 +6,10 @@ Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architec
 
 Current local candidate: [1.2.1-rc.2 stderr, paging and snapshot verification](TERMINAL-SAVINGS-RC2.md), [portable measured receipt](evidence/rc2-savings.json).
 
+[RC2 live deployment and continuous monitoring](RC2-LIVE-MONITOR.md).
+
 Prior [1.2.1-rc.1 structured terminal recovery](TERMINAL-EVIDENCE-RC.md) and [portable gold receipt](evidence/terminal-gold.json).
 
 ## Local usage accounting
 
-[Usage monitor and accounting contract](../scripts/usage-monitor/README.md). The Director requested real day-to-day net savings tracking. The local user task runs every 15 minutes and writes the current rolling report under the ignored canonical outputs/reports/usage directory. This observer does not release or deploy the local 1.2.1 candidate.
+[Usage monitor and accounting contract](../scripts/usage-monitor/README.md). The Director requested real day-to-day net savings tracking. The local user task runs every 15 minutes and writes the current rolling and RC2 deployment-cohort report under the ignored canonical outputs/reports/usage directory. The observer operates independently of the installed adapter.

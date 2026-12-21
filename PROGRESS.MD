@@ -17,3 +17,7 @@ The independent observer under scripts/usage-monitor is installed as the user's 
 ## RC2 local completion
 
 The integrated stderr, reversible paging and exact snapshot modes passed the original 67-case audit (3,548 checked facts, every exit, zero missed facts or required byte-exact checks), full Go suite and seven adapter tests. Exact binary A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34 passed six paired fresh Codex tasks plus actual capped mixed-stream retrieval. Fresh terminal I/O savings were 49.43%, 43.75% and 45.75%. Publication and live cutover are held. See [RC2 verification](docs/TERMINAL-SAVINGS-RC2.md).
+
+## RC2 local deployment
+
+The Director authorized local installation of RC2 and ongoing observation while holding publication. The exact verified RC2 binary A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34 is installed and validated through normal trusted hook behavior. The existing observer has schema-2 RC2 coverage, a deployment cohort, separate audit scope and unchanged 15-minute scheduling. [Local deployment and accounting evidence](docs/RC2-LIVE-MONITOR.md).
