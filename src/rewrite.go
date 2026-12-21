@@ -9,7 +9,9 @@ import (
 
 // Only accept a subset of literal PowerShell syntax. The source string is
 // preserved when wrapped. No evaluation, substitution, or token reconstruction.
-func quote(s string) string          { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+func quote(s string) string {
+	return "'" + strings.NewReplacer("'", "''", "‘", "‘‘", "’", "’’", "‚", "‚‚", "‛", "‛‛").Replace(s) + "'"
+}
 func matches(pattern, s string) bool { return regexp.MustCompile("^(" + pattern + ")$").MatchString(s) }
 func job(c string) bool {
 	const arg = "(?: (?:[a-zA-Z0-9_.][a-zA-Z0-9_./-]*|'[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*'|\"[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*\"|-(?:q|v|vv)|--(?:quiet|verbose|noEmit|runInBand|workspace|all-targets|release|locked|offline|no-build|no-restore)))*"
@@ -47,7 +49,7 @@ func rewrite(input, session string) string {
 		return ""
 	}
 	dir := appDir()
-	if dir == "" {
+	if dir == "" || strings.ContainsAny(dir, "\r\n‘’‚‛“”„‟") {
 		return ""
 	}
 	git := strings.HasPrefix(c, "git ") && matches("git (?:status|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", c)
@@ -96,7 +98,7 @@ func rewrite(input, session string) string {
 		return ""
 	}
 	if git && explicitMode != "Repeat" {
-		return "& " + quote(filepath.Join(dir, "rtk-codex.exe")) + " " + c + "; exit $LASTEXITCODE"
+		return "& " + quote(filepath.Join(dir, "auto.ps1")) + " -Structured Git -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
 	}
 	mode := ""
 	if bare {

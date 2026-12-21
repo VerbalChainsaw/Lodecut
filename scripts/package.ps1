@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([switch]$IncludeEngine)
+param([switch]$IncludeEngine,[ValidatePattern("^[a-fA-F0-9]{64}$")][string]$ExpectedBinarySha256)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $out=Join-Path $root outputs/builds
@@ -20,6 +20,7 @@ if ($IncludeEngine) {
 if ($IncludeEngine -and (Get-FileHash "$root/src/rtk.exe").Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Run prepare.ps1 for the pinned engine.' }
 foreach ($name in $names) { if (!(Test-Path -LiteralPath "$root/$name" -PathType Leaf)) {throw "Missing $name"} }
 if ((& "$root/src/rtk-codex.exe" version) -ne 'RTK-Codex 1.2.1-rc.3') {throw 'Run build.ps1 before packaging'}
+if ($ExpectedBinarySha256 -and (Get-FileHash -LiteralPath "$root/src/rtk-codex.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
 $archive=[IO.Compression.ZipFile]::Open($zip,'Create')
 try {
     foreach ($name in $names) {

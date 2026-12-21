@@ -45,6 +45,8 @@ func handleHook(in io.Reader, out io.Writer) {
 		return
 	}
 	json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
+		// Codex requires allow to carry updatedInput in PreToolUse. This is
+		// not a PermissionRequest decision; Codex still authorizes the rewritten call.
 		"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": map[string]string{"command": cmd},
 	}})
 }
@@ -55,6 +57,12 @@ func run(args []string) int {
 		return 0
 	}
 	switch args[0] {
+	case "git-resolved":
+		if len(args) < 4 || args[2] != "--" || !filepath.IsAbs(args[1]) ||
+			!matches("git (?:status|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", "git "+strings.Join(args[3:], " ")) {
+			return 2
+		}
+		return status(runResolvedGit(args[1], args[3:], "", os.Stdout, os.Stderr))
 	case "terminal":
 		if len(args) < 4 || args[2] != "--" {
 			return 2

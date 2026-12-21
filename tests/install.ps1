@@ -49,9 +49,9 @@ $hookEventJson = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input
 function Check-NativeHook([string]$Command) {
     Assert-True ($Command -like '*rtk-codex.exe*' -and $Command -notlike '*pre.cjs*') 'Hook uses the native executable.'
     $output = $hookEventJson | & pwsh -NoProfile -Command $Command
-    Assert-True (($output | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'rtk-codex\.exe.*git status') 'Native hook produces Git rewrite.'
+    Assert-True (($output | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'auto\.ps1.*-Structured Git.*git status') 'Native hook produces Git rewrite.'
     $cmdOutput = Invoke-CodexCmd $Command $hookEventJson
-    Assert-True (($cmdOutput | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'rtk-codex\.exe.*git status') 'Native hook produces Git rewrite under Codex cmd.exe.'
+    Assert-True (($cmdOutput | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'auto\.ps1.*-Structured Git.*git status') 'Native hook produces Git rewrite under Codex cmd.exe.'
 }
 try {
     $testHome = Join-Path $root 'normal home'
