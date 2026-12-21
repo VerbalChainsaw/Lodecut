@@ -1,6 +1,4 @@
-/outputs/*
-!/outputs/*/
-!/outputs/*/.gitkeep
+/outputs/
 /src/rtk.exe
 /src/LICENSE
 /src/LICENSE-ENGINE
