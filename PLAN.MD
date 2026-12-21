@@ -1,3 +1,6 @@
-# v1.1.0 scope
+# v1.2.0 scope
 
-The four v1.0 priorities are implemented. The native dispatcher replaces Node on the automatic path. Streaming provides bounded progress. Profile-scoped recall has configurable retention. Additional literal chains and pipelines preserve downstream input. See [release evidence](docs/DESIGN.md).
+1. Preserve the Core candidate handoff and all legacy managed data.
+2. Research and implement reversible repeated structures and profitable recovery. Address the v1.1 benchmark's seven immediate-fidelity failures.
+3. Rerun the full benchmark, actual fresh Codex debugging tasks, and package installer checks.
+4. Publish the private GitHub v1.2.0 release and verify its downloadable assets.

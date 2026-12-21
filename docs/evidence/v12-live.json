@@ -1,0 +1,90 @@
+[
+  {
+    "task": "routine",
+    "candidate_sha256": "a94ce74957989c95f14d3ce35983d0d6dbaaa872dde3b742132ad19b34bf38d0",
+    "wall_seconds": 17.92,
+    "command_count": 2,
+    "output_token_counts": [
+      397,
+      15
+    ],
+    "output_tokens": 412,
+    "original_producer_tokens": 4524,
+    "original_producer_bytes": 28041,
+    "exact_recall_content_id": "3692b86499b95aa333ccbc4d14e65a37",
+    "exact_recall_verified": true,
+    "exit_codes": [
+      1,
+      0
+    ],
+    "recovery_calls": 0,
+    "usage": {
+      "input_tokens": 87122,
+      "cached_input_tokens": 72157,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 236,
+      "reasoning_output_tokens": 0
+    },
+    "answer": "- **Tests:** 2 total, 1 passed, 1 failed.\n- **Failing test:** `job recovery`\n- **First warning:** `WARNING: lease owner alpha held stale generation 27`\n- **RETRY:** `RETRY budget was exactly 3`\n- **QUEUE error:** `QUEUE-482`\n  - Expected: 4 recovered jobs\n  - Actual: 3 recovered jobs\n- **README agreement:** Yes. Its expected recovery budget of 3 matches the log.\n\n**Command status**\n\n| Command | Exit code | Status |\n|---|---:|---|\n| `npm test` | 1 | Failed |\n| `Get-Content README.md` | 0 | Successful |\n\nBoth commands ran exactly once. No source was read or modified.",
+    "recorded_command_tokens": 190,
+    "recorded_command_and_output_tokens": 602
+  },
+  {
+    "task": "stress",
+    "candidate_sha256": "a94ce74957989c95f14d3ce35983d0d6dbaaa872dde3b742132ad19b34bf38d0",
+    "wall_seconds": 17.52,
+    "command_count": 1,
+    "output_token_counts": [
+      3807
+    ],
+    "output_tokens": 3807,
+    "original_producer_tokens": 18058,
+    "original_producer_bytes": 66217,
+    "exact_recall_content_id": "2b1b48de02602da8bd85e26cd9ed407b",
+    "exact_recall_verified": true,
+    "exit_codes": [
+      3
+    ],
+    "recovery_calls": 0,
+    "usage": {
+      "input_tokens": 61176,
+      "cached_input_tokens": 28614,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 198,
+      "reasoning_output_tokens": 0
+    },
+    "answer": "The build failed on an assertion in `integration_case`.\n\n| Field | Exact result |\n|---|---|\n| Warning | `WARNING: narrowing conversion` |\n| Warning location | `src/engine.cc:339` |\n| Failed case | `integration_case` |\n| Expected | `12` |\n| Actual | `24` |\n| Stack function | `uniqueFunction` |\n| Stack location | `src/engine.cc:341:17` |\n| Completed selected-test count | `41` |\n| Exit code | `3` |\n\nThe actual value is twice the expected value.\n\nThe build ran exactly once. No source files were read or files written by me.",
+    "recorded_command_tokens": 124,
+    "recorded_command_and_output_tokens": 3931
+  },
+  {
+    "task": "unique",
+    "candidate_sha256": "a94ce74957989c95f14d3ce35983d0d6dbaaa872dde3b742132ad19b34bf38d0",
+    "wall_seconds": 22.59,
+    "command_count": 2,
+    "output_token_counts": [
+      32118,
+      77
+    ],
+    "output_tokens": 32195,
+    "original_producer_tokens": 32022,
+    "original_producer_bytes": 156821,
+    "exact_recall_content_id": "c95ae836c2114828123d5a1f100a4760",
+    "exact_recall_verified": true,
+    "exit_codes": [
+      5,
+      0
+    ],
+    "recovery_calls": 1,
+    "usage": {
+      "input_tokens": 103418,
+      "cached_input_tokens": 94047,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 221,
+      "reasoning_output_tokens": 0
+    },
+    "answer": "- Exit code: `5`\n- Middle-only witness: `blue-jay-728`\n- Linked compartment: `delta-19`\n\n`npm test` ran exactly once. Both values were recovered from its original output.",
+    "recorded_command_tokens": 241,
+    "recorded_command_and_output_tokens": 32436
+  }
+]

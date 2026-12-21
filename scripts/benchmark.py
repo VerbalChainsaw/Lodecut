@@ -1,12 +1,12 @@
-"""Compare the unpacked 1.0.0 Windows release and the new installed or built adapter."""
+"""Compare unpacked or installed Windows adapter versions in alternating trials."""
 import argparse, json, os, pathlib, statistics, subprocess, time, tempfile
 p=argparse.ArgumentParser()
-p.add_argument('baseline',type=pathlib.Path,help='v1.0.0 src directory')
-p.add_argument('candidate',type=pathlib.Path,help='v1.1.0 src or installed skill directory')
+p.add_argument('baseline',type=pathlib.Path,help='older release src directory')
+p.add_argument('candidate',type=pathlib.Path,help='candidate src or installed skill directory')
 p.add_argument('--samples',type=int,default=25)
 a=p.parse_args()
 assert a.samples>=5
-commands=[['node',str(a.baseline.resolve()/'pre.cjs')],[str(a.candidate.resolve()/'rtk-codex.exe')]]
+commands=[[str(d.resolve()/'rtk-codex.exe')] if (d/'rtk-codex.exe').is_file() else ['node',str(d.resolve()/'pre.cjs')] for d in (a.baseline,a.candidate)]
 def hook(which,command):
     payload=json.dumps(dict(hook_event_name='PreToolUse',tool_name='Bash',tool_input=dict(command=command))).encode()
     start=time.perf_counter_ns()

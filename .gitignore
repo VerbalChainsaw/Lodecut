@@ -5,3 +5,4 @@
 *.tgz
 /src/rtk-codex.exe
 /src/.rtk-output-state/
+__pycache__/

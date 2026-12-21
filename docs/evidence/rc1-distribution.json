@@ -1,0 +1,99 @@
+{
+  "kind": "post-package local verification",
+  "model_calls": 0,
+  "shell": "fresh installed PreToolUse shell command -> rewritten pwsh producer; disposable profile",
+  "note": "One measured run each, includes actual producer plus shell; not a paired timing claim. Repro generator controls worker concurrency with extra flags not all eligible for automatic rewrite; these normal commands independently prove adoption.",
+  "adoption": [
+    {
+      "producer": "go",
+      "normal_command": "go test ./...",
+      "result": "pass",
+      "exit": 0,
+      "rewritten": true,
+      "full_failure_no_recall": false,
+      "raw_tokens": 504,
+      "visible_tokens": 81,
+      "recall": true,
+      "workflow_ms": 2775.44,
+      "required_evidence": true
+    },
+    {
+      "producer": "go",
+      "normal_command": "go test ./...",
+      "result": "fail",
+      "exit": 1,
+      "rewritten": true,
+      "full_failure_no_recall": true,
+      "raw_tokens": 465,
+      "visible_tokens": 465,
+      "recall": false,
+      "workflow_ms": 3570.12,
+      "required_evidence": true
+    },
+    {
+      "producer": "cargo",
+      "normal_command": "cargo test --offline",
+      "result": "pass",
+      "exit": 0,
+      "rewritten": true,
+      "full_failure_no_recall": false,
+      "raw_tokens": 868,
+      "visible_tokens": 251,
+      "recall": true,
+      "workflow_ms": 1563.94,
+      "required_evidence": true
+    },
+    {
+      "producer": "cargo",
+      "normal_command": "cargo test --offline",
+      "result": "fail",
+      "exit": 101,
+      "rewritten": true,
+      "full_failure_no_recall": true,
+      "raw_tokens": 920,
+      "visible_tokens": 920,
+      "recall": false,
+      "workflow_ms": 773.85,
+      "required_evidence": true
+    },
+    {
+      "producer": "ninja",
+      "normal_command": "ninja -j 1",
+      "result": "pass",
+      "exit": 0,
+      "rewritten": true,
+      "full_failure_no_recall": false,
+      "raw_tokens": 672,
+      "visible_tokens": 85,
+      "recall": true,
+      "workflow_ms": 1873.86,
+      "required_evidence": true
+    },
+    {
+      "producer": "ninja",
+      "normal_command": "ninja -j 1",
+      "result": "fail",
+      "exit": 1,
+      "rewritten": true,
+      "full_failure_no_recall": true,
+      "raw_tokens": 497,
+      "visible_tokens": 497,
+      "recall": false,
+      "workflow_ms": 2950.72,
+      "required_evidence": true
+    }
+  ],
+  "core": {
+    "filename": "RTK-Codex-v1.2.0-rc.1-core-win-x64.zip",
+    "size": 1494688,
+    "sha256": "0ce49f98ae844b9adc66905c83b115c15aeda37156a257189af3d47b423d4d0d"
+  },
+  "full": {
+    "filename": "RTK-Codex-v1.2.0-rc.1-full-win-x64.zip",
+    "size": 8941477,
+    "sha256": "22fa315edd066732658fc27cf32b5fff2d1116b19ac0e60e986e20e9f2a71037"
+  },
+  "core_smoke": "fresh ZIP install, successful and failing Node test plus raw bypass, Tee and exact-byte Unicode recall, direct exit 7, optional Git off, uninstall",
+  "full_smoke": "fresh Full ZIP; existing v1.1 SQLite recall before and after Core upgrade; optional Git kept, engine/notices preserved, uninstall",
+  "archive_verification": "Core 43 / Full 46 entries; every byte matches canonical source, checksum sidecars and embedded measured adapter hash; all relative Markdown links resolve"
+}

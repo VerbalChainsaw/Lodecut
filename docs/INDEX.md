@@ -1,7 +1,5 @@
 # Index
 
-[Quick start](../README.md) · [Plan](../PLAN.MD) · [Progress](../PROGRESS.MD) · [Architecture review](DESIGN.md) · [Features](FEATURES.md) · [Defects](DEFECTS.md) · [Handoff](HANDOFFS.md) · [Decisions](DECISIONS.md) · [Runbook](RUNBOOK.md) · [Third-party software](../THIRD_PARTY.md)
+[Quick start](../README.md) · [Plan](../PLAN.MD) · [Progress](../PROGRESS.MD) · [v1.2 research and release evidence](RELEASE-1.2.0.md) · [Commands](FEATURES.md) · [Defects](DEFECTS.md) · [Handoff](HANDOFFS.md) · [Decisions](DECISIONS.md) · [Runbook](RUNBOOK.md) · [Third-party terms](../THIRD_PARTY.md)
 
-The prototype is preserved in Git at 28f84d7. Version v1.0.0 introduces the portable installer, status and recall checks, command selection tests and packaging scripts. [Release assets](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.0.0).
-
-Version [1.1.0](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.1.0) adds the native runtime and four improvements. [Measurements](evidence/benchmark.jsonl) compare the release binary to the unpacked v1.0.0 baseline.
+Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architecture and benchmarks](DESIGN.md). The canonical benchmark scripts are under [scripts/workload-audit](../scripts/workload-audit/audit.py) and [paired replay](../scripts/replay-tool-output.py).

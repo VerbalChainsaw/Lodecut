@@ -13,7 +13,7 @@ func quote(s string) string          { return "'" + strings.ReplaceAll(s, "'", "
 func matches(pattern, s string) bool { return regexp.MustCompile("^(" + pattern + ")$").MatchString(s) }
 func job(c string) bool {
 	const arg = "(?: (?:[a-zA-Z0-9_.][a-zA-Z0-9_./-]*|'[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*'|\"[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*\"|-(?:q|v|vv)|--(?:quiet|verbose|noEmit|runInBand|workspace|all-targets|release|locked|offline|no-build|no-restore)))*"
-	if matches("(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|typecheck|check)|(?:mvn|gradle|gradlew) (?:test|build)|make(?: (?:all|test|build|check))?", c) {
+	if matches("(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|typecheck|check)|(?:mvn|gradle|gradlew) (?:test|build)|ninja(?: -j [1-9][0-9]{0,2})?|make(?: (?:all|test|build|check))?", c) {
 		return true
 	}
 	return matches("(?:(?:node --test|(?:python3? -m )?(?:pytest|unittest)|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild)"+arg+")", c)
@@ -34,7 +34,7 @@ func rewrite(input string) string {
 	if !git {
 		first, _, _ := strings.Cut(c, " ")
 		switch first {
-		case "npm", "pnpm", "yarn", "bun", "mvn", "gradle", "gradlew", "make", "node", "python", "python3", "pytest", "unittest", "cargo", "go", "dotnet", "npx", "tsc", "eslint", "vitest", "jest", "ruff", "cmake", "msbuild":
+		case "npm", "pnpm", "yarn", "bun", "mvn", "gradle", "gradlew", "ninja", "make", "node", "python", "python3", "pytest", "unittest", "cargo", "go", "dotnet", "npx", "tsc", "eslint", "vitest", "jest", "ruff", "cmake", "msbuild":
 		default:
 			return ""
 		}
@@ -57,13 +57,14 @@ func rewrite(input string) string {
 			}
 		}
 	}
-	for _, name := range []string{"rtk.exe", "auto.ps1", "pipeline.toml", "rtk-codex.exe"} {
+	required := []string{"auto.ps1", "rtk-codex.exe"}
+	for _, name := range required {
 		if st, err := os.Stat(filepath.Join(dir, name)); err != nil || !st.Mode().IsRegular() {
 			return ""
 		}
 	}
 	if git {
-		return "& " + quote(filepath.Join(dir, "rtk-codex.exe")) + " " + c
+		return "& " + quote(filepath.Join(dir, "rtk-codex.exe")) + " " + c + "; exit $LASTEXITCODE"
 	}
 	return "& " + quote(filepath.Join(dir, "auto.ps1")) + " -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
 }

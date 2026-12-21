@@ -1,0 +1,68 @@
+group,case,raw_tokens,candidate_tokens,saved_tokens,exit_match,fact_misses_after_expansion,recovery_hint,recall_exact_independent,exact_same_run_tee,expected_exact_met
+git,RTK-Codex git log -10,332,332,0,True,0,False,,,
+git,RTK-Codex git log -20,332,332,0,True,0,False,,,
+git,RTK-Codex git log -50,332,332,0,True,0,False,,,
+git,RTK-Codex git status,418,418,0,True,0,False,,,True
+git,TheBean git log -10,822,822,0,True,0,False,,,
+git,TheBean git log -20,1652,1652,0,True,0,False,,,
+git,TheBean git log -50,4181,3447,734,True,0,True,True,,
+git,TheBean git status,12208,12208,0,True,0,False,,,True
+git,projects-registry git log -10,799,799,0,True,0,False,,,
+git,projects-registry git log -20,2020,2020,0,True,0,False,,,
+git,projects-registry git log -50,6590,6590,0,True,0,False,,,
+git,projects-registry git status,298,298,0,True,0,False,,,True
+git,fixture git log -10,143,143,0,True,0,False,,,
+git,fixture git log -20,143,143,0,True,0,False,,,
+git,fixture git log -50,143,143,0,True,0,False,,,
+git,fixture git status,178,178,0,True,0,False,,,True
+git,rich-fixture git log -1,743,743,0,True,0,False,,,
+git,rich-fixture git status,55,55,0,True,0,False,,,True
+git,non-repository git log -10,17,17,0,True,0,False,,,True
+git,non-repository git status,17,17,0,True,0,False,,,True
+build,Node quiet,61,61,0,True,0,False,,,
+build,Node verbose pass,1244,1248,-4,True,0,False,,,
+build,Node verbose fail,1475,1486,-11,True,0,False,,,
+build,Node noisy fail Tee,1471,294,1177,True,0,True,False,True,
+build,pytest quiet,23,23,0,True,0,False,,,
+build,pytest verbose pass,2318,2318,0,True,0,False,,,
+build,pytest verbose fail,2278,2278,0,True,0,False,,,
+build,pytest unsupported flags,158,158,0,True,0,False,,,
+build,Go build,0,0,0,True,0,False,,,
+build,Go test pass,2632,2630,2,True,0,False,,,
+build,Go test fail,2648,2648,0,True,0,False,,,
+build,TypeScript failure,2500,2600,-100,True,0,False,,,
+build,npm build failure,2511,2611,-100,True,0,False,,,
+build,TypeScript success,0,0,0,True,0,False,,,
+build,RTK repository actual Go suite,723,721,2,True,0,False,,,
+same-run-tee,Node verbose pass,1243,1243,0,True,0,False,,,
+same-run-tee,Node verbose fail,1486,1486,0,True,0,False,,,
+same-run-tee,Node noisy fail Tee,1471,296,1175,True,0,True,True,,
+same-run-tee,pytest verbose pass,2318,2318,0,True,0,False,,,
+same-run-tee,pytest verbose fail,2278,2278,0,True,0,False,,,
+same-run-tee,Go test pass,2630,2630,0,True,0,False,,,
+same-run-tee,Go test fail,2648,2648,0,True,0,False,,,
+same-run-tee,TypeScript failure,2600,2600,0,True,0,False,,,
+same-run-tee,npm build failure,2611,2611,0,True,0,False,,,
+same-run-tee,TypeScript success,0,0,0,True,0,False,,,
+stress,short test pass,31,31,0,True,0,False,,,True
+stress,adjacent repetition,1258,85,1173,True,0,True,True,,
+stress,interleaved repetition,1806,86,1720,True,0,True,True,,
+stress,long unique compiler output,24060,3832,20228,True,0,True,True,,
+stress,long unique compiler with explicit error,24015,3785,20230,True,0,True,True,,
+stress,long unique compiler warning only,24012,3782,20230,True,0,True,True,,
+stress,large JSON,23002,23002,0,True,0,False,,,True
+stress,large JSONL,15000,15000,0,True,0,False,,,True
+stress,large XML,15008,15008,0,True,0,False,,,True
+stress,large CSV,8005,8005,0,True,0,False,,,True
+stress,ANSI repetitions,3262,98,3164,True,0,True,True,,
+stress,Unicode repeated,3609,99,3510,True,0,True,True,,
+stress,Unicode unique,16800,16800,0,True,0,False,,,
+stress,invalid UTF8,1500,1500,0,True,0,False,,,True
+stress,binary NUL,2100,2100,0,True,0,False,,,True
+stress,long base64 line,147303,147303,0,True,0,False,,,
+stress,secret assignment synthetic,1011,1011,0,True,0,False,,,True
+stress,secret bearer synthetic,763,763,0,True,0,False,,,True
+stress,over 8 MiB,2450000,2450000,0,True,0,False,,,True
+stress,npm build nonzero with warning and assertion details,18058,3822,14236,True,0,True,False,,
+stress,npm test emits structured CSV,9615,9615,0,True,0,False,,,True
+routine-fixture,Noisy npm assertion failure with warning and retry budget,4525,416,4109,True,0,True,False,,

@@ -1,3 +1,7 @@
+# Current candidate architecture
+
+See [1.2.0-rc.1 findings, alternatives and measured behavior](RELEASE-CANDIDATE.md). The preserved v1.1 measurements below are not new results.
+
 # RTK-Codex 1.1.0 architecture and benchmarks
 
 ## Startup cost on the release binary

@@ -16,7 +16,12 @@ $target = Join-Path $skillsRoot 'rtk-output'
 $hookPath = Join-Path $destinationRoot 'hooks.json'
 $manifestPath = Join-Path $target '.rtk-install.json'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
-$payload = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk.exe','rtk-codex.exe','LICENSE','LICENSE-ENGINE')
+$coreFiles = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk-codex.exe')
+$engineFiles = @('rtk.exe','LICENSE','LICENSE-ENGINE')
+$knownFiles = $coreFiles + $engineFiles
+$hasEngine = Test-Path -LiteralPath (Join-Path $source 'rtk.exe') -PathType Leaf
+$payload = if ($hasEngine) { $knownFiles } else { $coreFiles }
+if (!$Uninstall -and $hasEngine -and (Get-FileHash -LiteralPath (Join-Path $source 'rtk.exe')).Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Unexpected optional upstream executable; run prepare.ps1 for the pinned engine.' }
 
 function Read-JsonObject([string]$Path) {
     $value = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable -Depth 100
@@ -57,7 +62,7 @@ if ($nativePath -match '^[A-Za-z0-9_./:~\-]+$') {
 }
 
 foreach ($dir in @($destinationRoot,$skillsRoot,$target)) { Assert-RegularPath $dir $true }
-foreach ($file in @($hookPath,$manifestPath) + @($payload.ForEach({ Join-Path $target $_ }))) {
+foreach ($file in @($hookPath,$manifestPath) + @($knownFiles.ForEach({ Join-Path $target $_ }))) {
     Assert-RegularPath $file $false
 }
 
@@ -101,7 +106,7 @@ if ($null -ne $manifest) {
         throw 'Unknown RTK installation manifest.'
     }
     foreach ($name in $manifest.files.Keys) {
-        if ($name -cnotin $payload -or $manifest.files[$name] -notmatch '^[0-9a-fA-F]{64}$') {
+        if ($name -cnotin $knownFiles -or $manifest.files[$name] -notmatch '^[0-9a-fA-F]{64}$') {
             throw "Invalid RTK installation manifest entry $name"
         }
         $ownedFiles[$name] = $manifest.files[$name]
@@ -115,7 +120,7 @@ elseif ($AdoptExisting) {
     }
 }
 
-foreach ($name in $payload) {
+foreach ($name in $knownFiles) {
     $file = Join-Path $target $name
     if (!(Test-Path -LiteralPath $file)) { continue }
     if (!$ownedFiles.Contains($name)) { throw "Existing unmanaged file $file. Use -AdoptExisting only for an installation you own." }
@@ -144,7 +149,7 @@ if ($Uninstall) {
     }
 }
 else {
-    if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'This package includes the Windows x64 RTK engine.' }
+    if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'This adapter requires Windows x64.' }
     foreach ($name in $payload) {
         if (!(Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) {
             throw "Release payload is incomplete. Missing $name in $source"
@@ -191,6 +196,9 @@ try {
     if (!$Uninstall) {
         [IO.Directory]::CreateDirectory($target) | Out-Null
         $newFiles = [ordered]@{}
+        # A Core upgrade preserves an existing managed engine (and its notices)
+        # for legacy recalls. Never adopt an unmanaged optional binary.
+        if (!$hasEngine){foreach ($name in $engineFiles){if($ownedFiles.Contains($name) -and (Test-Path -LiteralPath (Join-Path $target $name))){$newFiles[$name]=$ownedFiles[$name]}}}
         foreach ($name in $payload) {
             $file = Join-Path $target $name
             $inputFile = Join-Path $source $name

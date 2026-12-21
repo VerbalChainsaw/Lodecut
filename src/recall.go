@@ -26,8 +26,8 @@ const (
 )
 
 var recallHint = regexp.MustCompile(`\[full output: rtk recall ([0-9a-f]{16})\]\s*$`)
-var entryName = regexp.MustCompile(`^[0-9a-f]{16}\.db$`)
-var hashPrefix = regexp.MustCompile(`^[0-9a-fA-F]{1,16}$`)
+var entryName = regexp.MustCompile(`^(?:[0-9a-f]{16}\.db|[0-9a-f]{32}\.gz)$`)
+var hashPrefix = regexp.MustCompile(`^[0-9a-fA-F]{1,32}$`)
 var pendingName = regexp.MustCompile(`^pending-[0-9]+$`)
 
 // Use the installed adapter's profile, including custom Codex homes. Source
@@ -381,7 +381,7 @@ func runRecall(args []string) ([]byte, error) {
 			var out strings.Builder
 			for i := len(entries) - 1; i >= 0; i-- {
 				entry := entries[i]
-				fmt.Fprintf(&out, "%s  %s  %d bytes (database)\n", strings.TrimSuffix(entry.name, ".db"), entry.mtime.Format(time.RFC3339), entry.size)
+				fmt.Fprintf(&out, "%s  %s  %d stored bytes\n", strings.TrimSuffix(entry.name, filepath.Ext(entry.name)), entry.mtime.Format(time.RFC3339), entry.size)
 			}
 			if out.Len() == 0 {
 				out.WriteString("(no recall entries)\n")
@@ -401,6 +401,10 @@ func runRecall(args []string) ([]byte, error) {
 		}
 		if len(matches) != 1 {
 			return errors.New("RTK recall: missing or ambiguous entry (try --list)")
+		}
+		if strings.HasSuffix(matches[0], ".gz") {
+			result, err = nativeRecall(filepath.Join(dir, matches[0]), args)
+			return err
 		}
 		result, err = runEngine(args, nil, filepath.Join(dir, matches[0]), filepath.Join(recallDir(), "unused-tee"))
 		return err

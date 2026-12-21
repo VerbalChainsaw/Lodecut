@@ -2,97 +2,23 @@ package main
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"io"
+	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
 const (
-	filterLimit   = 8 * 1024 * 1024
-	filterMinimum = 2048
-	previewLimit  = 4096
-	firstPreview  = 750 * time.Millisecond
-	nextPreview   = 5 * time.Second
+	filterLimit  = 8 * 1024 * 1024
+	previewLimit = 4096
+	firstPreview = 750 * time.Millisecond
+	nextPreview  = 5 * time.Second
 )
-
-type compressionEngine func([]string, []byte) ([]byte, error)
-
-// Compile the expressions only when filtering. Native hook dispatch never
-// needs to initialize the terminal filter.
-func compactUsing(buf []byte, run compressionEngine) []byte {
-	if len(buf) < filterMinimum || len(buf) > filterLimit || bytes.ContainsRune(buf, 0) || !utf8.Valid(buf) {
-		return buf
-	}
-	sensitive := regexp.MustCompile("(?i)-----BEGIN [\\w ]*PRIVATE KEY-----|(?:authorization|cookie|password|passwd|secret|access[_-]?key|api[_-]?key|token)\\s*[\"']?\\s*[:=]|(?:gh[pousr]_|github_pat_|sk-|Bearer )[a-zA-Z0-9_-]{16,}")
-	if sensitive.Match(buf) || structuredOutput(buf) {
-		return buf
-	}
-
-	payload, err := json.Marshal(map[string]any{
-		"hook_event_name": "PostToolUse",
-		"tool_name":       "Bash",
-		"tool_input":      map[string]string{"command": "codex-terminal"},
-		"tool_response":   map[string]any{"stdout": string(buf), "stderr": "", "interrupted": false},
-	})
-	if err != nil {
-		return buf
-	}
-
-	raw, err := run([]string{"hook", "claude"}, payload)
-	if err != nil || !utf8.Valid(raw) {
-		return buf
-	}
-	var response struct {
-		Hook struct {
-			Name    string `json:"hookEventName"`
-			Context string `json:"additionalContext"`
-			Output  struct {
-				Stdout      string `json:"stdout"`
-				Stderr      string `json:"stderr"`
-				Interrupted bool   `json:"interrupted"`
-			} `json:"updatedToolOutput"`
-		} `json:"hookSpecificOutput"`
-	}
-	if json.Unmarshal(raw, &response) != nil ||
-		response.Hook.Name != "PostToolUse" ||
-		strings.TrimSpace(response.Hook.Output.Stdout) == "" ||
-		response.Hook.Output.Stderr != "" || response.Hook.Output.Interrupted {
-		return buf
-	}
-	text := response.Hook.Output.Stdout
-	if response.Hook.Context != "" {
-		text += "\n" + response.Hook.Context
-	}
-	text += "\n"
-	if len(text) >= len(buf) {
-		return buf
-	}
-
-	hint := regexp.MustCompile(`\[full output: rtk recall ([a-f0-9]{16,64})\]\s*$`).FindStringSubmatch(text)
-	if len(hint) != 2 {
-		return buf
-	}
-	// A filter must retain distinct failures, even if its normal cap drops them.
-	failure := regexp.MustCompile(`(?i)\b(?:failed|failure|error|fatal|panic|exception|assertionerror)\b`)
-	kept := make(map[string]bool)
-	for _, line := range strings.Split(text, "\n") {
-		kept[strings.TrimSpace(line)] = true
-	}
-	for _, line := range strings.Split(string(buf), "\n") {
-		if failure.MatchString(line) && !kept[strings.TrimSpace(line)] {
-			return buf
-		}
-	}
-	original, err := run([]string{"recall", hint[1], "--full"}, nil)
-	if err != nil || !bytes.Equal(original, buf) {
-		return buf
-	}
-	return []byte(text)
-}
 
 // RTK may normalize CRLF to LF. A preview already displayed the original
 // newline, so compare complete line text and consume the equivalent newline
@@ -112,12 +38,100 @@ func previewSuffix(output, prefix []byte) ([]byte, bool) {
 	return output, true
 }
 
-func structuredOutput(buf []byte) bool {
-	trimmed := bytes.TrimSpace(buf)
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
+// Structured streams can begin after arbitrary shell or package-manager
+// preambles. Scan the whole bounded filter input once. False positives merely
+// disable compression; never parse an entire remaining tail per log line.
+// Node's assertion inspector emits JavaScript-style object properties with
+// trailing commas in a stack-trace inspection block. These are not CSV rows.
+var objectProperty = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*:[ \t]+.+,$`)
+var xmlStart = regexp.MustCompile(`^<(?:[A-Za-z_][A-Za-z0-9_.:-]*(?:[ \t/>])|\?xml[ \t]|!DOCTYPE[ \t])`)
+
+func looksJSONLine(line []byte) bool {
+	if len(line) == 0 || (line[0] != '{' && line[0] != '[') {
 		return false
 	}
-	return json.Valid(trimmed) || regexp.MustCompile(`^\s*\{.*\}\s*\n\s*\{`).Match(trimmed)
+	if json.Valid(line) {
+		return true
+	}
+	rest := bytes.TrimSpace(line[1:])
+	if len(rest) == 0 {
+		return true // pretty JSON opens on its own line
+	}
+	if line[0] == '{' && (rest[0] == '"' || rest[0] == '}') {
+		return true // potential multi-line JSON object
+	}
+	// Pretty arrays open with a nested record/string/literal, or numbers
+	// ending in comma. In particular do not misclassify [1/42] build records.
+	if line[0] == '[' {
+		if bytes.ContainsRune([]byte("{[\""), rune(rest[0])) || bytes.HasPrefix(rest, []byte("true,")) || bytes.HasPrefix(rest, []byte("false,")) || bytes.HasPrefix(rest, []byte("null,")) {
+			return true
+		}
+		if (rest[0] == '-' || (rest[0] >= '0' && rest[0] <= '9')) && bytes.HasSuffix(rest, []byte(",")) {
+			return true
+		}
+	}
+	return false
+}
+
+func delimitedWidth(line []byte, separator rune) int {
+	if !bytes.ContainsRune(line, separator) || (separator == '\t' && goPass.Match(line)) {
+		return 0
+	}
+	if !bytes.ContainsRune(line, '"') {
+		return bytes.Count(line, []byte{byte(separator)}) + 1
+	}
+	// Parse only this line. A quoted multiline record is ambiguous and must
+	// bypass as well. We never reparse the remaining stream.
+	r := csv.NewReader(bytes.NewReader(line))
+	r.Comma = separator
+	record, err := r.Read()
+	if err != nil {
+		if line[0] == '"' || bytes.Contains(line, []byte{byte(separator), '"'}) {
+			return -1
+		}
+		return 0
+	}
+	return len(record)
+}
+
+func structuredOutput(buf []byte) bool {
+	rest := bytes.TrimSpace(bytes.TrimPrefix(buf, []byte{0xef, 0xbb, 0xbf}))
+	widths := [2]int{}
+	previousProperty := [2]bool{}
+	inspection := false
+	for len(rest) > 0 {
+		line, tail, _ := bytes.Cut(rest, []byte("\n"))
+		rest = tail
+		line = bytes.TrimSpace(bytes.TrimPrefix(bytes.TrimSpace(line), []byte{0xef, 0xbb, 0xbf}))
+		if len(line) == 0 {
+			continue
+		}
+		// Limit the property exception to the stack-trace object opened by Node's
+		// inspected Error/AssertionError. A headerless CSV whose values happen
+		// to look like JavaScript properties should still pass through exactly.
+		if bytes.HasSuffix(line, []byte("{")) && (bytes.HasPrefix(line, []byte("at ")) || bytes.Contains(line, []byte("AssertionError"))) {
+			inspection = true
+		}
+		if bytes.Equal(line, []byte("}")) || bytes.Equal(line, []byte("},")) {
+			inspection = false
+		}
+		if looksJSONLine(line) || xmlStart.Match(line) {
+			return true
+		}
+		for i, separator := range []rune{',', '\t'} {
+			width := delimitedWidth(line, separator)
+			property := inspection && separator == ',' && objectProperty.Match(line)
+			// Two object-like properties are insufficient evidence of a CSV
+			// stream. A genuine CSV header or adjacent non-property record
+			// still qualifies, including trailing or internal empty fields.
+			consistent := widths[i] == width && !(property && previousProperty[i])
+			if width < 0 || (width > 1 && (consistent || len(line) >= 24*1024)) {
+				return true
+			}
+			widths[i], previousProperty[i] = width, property
+		}
+	}
+	return false
 }
 
 type filterRead struct {
@@ -126,12 +140,122 @@ type filterRead struct {
 }
 
 func filter(in io.Reader, out io.Writer) error {
-	return filterUsing(in, out, engine, pruneRecall, firstPreview, nextPreview)
+	return filterCore(in, out, compactLive, pruneRecall, firstPreview, nextPreview)
+}
+func filterAutomatic(in io.Reader, out io.Writer) error {
+	// Exact folds preserve failures as well as successes.
+	return filterCoreWithExpansion(in, out, func(buf []byte, n int) []byte {
+		folded := compactLive(buf, n)
+		if len(folded) < len(buf) {
+			return frontloadRecovery(buf, folded, n)
+		}
+		if eligibleNative(buf) && !structuredOutput(buf) && !hasFoldMarkers(buf) {
+			return supplementLong(buf, n)
+		}
+		return buf
+	}, pruneRecall, firstPreview, nextPreview, true)
+}
+
+// Work on the not-yet-displayed suffix so an earlier progress message cannot
+// force an entire large build back to raw. The recovery hash always covers the
+// complete original stream. Eligibility checks run before any persistent write.
+func eligibleNative(buf []byte) bool {
+	return len(buf) <= filterLimit && !recallDisabled() && !bytes.ContainsRune(buf, 0) && utf8.Valid(buf) && !sensitiveLine.Match(buf)
+}
+func recoveryHint(id string) string {
+	return "[full output: & " + quote(filepath.Join(appDir(), "rtk-codex.exe")) + " recall " + id + " --full]"
+}
+
+func compactLive(buf []byte, previewed int) []byte {
+	if len(buf) < 512 || !eligibleNative(buf) || structuredOutput(buf) || hasFoldMarkers(buf) {
+		return buf
+	}
+	return publishIfUseful(buf, previewed, foldLog(buf[previewed:]))
+}
+
+// A cheap conservative proxy, not a model tokenizer. Count lexical chunks,
+// individual punctuation, decimal groups and Unicode runes. Discount long
+// runs of identical characters and whitespace that BPE merges particularly
+// well. Require a substantial reduction even after recovery metadata.
+func estimatedTokens(buf []byte) int {
+	tokens := 0
+	for len(buf) > 0 {
+		r, size := utf8.DecodeRune(buf)
+		end := size
+		if unicode.IsSpace(r) {
+			for end < len(buf) && buf[end] == buf[0] && size == 1 {
+				end++
+			}
+			width := 64
+			if r == '\n' || r == '\r' || r == '\t' {
+				width = 4
+			}
+			tokens += (end + width - 1) / width
+		} else if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			for end < len(buf) && ((buf[end] >= 'a' && buf[end] <= 'z') || (buf[end] >= 'A' && buf[end] <= 'Z') || (r >= '0' && r <= '9' && buf[end] >= '0' && buf[end] <= '9')) {
+				// Digit groups differ from words under common tokenizers.
+				if unicode.IsDigit(r) != (buf[end] >= '0' && buf[end] <= '9') {
+					break
+				}
+				end++
+			}
+			width := 4
+			if unicode.IsDigit(r) {
+				width = 3
+			} else if end > 8 && bytes.Count(buf[:end], buf[:1]) == end {
+				width = 16
+			}
+			tokens += (end + width - 1) / width
+		} else if r < 128 {
+			for end < len(buf) && buf[end] == buf[0] {
+				end++
+			}
+			tokens += (end + 7) / 8
+		} else {
+			tokens++
+		}
+		buf = buf[end:]
+	}
+	return tokens
+}
+
+func publishIfUseful(buf []byte, previewed int, folded []byte) []byte {
+	if previewed < 0 || previewed > len(buf) {
+		return buf
+	}
+	suffix := buf[previewed:]
+	if len(folded)+64 >= len(suffix) || !eligibleNative(buf) {
+		return buf
+	}
+	id := nativeID(buf)
+	hint := "\n" + recoveryHint(id) + "\n"
+	if len(folded)+len(hint)+64 >= len(suffix) {
+		return buf
+	}
+	tail := make([]byte, 0, len(folded)+len(hint))
+	tail = append(tail, folded...)
+	tail = append(tail, hint...)
+	before, after := estimatedTokens(suffix), estimatedTokens(tail)
+	// Include a minimum margin and reject marginal estimates. This prevents
+	// newline normalization alone from charging for a recovery command.
+	if before-after < 24 || after*100 > before*85 {
+		return buf
+	}
+	if err := publishNative(buf, id); err != nil {
+		return buf
+	}
+	summary := make([]byte, 0, previewed+len(tail))
+	summary = append(summary, buf[:previewed]...)
+	return append(summary, tail...)
 }
 
 // The producer can supply data while the preview timer fires. An unbuffered
 // channel preserves order and keeps queued data bounded by a single read.
-func filterUsing(in io.Reader, out io.Writer, run compressionEngine, prune func(), initial, interval time.Duration) error {
+func filterCore(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration) error {
+	return filterCoreWithExpansion(in, out, compact, prune, initial, interval, false)
+}
+
+func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool) error {
 	reads := make(chan filterRead)
 	done := make(chan struct{})
 	defer close(done)
@@ -153,6 +277,10 @@ func filterUsing(in io.Reader, out io.Writer, run compressionEngine, prune func(
 	timer := time.NewTimer(initial)
 	defer timer.Stop()
 	timerTick := timer.C
+	if initial <= 0 {
+		timer.Stop()
+		timerTick = nil
+	}
 	previewDue := false
 	previewed := 0
 	passthrough := false
@@ -248,12 +376,12 @@ func filterUsing(in io.Reader, out io.Writer, run compressionEngine, prune func(
 				result := buf[previewed:]
 				compressed := false
 				if errors.Is(read.err, io.EOF) {
-					compacted := compactUsing(buf, run)
+					compacted := compact(buf, previewed)
 					// Only emit a compressed result if the early prefix still
 					// matches the original line text. Recovery always restores
 					// the whole input, including the preview.
-					if len(compacted) < len(buf) {
-						if tail, ok := previewSuffix(compacted, buf[:previewed]); ok && len(tail) < len(result) {
+					if len(compacted) < len(buf) || (allowExpanded && !bytes.Equal(compacted, buf)) {
+						if tail, ok := previewSuffix(compacted, buf[:previewed]); ok && (len(tail) < len(result) || allowExpanded) {
 							result, compressed = tail, true
 						}
 					}

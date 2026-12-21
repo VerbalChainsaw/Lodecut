@@ -1,15 +1,27 @@
 # Command coverage
 
-The native hook accepts only complete commands in its [literal syntax rules](../src/rewrite.go). It never rewrites a substring inside an unknown expression.
+The native hook accepts complete commands in a restricted literal PowerShell grammar. Unknown syntax stays raw.
 
 | Request | Behavior |
 |---|---|
-| git status or git log -20 | RTK overview. Use raw Git for exact data |
-| npm test, npm run build, node --test, python -m pytest, go test ./..., cargo test | Run once, merge text streams and compact verified results |
-| node --test "space name.cjs" | Allow simple quoted relative paths |
-| npm run build && npm test | Preserve PowerShell short-circuit behavior across two supported jobs |
-| node --test 2>&1 followed by a pipe to Tee-Object -FilePath full.txt | The file receives the original data. Only the final terminal output is eligible |
-| cargo build 2>&1 followed by a pipe to Select-Object -Last 250 | Select runs first. Only the selected result reaches the adapter |
-| Pipelines with arbitrary consumers, multiple pipes, variable expansion, redirection to files, unrelated commands or unknown flags | Leave untouched |
+| git log or git log -20 | Full metadata, subject and body in order. Repeated author lines may use an exact dictionary; local recall restores original bytes |
+| git status and manual git diff | Exact original Git output and status |
+| npm test, npm run build, node --test, python -m pytest, go test ./..., cargo test, ninja | Execute once, preserve status, fold exact repeats and verified ordered progress templates when profitable |
+| node --test "space name.cjs" | Literal quoted relative path |
+| npm run build && npm test | Original PowerShell short-circuit behavior |
+| node --test 2>&1 followed by a pipe to Tee-Object -FilePath full.txt | File receives original pipeline data. The terminal result alone can compact |
+| cargo build 2>&1 followed by a pipe to Select-Object -Last 250 | Apply the original consumer first, then filter its terminal result |
+| Complex or machine-consumed pipelines, unknown flags, source reads, shell expansions | Leave unchanged |
 
-The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, Gradle, TypeScript, ESLint, Vitest run, Jest, Ruff, CMake, Make and MSBuild commands. Append # raw to bypass. The adapter can also run a noninteractive executable with run EXE ARG or filter captured text on stdin. Manual wrapping does not parse shell expressions.
+The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, Gradle, TypeScript, ESLint, Vitest run, Jest, Ruff, CMake, Make and MSBuild commands. Append # raw to bypass.
+
+## Native commands
+
+- filter for explicitly captured terminal text; filter --automatic includes large-output recovery assistance and is the automatic wrapper entry point.
+- run EXE ARG for a noninteractive native executable with separate arguments.
+- filter --table shows an explicitly requested ordered JSON array or NDJSON table with preserved field values and types.
+- filter --outline gives an explicitly requested supported structured summary with exact row retrieval by --path, --test, --severity and --line.
+- recall HASH --grep REGEX --context N (0–20), --from N --lines N or --full. Context is for native gzip entries. Legacy SQLite entries use the original RTK driver.
+- recall --list, recall-dir, prune and version.
+
+Automatic structured results stay byte-exact at the adapter boundary. The wrapper obtains formatted PowerShell text, so an independent direct native invocation can have LF where the wrapper has CRLF. Use a raw command when framing is part of the contract.

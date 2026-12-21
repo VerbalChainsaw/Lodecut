@@ -1,7 +1,9 @@
-# Decisions
+# 1.2.0 decisions
 
-The [Codex hook contract](https://learn.chatgpt.com/docs/hooks) supports a PreToolUse input rewrite. This preserves the normal tool result for JavaScript callers. A blocking post-tool hook can interrupt nested calls. A PowerShell profile override affects unrelated shells.
+The existing Core candidate is the basis of this release. Default compaction uses the native adapter and no upstream truncation engine. Optional Full retains the pinned vendor engine for legacy SQLite recovery. Existing storage caps and mutex ownership are preserved.
 
-Version 1.1 replaces both Node startup paths with a single native adapter. We chose a short-lived executable over a background service to avoid a new process lifecycle and cross-session routing. One small Node shim supports already open v1.0 sessions until they reload hooks. The runtime ZIP includes the pinned RTK engine and both upstream license files.
+Exact repeated-block counts, reconstructible numeric progress templates and labeled successful-record fields preserve the record sequence. Git author references retain the full author line and all other history metadata. Unknown and structured formats stay raw. A cheap lexical estimate with a margin accounts for visible recovery metadata; paired measurements use the real benchmark tokenizer. Large automatic terminal results receive a direct recovery command and bounded verbatim diagnostic excerpt, where retention is eligible. Narrow contextual lookup reduces extra model turns and fetch cost.
 
-PowerShell owns the original pipeline. The hook accepts a small set of literal forms and applies filtering only at the end. An early preview remains part of the original for recovery. Profile-owned SQLite entries keep retention independent of the shared RTK history without a second SQLite implementation.
+[Research and release evidence](RELEASE-1.2.0.md). The [earlier 1.2 release-candidate report](RELEASE-CANDIDATE.md) preserves its historical measurements and limitations.
+
+Earlier 1.1 moved hook dispatch into a native process and established profile-owned retention and bounded previews. Codex's PreToolUse input rewrite is the supported integration point. [Hook contract](https://learn.chatgpt.com/docs/hooks).

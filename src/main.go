@@ -55,13 +55,29 @@ func run(args []string) int {
 	}
 	switch args[0] {
 	case "filter":
+		// Preserve the RC1 interface for older wrappers. Exact folding no
+		// longer depends on a status file.
+		if len(args) == 3 && args[1] == "--completed-status" ||
+			len(args) == 2 && args[1] == "--automatic" {
+			return status(filterAutomatic(os.Stdin, os.Stdout))
+		}
+		if len(args) == 2 && args[1] == "--outline" {
+			return status(filterCore(os.Stdin, os.Stdout, compactOutline, pruneRecall, 0, 0))
+		}
+		if len(args) == 2 && args[1] == "--table" {
+			return status(filterCore(os.Stdin, os.Stdout, compactTable, pruneRecall, 0, 0))
+		}
+		if len(args) != 1 {
+			fmt.Fprintln(os.Stderr, "usage: filter [--automatic | --table | --outline]")
+			return 2
+		}
 		if err := filter(os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		return 0
 	case "version":
-		fmt.Println("RTK-Codex 1.1.0")
+		fmt.Println("RTK-Codex 1.2.0")
 		return 0
 	case "recall-dir":
 		fmt.Println(recallDir())
@@ -87,7 +103,11 @@ func run(args []string) int {
 			cmd.Stdout = w
 			cmd.Stderr = w
 			result := make(chan error, 1)
-			go func() { err := filter(r, os.Stdout); r.CloseWithError(err); result <- err }()
+			go func() {
+				err := filter(r, os.Stdout)
+				r.CloseWithError(err)
+				result <- err
+			}()
 			err := cmd.Run()
 			w.Close()
 			if ferr := <-result; ferr != nil && err == nil {
@@ -98,11 +118,7 @@ func run(args []string) int {
 		if args[0] == "git" && (len(args) < 2 || (args[1] != "log" && args[1] != "status" && args[1] != "diff")) {
 			return 2
 		}
-		cmd = exec.Command(filepath.Join(appDir(), "rtk.exe"), args...)
-		cmd.Env = engineEnv()
-		cmd.Stdout = os.Stdout
-		cmd.Stderr = os.Stderr
-		return status(cmd.Run())
+		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
 	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
 	return 2

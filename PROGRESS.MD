@@ -1,5 +1,5 @@
 # Release verification
 
-Version 1.1.0 replaced the managed 1.0.0 hook on the Windows workstation. A fresh Desktop-bundled Codex session automatically processed a standalone test and a pipeline. Both preserved the unique failure and exit 1. The pipeline file exactly matched recovered output. See [measurements](docs/DESIGN.md) and [release](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.1.0).
+Version 1.2.0 finished the Director's fidelity and net-savings work. Exact final native hash A94CE74957989C95F14D3CE35983D0D6DBAAA872DDE3B742132AD19B34BF38D0. Full Go, Node adapter and installer regression suites passed. The final 67-case workload benchmark preserved 3,543/3,543 checked facts and 67/67 exit statuses; all three fresh session checks passed with no rerun. See [release evidence](docs/RELEASE-1.2.0.md).
 
-Version 1.0.0 remains available at tag v1.0.0. Its GitHub archive was verified at commit 02a29d1.
+The existing private GitHub destination is [RTK-Codex](https://github.com/VerbalChainsaw/RTK-Codex). Release [v1.2.0](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.0). The earlier v1.1.0 release and its RC1 work are preserved in the historical records.
