@@ -5,3 +5,7 @@
 Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architecture and benchmarks](DESIGN.md). The canonical benchmark scripts are under [scripts/workload-audit](../scripts/workload-audit/audit.py) and [paired replay](../scripts/replay-tool-output.py).
 
 Current local candidate: [1.2.1-rc.1 structured terminal recovery](TERMINAL-EVIDENCE-RC.md), [portable benchmark receipt](evidence/terminal-gold.json).
+
+## Local usage accounting
+
+[Usage monitor and accounting contract](../scripts/usage-monitor/README.md). The Director requested real day-to-day net savings tracking. The local user task runs every 15 minutes and writes the current rolling report under the ignored canonical outputs/reports/usage directory. This observer does not release or deploy the local 1.2.1 candidate.
