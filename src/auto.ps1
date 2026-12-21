@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View")][string]$Structured)
+param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View","Stderr","Pages","Repeat")][string]$Structured, [string]$SnapshotSession)
 $rtkResult = @{Code=1}
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $global:LASTEXITCODE = 0
@@ -22,7 +22,11 @@ if ($Structured) {
         $nativeArgs = @(foreach ($arg in ($elements | Select-Object -Skip 1)) {
             if ($arg -is [Management.Automation.Language.StringConstantExpressionAst]) {$arg.Value} else {$arg.Extent.Text}
         })
-        & "$PSScriptRoot/rtk-codex.exe" terminal $Structured -- $exe @prefix @nativeArgs
+        if ($Structured -eq 'Repeat') {
+            & "$PSScriptRoot/rtk-codex.exe" snapshot $SnapshotSession -- $exe @prefix @nativeArgs
+        } else {
+            & "$PSScriptRoot/rtk-codex.exe" terminal $Structured -- $exe @prefix @nativeArgs
+        }
         exit $LASTEXITCODE
     }
     # Preserve in-session aliases, functions and unrecognized wrappers.

@@ -26,9 +26,10 @@ func appDir() string {
 
 func handleHook(in io.Reader, out io.Writer) {
 	var e struct {
-		Event string `json:"hook_event_name"`
-		Tool  string `json:"tool_name"`
-		Input struct {
+		Event   string `json:"hook_event_name"`
+		Tool    string `json:"tool_name"`
+		Session string `json:"session_id"`
+		Input   struct {
 			Command string `json:"command"`
 		} `json:"tool_input"`
 	}
@@ -39,7 +40,7 @@ func handleHook(in io.Reader, out io.Writer) {
 	if err != nil || len(data) > 65536 || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil || e.Event != "PreToolUse" || e.Tool != "Bash" {
 		return
 	}
-	cmd := rewrite(e.Input.Command)
+	cmd := rewrite(e.Input.Command, e.Session)
 	if cmd == "" {
 		return
 	}
@@ -55,10 +56,20 @@ func run(args []string) int {
 	}
 	switch args[0] {
 	case "terminal":
-		if len(args) < 4 || (args[1] != "Store" && args[1] != "View") || args[2] != "--" {
+		if len(args) < 4 || args[2] != "--" {
+			return 2
+		}
+		switch args[1] {
+		case "Store", "View", "Stderr", "Pages":
+		default:
 			return 2
 		}
 		return runTerminal(args[1], args[3:])
+	case "snapshot":
+		if len(args) < 4 || args[2] != "--" {
+			return 2
+		}
+		return runSnapshot(args[1], args[3:])
 	case "filter":
 		// Preserve the RC1 interface for older wrappers. Exact folding no
 		// longer depends on a status file.
@@ -72,11 +83,14 @@ func run(args []string) int {
 		if len(args) == 2 && args[1] == "--outline" {
 			return status(filterCore(os.Stdin, os.Stdout, compactOutline, pruneRecall, 0, 0))
 		}
+		if len(args) == 2 && (args[1] == "--table-pages" || args[1] == "--table-dict-pages") {
+			return status(filterCore(os.Stdin, os.Stdout, compactPagedTable, pruneRecall, 0, 0))
+		}
 		if len(args) == 2 && args[1] == "--table" {
 			return status(filterCore(os.Stdin, os.Stdout, compactTable, pruneRecall, 0, 0))
 		}
 		if len(args) != 1 {
-			fmt.Fprintln(os.Stderr, "usage: filter [--automatic | --table | --outline]")
+			fmt.Fprintln(os.Stderr, "usage: filter [--automatic | --table | --table-pages | --outline]")
 			return 2
 		}
 		if err := filter(os.Stdin, os.Stdout); err != nil {
@@ -85,7 +99,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("RTK-Codex 1.2.1-rc.1")
+		fmt.Println("RTK-Codex 1.2.1-rc.2")
 		return 0
 	case "recall-dir":
 		fmt.Println(recallDir())
@@ -128,7 +142,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

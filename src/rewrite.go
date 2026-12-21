@@ -16,17 +16,28 @@ func job(c string) bool {
 	if matches("(?:npm|pnpm|yarn|bun) (?:run )?(?:test|build|lint|typecheck|check)|(?:mvn|gradle|gradlew) (?:test|build)|ninja(?: -j [1-9][0-9]{0,2})?|make(?: (?:all|test|build|check))?", c) {
 		return true
 	}
-	return matches("(?:(?:node --test|(?:python3? -m )?(?:pytest|unittest)|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild)"+arg+")", c)
+	return matches("(?:(?:node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild)"+arg+")", c)
 }
-func rewrite(input string) string {
+func rewrite(input, session string) string {
 	if len(input) > 2048 {
 		return ""
 	}
-	const marker = " # rtk-evidence"
 	input = strings.TrimRight(input, " ")
-	explicit := strings.HasSuffix(input, marker)
-	if explicit {
-		input = strings.TrimSuffix(input, marker)
+	explicitMode := ""
+	for _, choice := range []struct{ marker, mode string }{
+		{" # rtk-evidence", "View"},
+		{" # rtk-stderr", "Stderr"},
+		{" # rtk-pages", "Pages"},
+		{" # rtk-repeat", "Repeat"},
+	} {
+		if strings.HasSuffix(input, choice.marker) {
+			input = strings.TrimSuffix(input, choice.marker)
+			explicitMode = choice.mode
+			break
+		}
+	}
+	if explicitMode == "Repeat" && !validSnapshotSession(session) {
+		return ""
 	}
 	if strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
 		return ""
@@ -40,6 +51,11 @@ func rewrite(input string) string {
 		return ""
 	}
 	git := strings.HasPrefix(c, "git ") && matches("git (?:status|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", c)
+	// Explicit comparisons may use the same read-only status command on each
+	// poll. Keep the ordinary status grammar unchanged.
+	if explicitMode == "Repeat" && matches("git status(?: --short| -s| --porcelain)?", c) {
+		git = true
+	}
 	if !git {
 		first, _, _ := strings.Cut(c, " ")
 		switch first {
@@ -61,7 +77,10 @@ func rewrite(input string) string {
 			return ""
 		}
 		for _, s := range stages {
-			if !job(strings.TrimSuffix(s, " 2>&1")) {
+			// An explicit human evidence request can run a bare literal local
+			// script once. Do not extend the automatic command allowlist.
+			literalScript := explicitMode != "" && explicitMode != "View" && matches("(?:node|python3?) [a-zA-Z0-9_.][a-zA-Z0-9_./-]*\\.(?:js|cjs|mjs|py)", s)
+			if !job(strings.TrimSuffix(s, " 2>&1")) && !literalScript {
 				return ""
 			}
 		}
@@ -72,19 +91,37 @@ func rewrite(input string) string {
 			return ""
 		}
 	}
-	bare := !git && !strings.ContainsAny(c, "|&<>")
-	if explicit && !bare {
+	bare := (!git || explicitMode == "Repeat") && !strings.ContainsAny(c, "|&<>")
+	if explicitMode != "" && !bare {
 		return ""
 	}
-	if git {
+	if git && explicitMode != "Repeat" {
 		return "& " + quote(filepath.Join(dir, "rtk-codex.exe")) + " " + c + "; exit $LASTEXITCODE"
 	}
 	mode := ""
 	if bare {
 		mode = " -Structured Store"
-		if explicit {
-			mode = " -Structured View"
+		if explicitMode != "" {
+			mode = " -Structured " + explicitMode
+		} else if verboseUnittest(c) {
+			mode = " -Structured Stderr"
+		}
+		if explicitMode == "Repeat" {
+			mode += " -SnapshotSession " + quote(session)
 		}
 	}
 	return "& " + quote(filepath.Join(dir, "auto.ps1")) + mode + " -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
+}
+
+func verboseUnittest(c string) bool {
+	if !strings.HasPrefix(c, "python -m unittest ") && !strings.HasPrefix(c, "python3 -m unittest ") &&
+		!strings.HasPrefix(c, "python -B -m unittest ") && !strings.HasPrefix(c, "python3 -B -m unittest ") {
+		return false
+	}
+	for _, arg := range strings.Fields(c) {
+		if arg == "-v" || arg == "--verbose" {
+			return true
+		}
+	}
+	return false
 }

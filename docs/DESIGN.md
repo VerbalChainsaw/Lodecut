@@ -40,3 +40,7 @@ A new ephemeral session of the Desktop-bundled Codex 0.179.0-alpha.5.1 received 
 5. Each recall entry has a separate engine-created SQLite database under a marked profile directory. A Windows mutex serializes publication, retrieval and pruning. Recent entries are protected while recovery is verified. When capacity is unavailable, the output stays raw. See [retention limits](RUNBOOK.md).
 
 The optional Node scripts support legacy invocations. A fresh installation executes neither on the automatic path. The source release uses Go's standard library and the separately pinned RTK executable. The native hook changed the trust identity once during migration.
+
+## RC2 architecture
+
+The local native runtime adds a positive-format bounded stderr presentation, whole-result-cost-gated page planner and explicit exact snapshot comparison index. Both stream stores reuse native gzip recall and its retention lock. Pages are independently decodable. Snapshot scope is native session/executable/argv/cwd with exact separated bytes/status and one producer execution each time. [RC2 architecture and evidence](TERMINAL-SAVINGS-RC2.md).

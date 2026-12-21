@@ -1,6 +1,6 @@
 # RTK-Codex
 
-Published release: **1.2.0**. Local candidate: **1.2.1-rc.1** ([contract, benchmark and handoff](docs/TERMINAL-EVIDENCE-RC.md)).
+Published release: **1.2.0**. Local candidate: **1.2.1-rc.2** ([contract, benchmarks and fresh-session verification](docs/TERMINAL-SAVINGS-RC2.md)).
 
 A native Windows x64 Codex hook that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
 

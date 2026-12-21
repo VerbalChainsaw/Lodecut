@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const scratch=fs.mkdtempSync(join(require('node:os').tmpdir(),'rtk-tests-'));
 process.env.CODEX_RTK_STATE_DIR=join(scratch,'state');
 test.after(()=>fs.rmSync(scratch,{recursive:true,force:true}));
-function rewrite(command){
-  const input=JSON.stringify({hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command}});
+function rewrite(command, session_id){
+  const input=JSON.stringify({hook_event_name:'PreToolUse',tool_name:'Bash',session_id,tool_input:{command}});
   const r=spawnSync(exe,[],{input,encoding:'utf8'});
   assert.equal(r.status,0);
   return r.stdout?JSON.parse(r.stdout).hookSpecificOutput.updatedInput.command:undefined;
@@ -28,6 +28,24 @@ test('input contract emits no rewrite on unrelated or malformed events',()=>{
     const r=spawnSync(exe,[],{input});
     assert.equal(r.status,0);assert.equal(r.stdout.length,0);
   }
+});
+test('new human evidence modes preserve automatic and machine boundaries',()=>{
+  const session = '01a299c7-8680-7a33-ac40-8363ddae9b7e';
+  assert.match(rewrite('python -m unittest -v test.test_textwrap'), /-Structured Stderr/);
+  assert.match(rewrite('python -B -m unittest --verbose test.test_textwrap'), /-Structured Stderr/);
+  assert.match(rewrite('python -m unittest test.test_textwrap'), /-Structured Store/);
+  assert.match(rewrite('npm test'), /-Structured Store/);
+  assert.match(rewrite('node fixture.cjs # rtk-stderr'), /-Structured Stderr/);
+  assert.match(rewrite('python producer.py # rtk-pages'), /-Structured Pages/);
+  assert.match(rewrite('python producer.py # rtk-repeat', session), /-Structured Repeat -SnapshotSession '01a299c7-8680-7a33-ac40-8363ddae9b7e'/);
+  assert.match(rewrite('git status --short # rtk-repeat', session), /-Structured Repeat/);
+  for (const c of ['python producer.py','python producer.py # raw','python producer.py # rtk-repeat',
+    'python producer.py > results.json # rtk-pages','npm test | Tee-Object -FilePath x # rtk-stderr',
+    'npm test && npm test # rtk-repeat','python -m unittest -v test.test_textwrap # raw']) {
+    assert(!rewrite(c), c);
+  }
+  assert(!rewrite('python producer.py # rtk-repeat', "invalid'identity"));
+  assert(!rewrite('npm test | Select-Object -Last 1 # rtk-repeat', session));
 });
 test('PowerShell producer failures and success survive filtering',()=>{
   for(const [c,status] of [['missing-rtk-test-app.exe',1],['Write-Error oops',1],['node -e "process.exit(7)"',7],['node -e "process.exit(0)"',0]]) {

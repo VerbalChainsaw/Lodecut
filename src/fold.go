@@ -245,6 +245,9 @@ func nativeRecall(path string, args []string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(args) >= 3 && (args[2] == "--table-page" || args[2] == "--table-dict-page") {
+		return tablePageRecall(raw, id, path, args)
+	}
 	if len(args) >= 3 && args[2] == "--find" {
 		if len(args) != 4 || args[3] == "" || len(args[3]) > 256 {
 			return nil, fmt.Errorf("use recall HASH --find TEXT (1 to 256 UTF-8 bytes)")

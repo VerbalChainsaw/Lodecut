@@ -4,7 +4,9 @@
 
 Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architecture and benchmarks](DESIGN.md). The canonical benchmark scripts are under [scripts/workload-audit](../scripts/workload-audit/audit.py) and [paired replay](../scripts/replay-tool-output.py).
 
-Current local candidate: [1.2.1-rc.1 structured terminal recovery](TERMINAL-EVIDENCE-RC.md), [portable benchmark receipt](evidence/terminal-gold.json).
+Current local candidate: [1.2.1-rc.2 stderr, paging and snapshot verification](TERMINAL-SAVINGS-RC2.md), [portable measured receipt](evidence/rc2-savings.json).
+
+Prior [1.2.1-rc.1 structured terminal recovery](TERMINAL-EVIDENCE-RC.md) and [portable gold receipt](evidence/terminal-gold.json).
 
 ## Local usage accounting
 

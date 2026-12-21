@@ -1,0 +1,212 @@
+{
+  "candidate": "1.2.1-rc.2",
+  "candidate_sha256": "a7f3db46a48c26f09d42192a0ef286417863eb3f8788a3320b0fd5c838601b34",
+  "base": "e75f030",
+  "published": false,
+  "installed_live": false,
+  "gold": {
+    "cases": 67,
+    "facts": 3548.0,
+    "statuses": 67,
+    "expected_exact": 18,
+    "exact_misses": 0,
+    "decoder_errors": 0,
+    "fact_misses": 0.0,
+    "groups": [
+      {
+        "group": "git",
+        "cases": 20,
+        "raw_tokens": 32182,
+        "candidate_tokens": 31444,
+        "modeled_net_tokens_saved": 738,
+        "net_tokens_if_all_full_recall": -3459,
+        "exit_matches": 20,
+        "exact_raw_cases": 19,
+        "decoded_fact_misses": 0,
+        "decoder_errors": 0,
+        "raw_recoverable_cases": 20,
+        "normalized_reconstructible": 20,
+        "exact_same_run_tee_recalls": 0,
+        "recoveries": 1,
+        "recovery_exact": 1,
+        "independent_capture_recovered_or_timed_equivalent": 20,
+        "expected_raw_misses": 0,
+        "historical_v11": {
+          "cases": 20,
+          "raw_tokens": 31084,
+          "candidate_tokens": 17946
+        }
+      },
+      {
+        "group": "build",
+        "cases": 15,
+        "raw_tokens": 20078,
+        "candidate_tokens": 18901,
+        "modeled_net_tokens_saved": 1177,
+        "net_tokens_if_all_full_recall": -301,
+        "exit_matches": 15,
+        "exact_raw_cases": 5,
+        "decoded_fact_misses": 0,
+        "decoder_errors": 0,
+        "raw_recoverable_cases": 6,
+        "normalized_reconstructible": 5,
+        "exact_same_run_tee_recalls": 1,
+        "recoveries": 1,
+        "recovery_exact": 0,
+        "independent_capture_recovered_or_timed_equivalent": 6,
+        "expected_raw_misses": 0,
+        "historical_v11": {
+          "cases": 15,
+          "raw_tokens": 19998,
+          "candidate_tokens": 18918
+        }
+      },
+      {
+        "group": "same-run-tee",
+        "cases": 10,
+        "raw_tokens": 19309,
+        "candidate_tokens": 18130,
+        "modeled_net_tokens_saved": 1179,
+        "net_tokens_if_all_full_recall": -299,
+        "exit_matches": 10,
+        "exact_raw_cases": 9,
+        "decoded_fact_misses": 0,
+        "decoder_errors": 0,
+        "raw_recoverable_cases": 10,
+        "normalized_reconstructible": 10,
+        "exact_same_run_tee_recalls": 1,
+        "recoveries": 1,
+        "recovery_exact": 1,
+        "independent_capture_recovered_or_timed_equivalent": 10,
+        "expected_raw_misses": 0,
+        "historical_v11": {
+          "cases": 10,
+          "raw_tokens": 19220,
+          "candidate_tokens": 17933
+        }
+      },
+      {
+        "group": "stress",
+        "cases": 21,
+        "raw_tokens": 2790218,
+        "candidate_tokens": 2705675,
+        "modeled_net_tokens_saved": 84543,
+        "net_tokens_if_all_full_recall": -15537,
+        "exit_matches": 21,
+        "exact_raw_cases": 13,
+        "decoded_fact_misses": 0,
+        "decoder_errors": 0,
+        "raw_recoverable_cases": 21,
+        "normalized_reconstructible": 21,
+        "exact_same_run_tee_recalls": 0,
+        "recoveries": 8,
+        "recovery_exact": 8,
+        "independent_capture_recovered_or_timed_equivalent": 21,
+        "expected_raw_misses": 0,
+        "historical_v11": {
+          "cases": 21,
+          "raw_tokens": 2790218,
+          "candidate_tokens": 2543419
+        }
+      },
+      {
+        "group": "routine-fixture",
+        "cases": 1,
+        "raw_tokens": 4532,
+        "candidate_tokens": 412,
+        "modeled_net_tokens_saved": 4120,
+        "net_tokens_if_all_full_recall": -412,
+        "exit_matches": 1,
+        "exact_raw_cases": 0,
+        "decoded_fact_misses": 0,
+        "decoder_errors": 0,
+        "raw_recoverable_cases": 0,
+        "normalized_reconstructible": 0,
+        "exact_same_run_tee_recalls": 0,
+        "recoveries": 1,
+        "recovery_exact": 0,
+        "independent_capture_recovered_or_timed_equivalent": 0,
+        "expected_raw_misses": 0
+      }
+    ]
+  },
+  "go_full": "pass",
+  "node_adapter_tests": 7,
+  "stderr_replay": {
+    "cases": 33,
+    "status_and_once_exact": true,
+    "transformed": 7,
+    "raw": 284486,
+    "previous_rc": 274422,
+    "candidate_before_recovery": 191169,
+    "all_changed_narrow_queries": 698,
+    "candidate_including_recovery": 191867
+  },
+  "fresh": {
+    "paired_tasks": {
+      "stderr": {
+        "native": 1568,
+        "candidate": 793,
+        "saved": 775,
+        "saved_pct": 49.43
+      },
+      "pages": {
+        "native": 8907,
+        "candidate": 5010,
+        "saved": 3897,
+        "saved_pct": 43.75
+      },
+      "repeat": {
+        "native": 10884,
+        "candidate": 5905,
+        "saved": 4979,
+        "saved_pct": 45.75
+      }
+    },
+    "all_six_passed": true,
+    "page_all_fields_exact": true,
+    "page_ranges": [
+      [
+        1,
+        44
+      ],
+      [
+        45,
+        88
+      ],
+      [
+        89,
+        132
+      ],
+      [
+        133,
+        140
+      ]
+    ],
+    "stderr_test_count": 66,
+    "repeat_statuses": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "repeat_unchanged_references": 2,
+    "actual_mixed_cap": {
+      "original_requests": 168,
+      "actual_returned_text": 2796,
+      "task_net_tokens": 2964,
+      "initial_visible_tokens": 2763,
+      "exact_lookups": 2,
+      "both_handles_visible": true,
+      "exact_originals": true,
+      "once": true,
+      "answer_correct": true
+    }
+  },
+  "notes": [
+    "Measured tool command and returned text tokens using o200k_base, not session billing.",
+    "Mixed-cap actual model-visible response captured through PostToolUse; two narrow recovery commands counted.",
+    "Native page baseline rerun with explicit UTF-8 bytes after independent decoder found Windows default print encoding corrupted non-ASCII fields.",
+    "Exact full recall verification instrumentation is separate from task-cost totals."
+  ]
+}

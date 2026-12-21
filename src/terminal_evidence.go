@@ -22,18 +22,49 @@ const structuredEvidenceMinimum = 8 << 10
 // filter only after Wait has delivered the producer status, so a failed
 // structured command never trades the failure body for a success preview.
 func runTerminal(mode string, argv []string) int {
+	return runTerminalStreams(mode, argv, os.Stdin, os.Stdout, os.Stderr)
+}
+
+func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	c := exec.Command(argv[0], argv[1:]...)
-	c.Stdin, c.Stderr = os.Stdin, os.Stderr
+	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
 	c.Stdout = w
+	var stderrWriter *io.PipeWriter
+	var stderrDone chan error
+	if mode == "Stderr" && !recallDisabled() {
+		errReader, errWriter := io.Pipe()
+		stderrWriter = errWriter
+		stderrDone = make(chan error, 1)
+		c.Stderr = errWriter
+		go func() {
+			err := filterStderr(errReader, stderr)
+			_ = errReader.CloseWithError(err)
+			stderrDone <- err
+		}()
+	}
 	var ok atomic.Bool
 	done := make(chan error, 1)
 	go func() {
+		if mode == "Pages" {
+			// A complete, successful structured result can be viewed as
+			// pages. Do not preview an incomplete document or compress a
+			// failed producer's output.
+			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
+				if !ok.Load() {
+					return raw
+				}
+				return compactPagedTable(raw, n)
+			}, pruneRecall, 0, 0)
+			_ = r.CloseWithError(err)
+			done <- err
+			return
+		}
 		modeFlag := "--terminal-store"
 		if mode == "View" {
 			modeFlag = "--terminal-view"
 		}
-		err := filterPresentation(r, os.Stdout, modeFlag, ok.Load)
+		err := filterPresentation(r, stdout, modeFlag, ok.Load)
 		_ = r.CloseWithError(err)
 		done <- err
 	}()
@@ -41,8 +72,19 @@ func runTerminal(mode string, argv []string) int {
 	ok.Store(err == nil)
 	_ = w.Close()
 	ferr := <-done
+	// Finish stdout before the final compact stderr write. While the
+	// producer is running, each channel can still display bounded previews
+	// or stream directly after its capture ceiling is exceeded.
+	var serr error
+	if stderrWriter != nil {
+		_ = stderrWriter.Close()
+		serr = <-stderrDone
+	}
 	if err != nil {
 		return status(err)
+	}
+	if ferr == nil {
+		return status(serr)
 	}
 	return status(ferr)
 }

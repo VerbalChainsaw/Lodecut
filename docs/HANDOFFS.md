@@ -5,3 +5,7 @@ Source owner: Windows Codex, Director-authorized go-ex fidelity and net-savings 
 ## Local 1.2.1-rc.1: terminal recovery
 
 Astra implementation on top of fea3b09. Read [the reconciled contract and benchmark evidence](TERMINAL-EVIDENCE-RC.md), then [the portable receipt](evidence/terminal-gold.json). Keep published 1.2.0 and the owner’s installed adapter distinct from this local candidate. Resume from `src/terminal_evidence.go`, the narrow `rewrite.go` allowlist, and `src/auto.ps1`. Historical SOL 67/21 results are not proof for changed code: rerun `audit.py`, `terminal-evidence.py`, `terminal-controls.py` as described. Use the normal installer in disposable profiles and actual terminal caps, never rerun the producer during lookup. Reopen any missing checked fact, changed machine stream or public/live cutover separately. No source commit, push, public release or license decision by this implementation pass.
+
+## Local 1.2.1-rc.2 additional terminal savings
+
+Director-authorized implementation, based on e75f030. Local branch `codex/terminal-savings-rc2`; exact binary A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34. Full regression and fresh model evidence in [the RC2 report](TERMINAL-SAVINGS-RC2.md). Maxwell handoff is informational. No public packaging, remote push, release or live cutover in this task.

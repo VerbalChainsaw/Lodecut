@@ -32,3 +32,7 @@ Verify the ZIP's SHA-256. Use scripts/smoke-core.ps1 -Zip ZIP on the extracted C
 ## Local 1.2.1-rc.1
 
 Use the RC Core archive from `outputs/builds/` and check its matching SHA-256. For a disposable profile: extract, run `scripts/install.ps1 -CodexHome <disposable>` and use that profile’s actual registered PreToolUse hook. To roll it back, install the original 1.2.0 Core into the same profile. Remove the managed adapter with `scripts/install.ps1 -CodexHome <disposable> -Uninstall`. No automatic migration, public upload, or live-profile change. [Structured command and benchmark instructions](TERMINAL-EVIDENCE-RC.md).
+
+## RC2 local operations
+
+Use [the exact build, verifier and disposable Core fresh-session procedure](TERMINAL-SAVINGS-RC2.md). Publication and live cutover are held. For stderr use its labeled original handle; for full pages follow each printed continuation; for an unchanged reference retrieve the exact prior stream when a fact is missing. Every snapshot poll executes its producer.

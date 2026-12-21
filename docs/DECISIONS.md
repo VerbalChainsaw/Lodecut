@@ -7,3 +7,7 @@ Exact repeated-block counts, reconstructible numeric progress templates and labe
 [Research and release evidence](RELEASE-1.2.0.md). The [earlier 1.2 release-candidate report](RELEASE-CANDIDATE.md) preserves its historical measurements and limitations.
 
 Earlier 1.1 moved hook dispatch into a native process and established profile-owned retention and bounded previews. Codex's PreToolUse input rewrite is the supported integration point. [Hook contract](https://learn.chatgpt.com/docs/hooks).
+
+## RC2
+
+The measured stderr replay provides the largest new payoff. Positive-format reversible stderr routes narrow verbose native unittest automatically. Complete record paging requires a conservative whole-result cost margin. Exact snapshot comparison remains explicit within a verified session and compares both raw streams and exit after each producer executes. Native planned queries remain useful for known narrow tasks. Retain both stderr recovery hints with their annotation costs. Publication and live cutover are held. [Verified rationale](TERMINAL-SAVINGS-RC2.md).
