@@ -269,9 +269,13 @@ try {
 } catch {
     $failure = $_
     if (!$Uninstall -and $hookWriteMayHaveCommitted) {
-        # Verification can fail after an atomic settings replacement. The
-        # active configuration might already require the new runtime.
-        throw "Could not verify the hook update; kept the installed RTK runtime intact for recovery. $($failure.Exception.Message)"
+        # Distinguish a refused replacement (for example a locked file) from
+        # verification failing after settings may already have been replaced.
+        $oldHookConfirmed = $false
+        try { Assert-HooksUnchanged; $oldHookConfirmed = $true } catch {}
+        if (!$oldHookConfirmed) {
+            throw "Could not verify the hook update; kept the installed RTK runtime intact for recovery. $($failure.Exception.Message)"
+        }
     }
     $paths = $changedPaths.ToArray()
     [array]::Reverse($paths)

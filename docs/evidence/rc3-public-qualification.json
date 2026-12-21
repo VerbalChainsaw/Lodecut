@@ -1,0 +1,20 @@
+{
+  "version": "1.2.1-rc.3",
+  "proof": {
+    "archive_contains_legacy_engine": false,
+    "historical_rc2_benchmarks_are_not_rc3_savings_claims": true,
+    "terminal_adapter_tests": 7,
+    "govulncheck_source_and_binary": "no findings after toolchain upgrade",
+    "core_zip_content_scan": "no findings"
+  },
+  "independent_review": {
+    "findings": "host approval semantics revalidated; Git resolver, quoting, retention, installer, archive digest",
+    "verdict": "RELEASE_READY on prior source; final rollback condition rechecked via locked-file installer suite",
+    "runtime": "Codex Astra 6.2",
+    "reasoning": "xhigh"
+  },
+  "candidate_exe_sha256": "6001844b77ad3e1b442ded25e5d18c96bf16671e5ef9f1f8c28ca92910d55fa6",
+  "zip_sha256": "9c2495bea8e8f4ddebab4f8093fa4e885dcc4c402939957a5711713126a73cb3",
+  "toolchain": "go1.26.12",
+  "go_advisory_fixed": "GO-2026-6088"
+}
