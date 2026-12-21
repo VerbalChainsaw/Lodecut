@@ -19,7 +19,16 @@ func job(c string) bool {
 	return matches("(?:(?:node --test|(?:python3? -m )?(?:pytest|unittest)|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild)"+arg+")", c)
 }
 func rewrite(input string) string {
-	if len(input) > 2048 || strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
+	if len(input) > 2048 {
+		return ""
+	}
+	const marker = " # rtk-evidence"
+	input = strings.TrimRight(input, " ")
+	explicit := strings.HasSuffix(input, marker)
+	if explicit {
+		input = strings.TrimSuffix(input, marker)
+	}
+	if strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
 		return ""
 	}
 	c := strings.Trim(input, " ")
@@ -63,8 +72,19 @@ func rewrite(input string) string {
 			return ""
 		}
 	}
+	bare := !git && !strings.ContainsAny(c, "|&<>")
+	if explicit && !bare {
+		return ""
+	}
 	if git {
 		return "& " + quote(filepath.Join(dir, "rtk-codex.exe")) + " " + c + "; exit $LASTEXITCODE"
 	}
-	return "& " + quote(filepath.Join(dir, "auto.ps1")) + " -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
+	mode := ""
+	if bare {
+		mode = " -Structured Store"
+		if explicit {
+			mode = " -Structured View"
+		}
+	}
+	return "& " + quote(filepath.Join(dir, "auto.ps1")) + mode + " -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
 }

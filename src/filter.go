@@ -142,17 +142,21 @@ type filterRead struct {
 func filter(in io.Reader, out io.Writer) error {
 	return filterCore(in, out, compactLive, pruneRecall, firstPreview, nextPreview)
 }
-func filterAutomatic(in io.Reader, out io.Writer) error {
+func filterAutomatic(in io.Reader, out io.Writer) error { return filterPresentation(in, out, "", nil) }
+func filterPresentation(in io.Reader, out io.Writer, mode string, producerOK func() bool) error {
 	// Exact folds preserve failures as well as successes.
 	return filterCoreWithExpansion(in, out, func(buf []byte, n int) []byte {
 		folded := compactLive(buf, n)
 		if len(folded) < len(buf) {
 			return frontloadRecovery(buf, folded, n)
 		}
-		if eligibleNative(buf) && !structuredOutput(buf) && !hasFoldMarkers(buf) {
-			return supplementLong(buf, n)
+		if !eligibleNative(buf) || hasFoldMarkers(buf) {
+			return buf
 		}
-		return buf
+		if structuredOutput(buf) {
+			return structuredEvidence(buf, n, mode, producerOK)
+		}
+		return supplementLong(buf, n)
 	}, pruneRecall, firstPreview, nextPreview, true)
 }
 

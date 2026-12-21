@@ -25,3 +25,5 @@ The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, G
 - recall --list, recall-dir, prune and version.
 
 Automatic structured results stay byte-exact at the adapter boundary. The wrapper obtains formatted PowerShell text, so an independent direct native invocation can have LF where the wrapper has CRLF. Use a raw command when framing is part of the contract.
+
+Local RC 1.2.1 adds an explicit bare-command structured terminal view, bounded literal `recall HASH --find TEXT`, and independent native stdout/stderr transport. See [the contract and measurements](TERMINAL-EVIDENCE-RC.md).

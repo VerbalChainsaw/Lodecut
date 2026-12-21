@@ -1,0 +1,39 @@
+{
+  "candidate": "741377e87b7a338d968251cb4cce5bf7ac5412d503b36652cbb1931fee79e634",
+  "release": "a94ce74957989c95f14d3ce35983d0d6dbaaa872dde3b742132ad19b34bf38d0",
+  "rc_zip": "14add1cfdb7d6e4fe8a7ff9d7f0d87556ac9e3fc50a18276992b457e402eb182",
+  "rc_zip_name": "RTK-Codex-v1.2.1-rc.1-core-win-x64.zip",
+  "bytes": 1596449,
+  "entries": 63,
+  "zip_crc_and_sidecar": true,
+  "source_rebuild_sha_identical": true,
+  "extracted_core_has_no_full_engine": true,
+  "extracted_installed_hook_recovered_fresh_answer": true,
+  "clean_install": true,
+  "upgrade": true,
+  "rollback_reinstalled_1_2_0": true,
+  "reupgrade": true,
+  "uninstall": true,
+  "unrelated_hook_preserved": true,
+  "live_1_2_0_unchanged": true,
+  "original_published_archives_unchanged": {
+    "core": "1edf19fbc2c0fc5df116d75d2140977e9531f17a8f11cd62ec0dfa12cbc895a4",
+    "full": "42c0ca2cd861ad6816bc0c02df0143432df3322dae2330edd29c6cb7553fbc25"
+  },
+  "report_scope": "Disposable profiles; local package only, no public cutover.",
+  "ordinary_31_fresh": {
+    "cases": 31,
+    "raw_output_tokens": 50873,
+    "view_output_tokens": 48985,
+    "saved_percent": 3.71,
+    "accounting": "Same 12 Git logs, 4 Git statuses and 15 build/test case definitions as historical 26.9%. Mutable repository observations; no claim about model billing."
+  },
+  "tests": {
+    "go_source_suite": true,
+    "native_integration_tests": 6,
+    "skipped": 0,
+    "zip_smoke_exit": 0,
+    "git_diff_check": true
+  },
+  "local_repro": "scripts/workload-audit/terminal-evidence.py, terminal-controls.py and audit.py; full local receipts: outputs/reports/v1.2.1-rc.1/. External to the ZIP to avoid circular checksums."
+}

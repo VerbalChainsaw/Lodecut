@@ -14,7 +14,7 @@ try {
   Check (!(Test-Path "$unpack/src/rtk.exe")) 'Core shipped an upstream executable'
   & "$unpack/scripts/install.ps1" -CodexHome $profile
   $adapter="$profile/skills/rtk-output/rtk-codex.exe"
-  Check ((& $adapter version) -eq 'RTK-Codex 1.2.0') 'Unexpected installed adapter'
+  Check ((& $adapter version) -eq 'RTK-Codex 1.2.1-rc.1') 'Unexpected installed adapter'
   $hook=(Get-Content "$profile/hooks.json" -Raw | ConvertFrom-Json).hooks.PreToolUse[0].hooks[0].command
   function Resolve-Command([string]$line){
     $evt=@{hook_event_name='PreToolUse';tool_name='Bash';tool_input=@{command=$line}}|ConvertTo-Json -Compress
@@ -60,3 +60,6 @@ try {
   $resolved=[IO.Path]::GetFullPath($work)
   if([IO.Path]::GetDirectoryName($resolved) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and [IO.Path]::GetFileName($resolved) -match '^RTK core smoke [0-9a-f]{32}$'){Remove-Item -LiteralPath $resolved -Recurse -Force}
 }
+# Successful checks include an expected native exit 7. Do not leak that child
+# status to PowerShell callers after the full smoke has passed.
+exit 0

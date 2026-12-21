@@ -1,10 +1,37 @@
-param([Parameter(Mandatory)][scriptblock]$Command)
+param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View")][string]$Structured)
 $rtkResult = @{Code=1}
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $global:LASTEXITCODE = 0
+if ($Structured) {
+    # rewrite.go has already accepted one bare invocation containing only
+    # literal arguments. Resolve the user's actual command, not a PATH guess.
+    $elements = $Command.Ast.EndBlock.Statements[0].PipelineElements[0].CommandElements
+    $resolved = Get-Command -Name $elements[0].Value -ErrorAction SilentlyContinue | Select-Object -First 1
+    $exe = $null
+    $prefix = @()
+    if ($resolved.CommandType -eq 'Application' -and $resolved.Path -like '*.exe') {
+        $exe = $resolved.Path
+    } elseif ($resolved.CommandType -eq 'ExternalScript' -and $resolved.Name -in @('npm.ps1','npx.ps1','tsc.ps1','eslint.ps1','jest.ps1','vitest.ps1') -and
+              (Test-Path -LiteralPath (Join-Path (Split-Path $resolved.Path) 'node_modules'))) {
+        # npm's generated CLI shim needs PowerShell. Run its actual file, not
+        # npm.cmd or an assumed node entry point. Unknown scripts use the original.
+        $exe = Join-Path $PSHOME 'pwsh.exe'
+        $prefix = @('-NoLogo','-NonInteractive','-NoProfile','-File',$resolved.Path)
+    }
+    if ($exe) {
+        $nativeArgs = @(foreach ($arg in ($elements | Select-Object -Skip 1)) {
+            if ($arg -is [Management.Automation.Language.StringConstantExpressionAst]) {$arg.Value} else {$arg.Extent.Text}
+        })
+        & "$PSScriptRoot/rtk-codex.exe" terminal $Structured -- $exe @prefix @nativeArgs
+        exit $LASTEXITCODE
+    }
+    # Preserve in-session aliases, functions and unrecognized wrappers.
+    & $Command
+    exit $rtkResult.Code
+}
 & {
     try { & $Command 2>&1 }
     catch { $rtkResult.Code = 1; $_.ToString() }
-} | & "$PSScriptRoot\rtk-codex.exe" filter --automatic
+} | & "$PSScriptRoot/rtk-codex.exe" filter --automatic
 if ($LASTEXITCODE -ne 0 -and $rtkResult.Code -eq 0) { $rtkResult.Code=$LASTEXITCODE }
 exit $rtkResult.Code

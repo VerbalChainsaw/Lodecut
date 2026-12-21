@@ -1,4 +1,6 @@
-# RTK-Codex 1.2.0
+# RTK-Codex
+
+Published release: **1.2.0**. Local candidate: **1.2.1-rc.1** ([contract, benchmark and handoff](docs/TERMINAL-EVIDENCE-RC.md)).
 
 A native Windows x64 Codex hook that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
 
@@ -16,7 +18,9 @@ Core includes the independent native adapter. Full also carries the pinned RTK 1
 
 Run normal supported commands such as npm test, go test ./..., git log -20 and git status. The hook preserves exit status, every distinct diagnostic, and the original order and fields of repeat/template records. It checks estimated savings before adding recovery metadata. Unknown and structured output remains raw. Long automatic terminal logs may include a small original diagnostic excerpt and a direct recovery command near the start to help when Codex clips tool results.
 
-Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. PowerShell wrappers merge the two streams as terminal text.
+Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. On 1.2.0 PowerShell wrappers combine output as terminal text. In the local RC a supported bare executable keeps stderr separate. Existing explicitly combined pipelines still follow their original PowerShell semantics.
+
+For a long structured terminal result you expect to inspect rather than pipe, use `npm test # rtk-evidence` in the RC. Follow its real recall command, replacing `--full` with `--find 'ID'`. Normal structured stdout stays raw; the explicit view is not machine data. If you already intend to archive and inspect a file, native redirection and a local query can be cheaper.
 
 ## Recovery
 

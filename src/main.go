@@ -54,12 +54,20 @@ func run(args []string) int {
 		return 0
 	}
 	switch args[0] {
+	case "terminal":
+		if len(args) < 4 || (args[1] != "Store" && args[1] != "View") || args[2] != "--" {
+			return 2
+		}
+		return runTerminal(args[1], args[3:])
 	case "filter":
 		// Preserve the RC1 interface for older wrappers. Exact folding no
 		// longer depends on a status file.
 		if len(args) == 3 && args[1] == "--completed-status" ||
 			len(args) == 2 && args[1] == "--automatic" {
 			return status(filterAutomatic(os.Stdin, os.Stdout))
+		}
+		if len(args) == 2 && (args[1] == "--terminal-store" || args[1] == "--terminal-view") {
+			return status(filterPresentation(os.Stdin, os.Stdout, args[1], nil))
 		}
 		if len(args) == 2 && args[1] == "--outline" {
 			return status(filterCore(os.Stdin, os.Stdout, compactOutline, pruneRecall, 0, 0))
@@ -77,7 +85,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("RTK-Codex 1.2.0")
+		fmt.Println("RTK-Codex 1.2.1-rc.1")
 		return 0
 	case "recall-dir":
 		fmt.Println(recallDir())

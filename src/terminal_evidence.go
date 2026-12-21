@@ -1,0 +1,205 @@
+package main
+
+import (
+	"bytes"
+	"encoding/csv"
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync/atomic"
+	"unicode/utf8"
+)
+
+// Ordinary terminal stdout is unchanged; explicit human view only. Use the existing
+// content store, eligibility checks, retention, and exact read-back; no second index.
+const structuredEvidenceMinimum = 8 << 10
+
+// Native commands inherit the terminal streams separately. Close stdout to the
+// filter only after Wait has delivered the producer status, so a failed
+// structured command never trades the failure body for a success preview.
+func runTerminal(mode string, argv []string) int {
+	c := exec.Command(argv[0], argv[1:]...)
+	c.Stdin, c.Stderr = os.Stdin, os.Stderr
+	r, w := io.Pipe()
+	c.Stdout = w
+	var ok atomic.Bool
+	done := make(chan error, 1)
+	go func() {
+		modeFlag := "--terminal-store"
+		if mode == "View" {
+			modeFlag = "--terminal-view"
+		}
+		err := filterPresentation(r, os.Stdout, modeFlag, ok.Load)
+		_ = r.CloseWithError(err)
+		done <- err
+	}()
+	err := c.Run()
+	ok.Store(err == nil)
+	_ = w.Close()
+	ferr := <-done
+	if err != nil {
+		return status(err)
+	}
+	return status(ferr)
+}
+
+// The release classifier intentionally errs toward raw for *possible* structured
+// data. Suppressing a body, even explicitly, requires stronger positive evidence:
+// a complete document or a consistent set of records. Skip only npm's leading
+// invocation banner; command output and stored bytes are never stripped.
+func evidenceFormat(raw []byte) string {
+	body := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
+	for skipped := 0; skipped < 4 && bytes.HasPrefix(body, []byte("> ")); skipped++ {
+		_, tail, ok := bytes.Cut(body, []byte("\n"))
+		if !ok {
+			return ""
+		}
+		body = bytes.TrimSpace(tail)
+	}
+	if len(body) == 0 {
+		return ""
+	}
+	if body[0] == '{' || body[0] == '[' {
+		if json.Valid(body) {
+			return "JSON"
+		}
+		count := 0
+		for len(body) > 0 {
+			line, rest, _ := bytes.Cut(body, []byte("\n"))
+			body = rest
+			line = bytes.TrimSpace(line)
+			if len(line) == 0 {
+				continue
+			}
+			if (line[0] != '{' && line[0] != '[') || !json.Valid(line) {
+				return ""
+			}
+			count++
+		}
+		if count >= 2 {
+			return "JSONL"
+		}
+		return ""
+	}
+	if body[0] == '<' {
+		d := xml.NewDecoder(bytes.NewReader(body))
+		depth, roots := 0, 0
+		for {
+			token, err := d.Token()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return ""
+			}
+			switch v := token.(type) {
+			case xml.StartElement:
+				if depth == 0 {
+					roots++
+				}
+				depth++
+			case xml.EndElement:
+				depth--
+			case xml.CharData:
+				if depth == 0 && len(bytes.TrimSpace(v)) > 0 {
+					return ""
+				}
+			}
+		}
+		if roots == 1 && depth == 0 {
+			return "XML"
+		}
+		return ""
+	}
+	for _, sep := range []rune{',', '\t'} {
+		first, _, _ := bytes.Cut(body, []byte("\n"))
+		if !bytes.ContainsRune(first, sep) {
+			continue
+		}
+		r := csv.NewReader(bytes.NewReader(body))
+		r.Comma = sep
+		r.ReuseRecord = true
+		n := 0
+		for {
+			rec, err := r.Read()
+			if err == io.EOF {
+				if n >= 2 {
+					if sep == ',' {
+						return "CSV"
+					}
+					return "TSV"
+				}
+				break
+			}
+			if err != nil || len(rec) < 2 {
+				break
+			}
+			n++
+		}
+	}
+	return ""
+}
+func structuredEvidence(raw []byte, previewed int, mode string, producerOK func() bool) []byte {
+	if (mode != "--terminal-store" && mode != "--terminal-view") || len(raw) < structuredEvidenceMinimum {
+		return raw
+	}
+	format := evidenceFormat(raw)
+	if format == "" {
+		return raw
+	}
+	id := nativeID(raw)
+	if publishNative(raw, id) != nil {
+		return raw
+	}
+	if mode == "--terminal-store" {
+		return raw
+	}
+	cmd := "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) + " recall " + id
+	h := "[Find bounded text: replace --full with --find 'TEXT'.]\n[full output: " + cmd + " --full]\n"
+	if producerOK != nil && !producerOK() {
+		var hdr bytes.Buffer
+		hdr.WriteString("\n[Structured producer did not report success; exact original follows.]\n")
+		hdr.WriteString(h)
+		if d := diagnosticExcerpt(raw); len(d) > 0 {
+			hdr.WriteString("[Matching original diagnostic lines]\n")
+			hdr.Write(d)
+		}
+		return insertAfterPreview(raw[:previewed], hdr.Bytes(), raw[previewed:])
+	}
+	pre := len(raw)
+	if pre > 144 {
+		pre = 144
+	}
+	for pre < len(raw) && !utf8.RuneStart(raw[pre]) {
+		pre--
+	}
+	var v bytes.Buffer
+	v.Write(raw[:previewed])
+	fmt.Fprintf(&v, "\n[Structured terminal view; %s original retained, %d bytes. Showing only a prefix.]\n", format, len(raw))
+	v.Write(bytes.TrimSpace(raw[:pre]))
+	v.WriteByte('\n')
+	v.WriteString(h)
+	return v.Bytes()
+}
+
+// A single minified JSON/CSV/XML line can itself exceed the tool display limit.
+// Return an exact local excerpt, not the entire line. Byte offsets are zero-based.
+func literalEvidence(raw, needle []byte) []byte {
+	at := bytes.Index(raw, needle)
+	if at < 0 {
+		return []byte("No exact literal match.\n")
+	}
+	a, b := max(0, at-80), min(len(raw), at+len(needle)+80)
+	for a < at && !utf8.RuneStart(raw[a]) {
+		a++
+	}
+	for b > at+len(needle) && b < len(raw) && !utf8.RuneStart(raw[b]) {
+		b--
+	}
+	more := bytes.Contains(raw[at+1:], needle)
+	return []byte(fmt.Sprintf("[First exact match at byte %d, excerpt [%d,%d); another match: %t]\n%s\n", at, a, b, more, raw[a:b]))
+}

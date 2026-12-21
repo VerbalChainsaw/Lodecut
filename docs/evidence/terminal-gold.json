@@ -1,0 +1,476 @@
+{
+  "version": "1.2.1-rc.1",
+  "baseline_rev": "fea3b09",
+  "baseline_sha256": "a94ce74957989c95f14d3ce35983d0d6dbaaa872dde3b742132ad19b34bf38d0",
+  "candidate_sha256": "741377e87b7a338d968251cb4cce5bf7ac5412d503b36652cbb1931fee79e634",
+  "tokenizer": "tiktoken 0.14.0 o200k_base",
+  "matrix": [
+    {
+      "name": "git",
+      "count": 20,
+      "status_matches": 20,
+      "facts": 2454,
+      "decoded_fact_misses": 0,
+      "decoder_errors": 0,
+      "expected_raw_misses": 0
+    },
+    {
+      "name": "build",
+      "count": 15,
+      "status_matches": 15,
+      "facts": 527,
+      "decoded_fact_misses": 0,
+      "decoder_errors": 0,
+      "expected_raw_misses": 0
+    },
+    {
+      "name": "same-run-tee",
+      "count": 10,
+      "status_matches": 10,
+      "facts": 509,
+      "decoded_fact_misses": 0,
+      "decoder_errors": 0,
+      "expected_raw_misses": 0
+    },
+    {
+      "name": "stress",
+      "count": 21,
+      "status_matches": 21,
+      "facts": 33,
+      "decoded_fact_misses": 0,
+      "decoder_errors": 0,
+      "expected_raw_misses": 0
+    },
+    {
+      "name": "routine-fixture",
+      "count": 1,
+      "status_matches": 1,
+      "facts": 5,
+      "decoded_fact_misses": 0,
+      "decoder_errors": 0,
+      "expected_raw_misses": 0
+    }
+  ],
+  "terminal": {
+    "csv": {
+      "commands": {
+        "raw": {
+          "request_tokens": 2,
+          "stdout_tokens": 9624,
+          "elapsed_ms": 1375.0,
+          "producer_calls": 1,
+          "status": 0,
+          "display_receipt_tokens": 4117
+        },
+        "old": {
+          "request_tokens": 2,
+          "stdout_tokens": 9624,
+          "elapsed_ms": 1547.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "default": {
+          "request_tokens": 2,
+          "stdout_tokens": 9624,
+          "elapsed_ms": 1063.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "view": {
+          "request_tokens": 7,
+          "stdout_tokens": 171,
+          "elapsed_ms": 828.0,
+          "producer_calls": 1,
+          "status": 0,
+          "display_receipt_tokens": 171
+        },
+        "query": {
+          "request_tokens": 70,
+          "stdout_tokens": 108,
+          "elapsed_ms": 219.0,
+          "producer_calls": 0,
+          "status": 0,
+          "display_receipt_tokens": 108
+        },
+        "native-save": {
+          "request_tokens": 5,
+          "stdout_tokens": 0,
+          "elapsed_ms": 531.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "native-query": {
+          "request_tokens": 38,
+          "stdout_tokens": 82,
+          "elapsed_ms": 266.0,
+          "producer_calls": 0,
+          "status": 0
+        }
+      },
+      "cap": 2048,
+      "full_raw_total": 9626,
+      "raw_after_real_cap_total": 4119,
+      "rc_complete": 356,
+      "native_save_plus_slice": 125,
+      "baseline_answer_absent": true,
+      "rc_task_answer_exact": true,
+      "verified_exact_full_original": true,
+      "producer_rerun": false
+    },
+    "xml": {
+      "commands": {
+        "raw": {
+          "request_tokens": 2,
+          "stdout_tokens": 15027,
+          "elapsed_ms": 1375.0,
+          "producer_calls": 1,
+          "status": 0,
+          "display_receipt_tokens": 14659
+        },
+        "old": {
+          "request_tokens": 2,
+          "stdout_tokens": 15027,
+          "elapsed_ms": 1547.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "default": {
+          "request_tokens": 2,
+          "stdout_tokens": 15027,
+          "elapsed_ms": 1062.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "view": {
+          "request_tokens": 7,
+          "stdout_tokens": 157,
+          "elapsed_ms": 844.0,
+          "producer_calls": 1,
+          "status": 0,
+          "display_receipt_tokens": 157
+        },
+        "query": {
+          "request_tokens": 71,
+          "stdout_tokens": 90,
+          "elapsed_ms": 219.0,
+          "producer_calls": 0,
+          "status": 0,
+          "display_receipt_tokens": 90
+        },
+        "native-save": {
+          "request_tokens": 5,
+          "stdout_tokens": 0,
+          "elapsed_ms": 515.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "native-query": {
+          "request_tokens": 38,
+          "stdout_tokens": 66,
+          "elapsed_ms": 281.0,
+          "producer_calls": 0,
+          "status": 0
+        }
+      },
+      "cap": 10000,
+      "full_raw_total": 15029,
+      "raw_after_real_cap_total": 14661,
+      "rc_complete": 325,
+      "native_save_plus_slice": 109,
+      "baseline_answer_absent": true,
+      "rc_task_answer_exact": true,
+      "verified_exact_full_original": true,
+      "producer_rerun": false
+    },
+    "json": {
+      "commands": {
+        "raw": {
+          "request_tokens": 2,
+          "stdout_tokens": 23017,
+          "elapsed_ms": 1375.0,
+          "producer_calls": 1,
+          "status": 0,
+          "display_receipt_tokens": 14441
+        },
+        "old": {
+          "request_tokens": 2,
+          "stdout_tokens": 23017,
+          "elapsed_ms": 1547.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "default": {
+          "request_tokens": 2,
+          "stdout_tokens": 23017,
+          "elapsed_ms": 1062.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "view": {
+          "request_tokens": 7,
+          "stdout_tokens": 159,
+          "elapsed_ms": 844.0,
+          "producer_calls": 1,
+          "status": 0,
+          "display_receipt_tokens": 159
+        },
+        "query": {
+          "request_tokens": 70,
+          "stdout_tokens": 91,
+          "elapsed_ms": 219.0,
+          "producer_calls": 0,
+          "status": 0,
+          "display_receipt_tokens": 91
+        },
+        "native-save": {
+          "request_tokens": 5,
+          "stdout_tokens": 0,
+          "elapsed_ms": 531.0,
+          "producer_calls": 1,
+          "status": 0
+        },
+        "native-query": {
+          "request_tokens": 38,
+          "stdout_tokens": 69,
+          "elapsed_ms": 281.0,
+          "producer_calls": 0,
+          "status": 0
+        }
+      },
+      "cap": 10000,
+      "full_raw_total": 23019,
+      "raw_after_real_cap_total": 14443,
+      "rc_complete": 327,
+      "native_save_plus_slice": 112,
+      "baseline_answer_absent": true,
+      "rc_task_answer_exact": true,
+      "verified_exact_full_original": true,
+      "producer_rerun": false
+    }
+  },
+  "scope": {
+    "separate-success": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": false,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": true,
+        "full_original_exact": true
+      }
+    },
+    "separate-failure": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 7,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": false,
+        "stderr_exact": true,
+        "status": 7,
+        "handle": true,
+        "full_original_exact": true
+      }
+    },
+    "binary": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "malformed-json": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "small": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "secret": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "recall-disabled": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "store-denied": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "above-limit": {
+      "default": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      },
+      "explicit": {
+        "stdout_exact": true,
+        "stderr_exact": true,
+        "status": 0,
+        "handle": false,
+        "full_original_exact": true
+      }
+    },
+    "machine_consumers": {
+      "excluded_grammar_cases": 9,
+      "actual_redirect_exact": true,
+      "actual_raw_exact": true,
+      "tee_before_filter_exact": true,
+      "tee_terminal_view_equal_to_raw": true
+    }
+  },
+  "git_exact_native": [
+    {
+      "limit": 10,
+      "available_commits": 6,
+      "full_history_request_response": 783,
+      "overview_request_response": 234,
+      "detail_request_response": 156,
+      "both": 390,
+      "retrieved_fuller_exact": true
+    },
+    {
+      "limit": 10,
+      "available_commits": 10,
+      "full_history_request_response": 1310,
+      "overview_request_response": 398,
+      "detail_request_response": 168,
+      "both": 566,
+      "retrieved_fuller_exact": true
+    },
+    {
+      "limit": 20,
+      "available_commits": 20,
+      "full_history_request_response": 2590,
+      "overview_request_response": 764,
+      "detail_request_response": 158,
+      "both": 922,
+      "retrieved_fuller_exact": true
+    },
+    {
+      "limit": 50,
+      "available_commits": 50,
+      "full_history_request_response": 6469,
+      "overview_request_response": 1878,
+      "detail_request_response": 164,
+      "both": 2042,
+      "retrieved_fuller_exact": true
+    }
+  ],
+  "original_21": {
+    "missing_rows_in_v11": [
+      4,
+      6,
+      9,
+      10,
+      13,
+      20,
+      21
+    ],
+    "old_facts_missing": 16,
+    "rc_facts_missing": 0,
+    "rc_facts_checked": 33,
+    "name_and_order_matched": true
+  },
+  "long_build": {
+    "case": "npm build nonzero with warning and assertion details",
+    "raw_tokens": 18058,
+    "rtk_tokens": 3820,
+    "exit_raw": 3,
+    "exit_rtk": 3,
+    "diagnostic_lines": 3,
+    "diagnostic_lines_visible": 3
+  },
+  "independent_tsv": {
+    "candidate": "741377e87b7a338d968251cb4cce5bf7ac5412d503b36652cbb1931fee79e634",
+    "format": "TSV",
+    "rawBytes": 34308,
+    "viewBytes": 448,
+    "queryBytes": 259,
+    "exactOriginal": "9097f0c231474877704f921d32a16117e8add9907892fd82a9c9c0b48d4317e0",
+    "failureExit": 7
+  },
+  "accounting": "Fixture-task replay via actual installed Windows hook and capped shell, not paid model usage, unscripted model choices or billing. Raw-after-cap tokenization includes the host truncation notice; exact post-tool rendering captured independently by byte-identical replay. Native redirection requires anticipating and capturing a file. Counts exclude shared prompts and verification-only full retrieval."
+}
