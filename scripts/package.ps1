@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([switch]$IncludeEngine,[ValidatePattern("^[a-fA-F0-9]{64}$")][string]$ExpectedBinarySha256)
+param([switch]$IncludeEngine,[Parameter(Mandatory)][ValidatePattern("^[a-fA-F0-9]{64}$")][string]$ExpectedBinarySha256)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $out=Join-Path $root outputs/builds
@@ -20,13 +20,26 @@ if ($IncludeEngine) {
 if ($IncludeEngine -and (Get-FileHash "$root/src/rtk.exe").Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Run prepare.ps1 for the pinned engine.' }
 foreach ($name in $names) { if (!(Test-Path -LiteralPath "$root/$name" -PathType Leaf)) {throw "Missing $name"} }
 if ((& "$root/src/rtk-codex.exe" version) -ne 'RTK-Codex 1.2.1-rc.3') {throw 'Run build.ps1 before packaging'}
-if ($ExpectedBinarySha256 -and (Get-FileHash -LiteralPath "$root/src/rtk-codex.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
-$archive=[IO.Compression.ZipFile]::Open($zip,'Create')
+if ((Get-FileHash -LiteralPath "$root/src/rtk-codex.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
+$staged = "$zip.new-$([guid]::NewGuid().ToString('N'))"
 try {
-    foreach ($name in $names) {
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$root/$name",$name)
-    }
-} finally { $archive.Dispose() }
-$hash=(Get-FileHash $zip).Hash.ToLowerInvariant()
-"$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
-Get-Content "$zip.sha256"
+    $archive=[IO.Compression.ZipFile]::Open($staged,'Create')
+    try {
+        foreach ($name in $names) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,"$root/$name",$name)
+        }
+    } finally { $archive.Dispose() }
+    $verify=[IO.Compression.ZipFile]::OpenRead($staged)
+    try {
+        $entry=$verify.GetEntry('src/rtk-codex.exe')
+        if (!$entry) { throw 'Packaged executable missing.' }
+        $stream=$entry.Open()
+        try { $actual=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }
+        finally { $stream.Dispose() }
+        if ($actual -ne $ExpectedBinarySha256) { throw 'Packaged executable digest mismatch.' }
+    } finally { $verify.Dispose() }
+    [IO.File]::Move($staged,$zip,$true)
+    $hash=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
+    "$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
+    Get-Content "$zip.sha256"
+} finally { if ([IO.File]::Exists($staged)) { [IO.File]::Delete($staged) } }

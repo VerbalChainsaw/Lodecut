@@ -183,6 +183,7 @@ else {
 $utf8 = [Text.UTF8Encoding]::new($false)
 $rollback = [ordered]@{}
 $written = @{}
+$hookWriteMayHaveCommitted = $false
 $changedPaths = [System.Collections.Generic.List[string]]::new()
 $tempFiles = [System.Collections.Generic.List[string]]::new()
 function Save-Original([string]$Path) {
@@ -246,6 +247,7 @@ try {
         $replacement = $utf8.GetBytes(($hookConfig | ConvertTo-Json -Depth 100))
         [IO.File]::WriteAllBytes($temporary,$replacement)
         Assert-HooksUnchanged
+        $hookWriteMayHaveCommitted = $true
         if ($null -eq $originalHookHash) {
             # Do not overwrite a file created by another editor in the meantime.
             [IO.File]::Move($temporary,$hookPath,$false)
@@ -257,6 +259,7 @@ try {
                 $ours = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($replacement))
                 if ((Test-Path -LiteralPath $hookPath) -and (Get-Sha256 $hookPath) -eq $ours) {
                     [IO.File]::Replace($displaced,$hookPath,$null)
+                    $hookWriteMayHaveCommitted = $false
                 }
                 throw "hooks.json changed during installation. A displaced edit is preserved at $displaced if not already restored."
             }
@@ -265,6 +268,11 @@ try {
     }
 } catch {
     $failure = $_
+    if (!$Uninstall -and $hookWriteMayHaveCommitted) {
+        # Verification can fail after an atomic settings replacement. The
+        # active configuration might already require the new runtime.
+        throw "Could not verify the hook update; kept the installed RTK runtime intact for recovery. $($failure.Exception.Message)"
+    }
     $paths = $changedPaths.ToArray()
     [array]::Reverse($paths)
     foreach ($file in $paths) {
@@ -282,7 +290,7 @@ try {
     throw $failure
 } finally {
     foreach ($file in $tempFiles) {
-        if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
+        try { if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) } } catch { Write-Warning "Could not remove staging file $file." }
     }
 }
 if ($Uninstall) {
