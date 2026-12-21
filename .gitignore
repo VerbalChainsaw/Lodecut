@@ -1,0 +1,7 @@
+/outputs/*
+!/outputs/*/
+!/outputs/*/.gitkeep
+/src/rtk.exe
+/src/LICENSE
+/src/LICENSE-ENGINE
+*.tgz

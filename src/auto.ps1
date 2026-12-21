@@ -1,12 +1,10 @@
-param([scriptblock]$Command)
-$state = @{Code=1}
-$OutputEncoding=[Text.UTF8Encoding]::new($false)
-$global:LASTEXITCODE=0
+param([Parameter(Mandatory)][scriptblock]$Command, [Parameter(Mandatory)][string]$Node)
+$rtkResult = @{Code=1}
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+$global:LASTEXITCODE = 0
 & {
-    & $Command 2>&1
-    $ok=$?
-    $state.Code=$LASTEXITCODE
-    if (!$ok -and $state.Code -eq 0) { $state.Code=1 }
-} | & 'C:\Program Files\nodejs\node.exe' "$PSScriptRoot\rtk.cjs" filter
-if ($LASTEXITCODE -ne 0 -and $state.Code -eq 0) { $state.Code=$LASTEXITCODE }
-exit $state.Code
+    try { & $Command 2>&1 }
+    catch { $rtkResult.Code = 1; $_.ToString() }
+} | & $Node "$PSScriptRoot\rtk.cjs" filter
+if ($LASTEXITCODE -ne 0 -and $rtkResult.Code -eq 0) { $rtkResult.Code=$LASTEXITCODE }
+exit $rtkResult.Code
