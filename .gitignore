@@ -3,3 +3,5 @@
 /src/LICENSE
 /src/LICENSE-ENGINE
 *.tgz
+/src/rtk-codex.exe
+/src/.rtk-output-state/

@@ -1,40 +1,38 @@
-# Architecture review · v1.0.0
+# RTK-Codex 1.1.0 architecture and benchmarks
 
-## What happens on an ordinary command
+## Startup cost on the release binary
 
-1. Codex starts pre.cjs for a Bash shell event. A short allowlist recognizes a single literal command. Unknown syntax emits nothing. Codex retains its original invocation.
-2. Git status and simple Git log requests use RTK directly. Tests and builds run exactly once inside a PowerShell script block. The block records status in the producing scope before a successful filter can clear it.
-3. auto.ps1 merges text streams. rtk.cjs buffers at most 8 MiB plus the current input chunk, then streams through with backpressure. Below 2 KiB it returns the input. Above that threshold it checks encoding, binary content, likely credentials and structured text.
-4. The engine runs locally with a specific pipeline directory. The hook claude subcommand is a JSON protocol for RTK. It does not invoke a model. The terminal chain strips ANSI escapes, handles progress, collapses repeats, elides base64 and limits long output.
-5. The adapter accepts shorter text only with a terminal recall hint, preserved recognized failure lines and a byte-identical full recall. A failed check returns the original filter input. It never reruns the producer. The two engine calls have separate five-second deadlines.
+The benchmark alternated the unpacked v1.0.0 Node hook with the installed native v1.1.0 executable on one Windows x64 machine. Each row uses 31 process launches per version after one warmup. The timer includes process creation, JSON input, the decision, output and exit. It excludes Codex scheduling, shell startup and the command itself.
 
-## Evidence and costs
+| Request | v1.0 median | v1.1 median | v1.0 p95 | v1.1 p95 | Median reduction |
+|---|---:|---:|---:|---:|---:|
+| Get-Content README.md, bypass | 40.59 ms | 7.94 ms | 44.50 ms | 8.95 ms | 80.4% |
+| npm test, rewrite | 41.30 ms | 8.05 ms | 46.40 ms | 9.51 ms | 80.5% |
+| git status, rewrite | 41.71 ms | 8.17 ms | 43.87 ms | 11.54 ms | 80.4% |
 
-In fresh ephemeral sessions using the Desktop-bundled 0.179.0-alpha.5.1 executable the identical single Node command produced these results. The request never mentioned compression. One execution event was observed per session.
+The initial v1.0 investigation measured about 125 ms under different machine conditions. We could not reproduce that exact median. Use the same-run comparisons for speedup. Earlier development runs varied from 8 to 20 ms for the native executable. This is a per-command startup measurement, not a claim about wall time for entire builds.
 
-| Hook state | Repeated lines shown | Output tokens | Exit |
-|---|---:|---:|---:|
-| Modified and skipped | 250 | 1,468 | 1 |
-| Approved prototype | 1 plus count | 244 | 1 |
-| Hardened release | 1 plus count | 243 | 1 |
+## Time to first feedback
 
-That is 83.4% less output on this synthetic failure. The release recall returned 8,635 bytes including all 250 messages and the unique error. The original command event used different newline formatting. Counts use o200k_base and exclude instructions, tool input, retries and any subsequent recall. A separate real Git log sample retained 20 IDs and went from 1,652 to 559 tokens. Neither represents total account savings.
+A Node test printed a progress line, paused for three seconds and then wrote 300 repeated messages and a final line. The harness started a new PowerShell process with each generated command and read stdout as lines arrived. Three runs per version used the sequence old, new, new, old, old, new.
 
-Ten direct Node launches per path measured 109–138 ms for bypass and 119–134 ms for rewrite, medians 124.5 and 123.5 ms on the test workstation. These isolate the decision process. They exclude the shell, engine, verification and Codex scheduling. At that rate 100 bypasses cost roughly 12 seconds of serial startup. A build with little output can cost more time than it saves.
+| Median | v1.0 | v1.1 |
+|---|---:|---:|
+| First progress | 3.425 s | 0.961 s |
+| Completion | 3.451 s | 3.432 s |
 
-## Findings and priorities
+Each trial produced the first and final markers exactly once and compressed the repeated lines. The improvement was earlier feedback. Completion times were similar. A producer that buffers its own output cannot be forced to flush. Codex may also batch what the interface displays. See [raw samples](evidence/benchmark.jsonl) and [benchmark script](../scripts/benchmark.py).
 
-| Priority | Finding | Action |
-|---|---|---|
-| Fixed | A missing executable returned success | Capture producer status inside the block and test both native and PowerShell failures |
-| Fixed | Previous matching included output reporters and arbitrary assignments | Restrict flags and skip unrecognized forms |
-| Fixed | A recall-shaped string could be accepted without recovery | Compare full recovered bytes, including the final newline |
-| Fixed | The prototype assumed a machine-specific Node path | Discover Node during installation and forward process.execPath |
-| Next | Every shell event pays Node startup | Benchmark a small compiled dispatcher against the same grammar before adding another binary. Target under 25 ms median, with unchanged negative cases |
-| Next | Buffered output delays live feedback | Measure time to first output on long builds. Evaluate a bounded prefix preview with no duplicated lines and no command replay |
-| Next | Recall is shared local state | Evaluate per-profile retention and storage boundaries with the upstream engine. Avoid silently deleting shared history |
-| Defer | Complex scripts and mixed pipelines | Keep raw until the host offers a result replacement contract that preserves nested callers |
+## Fresh Codex acceptance
 
-## Boundaries
+A new ephemeral session of the Desktop-bundled Codex 0.179.0-alpha.5.1 received a request for two ordinary test commands with no compression instruction. Both execution events contained the PowerShell wrapper. The first test returned 244 output tokens from 1,468. The second used a terminal Tee-Object pipeline and returned 243 from 1,468. Both retained exit 1, UNIQUE_ERROR_462 and [x250]. Both hashes restored all 250 repetitions. The file written by Tee-Object matched all 8,634 recovered bytes. Counts use o200k_base on command text output only. They exclude tool inputs, context, recall calls and billing effects.
 
-The adapter sees shell text, not the caller’s intended use. Plain Git summaries can be lossy without a recovery hash. Machine consumers should request raw output. The terminal check covers PowerShell-formatted input, not original OS stream ordering or binary fidelity. Some test scripts can start watch mode even under a standard command. Use raw mode for those. Data may already be in local storage if a post-compression check rejects the result. Credentials not covered by the heuristics may still be retained. Hook configuration trust does not establish integrity of every external script. Verify release checksums before upgrades.
+## Runtime design
+
+1. The native Windows executable receives a PreToolUse event. It ignores unrelated events, malformed or oversized input and disabled sessions. The allowlist recognizes the complete literal PowerShell expression. Unrecognized commands receive no rewrite. No persistent process is needed.
+2. Git overviews run the pinned engine with isolated tracking. For other supported commands PowerShell executes the original expression once. Capture happens after any approved pipeline consumer. Exit status is sampled in the producer scope before the filter can change it. PowerShell merges formatted stdout and stderr.
+3. The native filter previews the first available complete line after 750 ms, then additional eligible lines at five-second intervals, up to 4 KiB. It stops previewing consecutive duplicate lines. At EOF it emits the compressed suffix only when it matches the preview, allowing for CRLF differences. Otherwise it emits the original remainder. Above 8 MiB it switches to raw streaming. Small, binary, likely credential-bearing and structured payloads bypass compression.
+4. The local RTK hook protocol processes terminal text using the pinned pipeline. A successful reduction requires a strict hash hint, preserved recognized failure lines and full byte-for-byte recovery. A failed check preserves the original formatted text. It never retries the producer.
+5. Each recall entry has a separate engine-created SQLite database under a marked profile directory. A Windows mutex serializes publication, retrieval and pruning. Recent entries are protected while recovery is verified. When capacity is unavailable, the output stays raw. See [retention limits](RUNBOOK.md).
+
+The optional Node scripts support legacy invocations. A fresh installation executes neither on the automatic path. The source release uses Go's standard library and the separately pinned RTK executable. The native hook changed the trust identity once during migration.

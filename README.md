@@ -1,34 +1,36 @@
-# RTK-Codex
+# RTK-Codex 1.1.0
 
-Automatic terminal compression for Windows x64 Codex. Ordinary commands such as `node --test` trigger a user-level PreToolUse hook. The local RTK engine reduces repeated output and supplies a recovery hash. No daemon, API key, DSH installation or extra prompt is required.
+Automatic build and test output compression for Windows x64 Codex. A native executable handles hook decisions, streaming and recovery. The runtime needs neither Node.js nor Go. It runs without a daemon or a DeepSeek Harness installation.
 
-**Pinned third-party engine** · RTK 1.3.0 from dsh-rtk-workbench-win32-x64 1.3.2. The release carries the upstream Apache 2.0 notice and **Business Source License 1.1 for rtk-engine** in src/LICENSE and src/LICENSE-ENGINE. Review [third-party terms](THIRD_PARTY.md) before redistribution.
+## Install or upgrade
 
-## Install
-
-Use Windows x64, PowerShell 7.2+, Node.js 22 or newer and a Codex build with PreToolUse input rewrites. Open PowerShell in the extracted [release](https://github.com/VerbalChainsaw/RTK-Codex/releases/latest) folder.
+Download the [Windows ZIP and checksum](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.1.0), compare the ZIP SHA-256 with the checksum file and extract it. From the extracted folder in PowerShell 7.2 or newer, run
 
 ~~~powershell
 pwsh -NoProfile -File ./scripts/install.ps1
 ~~~
 
-Review the RTK PreToolUse entry once in Codex Settings → Hooks or /hooks. Open a new session. No trust settings are written by the installer. If installing from a source checkout, first run ./scripts/prepare.ps1 to fetch and verify the pinned engine.
+Review the specific PreToolUse entry ending in rtk-codex.exe in Codex Settings → Hooks or /hooks. Start a fresh session. Version 1.0.0 users also need this one-time review because the executable changed. The installer migrates the old entry in place and leaves unrelated hooks and trust settings alone.
 
-## Verify
+## Check it
 
-In a fresh session with tests as the working directory ask Codex to run only the following command. The failure is intentional.
-
-~~~powershell
-node --test failure.fixture.cjs
-~~~
-
-Expect exit 1, [x250], UNIQUE_ERROR_462 and a recall hint. For exact text, append **# raw** to a command. Never repeat a side effect to recover output.
+Use a fresh session in the tests directory. Ask Codex to run this ordinary command once. The example needs Node.js for the test fixture only.
 
 ~~~powershell
-node ./src/rtk.cjs recall HASH --full
-pwsh -NoProfile -File ./scripts/install.ps1 -Uninstall
+node --test failure.fixture.cjs 2>&1 | Tee-Object -FilePath full.txt
 ~~~
 
-**Privacy** · Compressed originals may persist locally. Use raw mode for private logs and sensitive commands. The filter skips several credential patterns but cannot identify all secrets. Disabling the hook leaves existing recall history intact.
+Expect exit 1, [x250], UNIQUE_ERROR_462 and a recovery hash. The file gets all 250 lines. Use an unused filename. The next commands run from the extracted release folder and target the default installed profile.
 
-[Architecture and performance](docs/DESIGN.md) · [Supported commands](docs/FEATURES.md) · [Operations](docs/RUNBOOK.md) · [Project index](docs/INDEX.md)
+~~~powershell
+$rtk = "$HOME/.codex/skills/rtk-output/rtk-codex.exe"
+& $rtk recall --list
+& $rtk recall HASH --full
+& $rtk prune
+~~~
+
+**Append # raw for exact output or sensitive logs.** Recognized Git overviews are lossy. Terminal originals may persist locally for recovery. By default the profile keeps up to 200 recall databases, 256 MiB total, for up to 30 days since last use. Cleanup runs on use or explicit prune. See [controls and recovery](docs/RUNBOOK.md).
+
+**Third-party engine** · RTK 1.3.0 from dsh-rtk-workbench-win32-x64 1.3.2. The ZIP includes the Apache 2.0 notice and **Business Source License 1.1 for rtk-engine** in src/LICENSE and src/LICENSE-ENGINE. Review [third-party terms](THIRD_PARTY.md).
+
+[Benchmarks and architecture](docs/DESIGN.md) · [Coverage](docs/FEATURES.md) · [Build and uninstall](docs/RUNBOOK.md) · [Index](docs/INDEX.md)

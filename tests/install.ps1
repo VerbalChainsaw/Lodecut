@@ -20,6 +20,39 @@ function Check-UnrelatedHook([string]$File) {
     Assert-True ($config.hooks.SessionStart[0].hooks[0].command -eq 'echo startup') 'Unrelated event preserved.'
     Assert-True ($config.version -eq 5) 'Unrelated top-level value preserved.'
 }
+function Invoke-CodexCmd([string]$Command,[string]$InputJson) {
+    # Match Codex's Windows command runner, which supplies raw outer quotes
+    # around the command passed to cmd.exe /C.
+    $start = [Diagnostics.ProcessStartInfo]::new(
+        (Join-Path ([Environment]::SystemDirectory) 'cmd.exe'),
+        ('/d /c "' + $Command + '"'))
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardInput = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        $process.StandardInput.WriteLine($InputJson)
+        $process.StandardInput.Close()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        Assert-True ($process.WaitForExit(5000)) 'Hook finishes in the shell.'
+        Assert-True ($process.ExitCode -eq 0) "Hook shell exit: $($stderr.GetAwaiter().GetResult())"
+        $stdout.GetAwaiter().GetResult()
+    } finally {
+        if (!$process.HasExited) { $process.Kill($true) }
+        $process.Dispose()
+    }
+}
+$hookEventJson = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}'
+function Check-NativeHook([string]$Command) {
+    Assert-True ($Command -like '*rtk-codex.exe*' -and $Command -notlike '*pre.cjs*') 'Hook uses the native executable.'
+    $output = $hookEventJson | & pwsh -NoProfile -Command $Command
+    Assert-True (($output | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'rtk-codex\.exe.*git status') 'Native hook produces Git rewrite.'
+    $cmdOutput = Invoke-CodexCmd $Command $hookEventJson
+    Assert-True (($cmdOutput | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'rtk-codex\.exe.*git status') 'Native hook produces Git rewrite under Codex cmd.exe.'
+}
 try {
     $testHome = Join-Path $root 'normal home'
     [IO.Directory]::CreateDirectory($testHome) | Out-Null
@@ -28,7 +61,11 @@ try {
     Set-Content -LiteralPath $config -Value 'unrelated = true'
     $configHash = (Get-FileHash -LiteralPath $config).Hash
     Set-Content -LiteralPath $hooks -Value '{"version":5,"hooks":{"PreToolUse":[{"matcher":"^Other$","hooks":[{"type":"command","command":"echo unrelated"}]}],"SessionStart":[{"hooks":[{"type":"command","command":"echo startup"}]}]}}'
-    & $installer -CodexHome $testHome
+    $previousPath = $env:PATH
+    try {
+        $env:PATH = [Environment]::SystemDirectory
+        & $installer -CodexHome $testHome
+    } finally { $env:PATH = $previousPath }
     Check-UnrelatedHook $hooks
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $configHash) 'Config and trust left alone.'
     $installed = Join-Path $testHome 'skills/rtk-output'
@@ -38,12 +75,7 @@ try {
     }
     $hookHash = (Get-FileHash -LiteralPath $hooks).Hash
     $installedHook = (Get-Json $hooks).hooks.PreToolUse[1].hooks[0].command
-    $output = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}' |
-        & pwsh -NoProfile -Command $installedHook
-    Assert-True (($output | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -like '*rtk.exe*') 'Installed hook produces Git rewrite.'
-    $cmdOutput = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}' |
-        & cmd.exe /d /s /c $installedHook
-    Assert-True (($cmdOutput | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -like '*rtk.exe*') 'Installed hook produces Git rewrite under cmd.exe.'
+    Check-NativeHook $installedHook
     & $installer -CodexHome $testHome
     Assert-True ((Get-FileHash -LiteralPath $hooks).Hash -eq $hookHash) 'Reinstall keeps exact hook bytes.'
     Set-Content -LiteralPath (Join-Path $installed 'custom.txt') -Value 'user file'
@@ -58,24 +90,75 @@ try {
     Assert-True ((Get-Json $hooks).hooks.PreToolUse.Count -eq 1) 'Own RTK hook removed.'
     Assert-True (Test-Path -LiteralPath (Join-Path $installed 'custom.txt')) 'User file preserved on uninstall.'
     Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'pre.cjs'))) 'Managed payload removed.'
+    Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'rtk-codex.exe'))) 'Native executable removed.'
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $configHash) 'Uninstall preserves trust configuration.'
     & $installer -CodexHome $testHome -Uninstall
 
-    # Adopt exactly the pre-existing prototype hook. Do not rewrite its bytes.
+    # Adopt the pre-existing prototype hook and migrate it in place.
     $legacyHome = Join-Path $root 'legacy'
     $legacy = Join-Path $legacyHome 'skills/rtk-output'
     [IO.Directory]::CreateDirectory($legacy) | Out-Null
     $legacyHookPath = Join-Path $legacyHome 'hooks.json'
-    $legacyCommand = ($installedHook -split ' ',2)[0] + ' "' + (Join-Path $legacy 'pre.cjs').Replace('\','/') + '"'
+    $legacyCommand = 'C:/PROGRA~1/nodejs/node.exe "' + (Join-Path $legacy 'pre.cjs').Replace('\','/') + '"'
     $legacyConfig = @{hooks=@{PreToolUse=@(@{matcher='^Bash$';hooks=@(@{ type='command'; command=$legacyCommand;timeout=3 })})}}
     $legacyConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $legacyHookPath
     Set-Content -LiteralPath (Join-Path $legacy 'pre.cjs') -Value '// prior prototype'
     $legacyHash = (Get-FileHash -LiteralPath $legacyHookPath).Hash
     Expect-Failure { & $installer -CodexHome $legacyHome } 'Conflicting unmanaged file rejected.'
     & $installer -CodexHome $legacyHome -AdoptExisting
-    Assert-True ((Get-FileHash -LiteralPath $legacyHookPath).Hash -eq $legacyHash) 'Adoption preserves prior hook verbatim.'
+    Assert-True ((Get-FileHash -LiteralPath $legacyHookPath).Hash -ne $legacyHash) 'Adoption migrates prior hook to the native executable.'
+    Check-NativeHook (Get-Json $legacyHookPath).hooks.PreToolUse[0].hooks[0].command
     & $installer -CodexHome $legacyHome -Uninstall
     Assert-True (!(Test-Path -LiteralPath $legacy)) 'Clean adopted directory removed.'
+
+    # Simulate the v1.0.0 managed file set and hook within a list of other hooks.
+    $managedHome = Join-Path $root 'managed v1'
+    $managed = Join-Path $managedHome 'skills/rtk-output'
+    [IO.Directory]::CreateDirectory($managed) | Out-Null
+    $managedHookPath = Join-Path $managedHome 'hooks.json'
+    $managedManifestPath = Join-Path $managed '.rtk-install.json'
+    $managedCommand = 'C:/PROGRA~1/nodejs/node.exe "' + (Join-Path $managed 'pre.cjs').Replace('\','/') + '"'
+    $managedConfig = @{version=5; hooks=@{PreToolUse=@(
+        @{matcher='^Other$';hooks=@(@{type='command';command='echo unrelated'})},
+        @{matcher='^Bash$';hooks=@(
+            @{type='command';command='echo before'},
+            @{type='command';command=$managedCommand;timeout=4},
+            @{type='command';command='echo after'}
+        )});SessionStart=@(@{hooks=@(@{type='command';command='echo startup'})})}}
+    $managedConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $managedHookPath
+    $managedTrust = Join-Path $managedHome 'config.toml'
+    Set-Content -LiteralPath $managedTrust -Value 'unrelated = true'
+    $managedTrustHash = (Get-FileHash -LiteralPath $managedTrust).Hash
+    $oldFiles = [ordered]@{}
+    foreach ($name in @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk.exe','LICENSE','LICENSE-ENGINE')) {
+        $oldFile = Join-Path $managed $name
+        Copy-Item -LiteralPath (Join-Path $source $name) -Destination $oldFile
+        if ($name -eq 'pre.cjs') { Set-Content -LiteralPath $oldFile -Value '// original Node hook' }
+        $oldFiles[$name] = (Get-FileHash -LiteralPath $oldFile).Hash
+    }
+    @{version=1;files=$oldFiles} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $managedManifestPath
+    $oldManifestHash = (Get-FileHash -LiteralPath $managedManifestPath).Hash
+    $oldHookHash = (Get-FileHash -LiteralPath $managedHookPath).Hash
+    $lockedLegacyHook = [IO.File]::Open($managedHookPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try { Expect-Failure { & $installer -CodexHome $managedHome } 'Locked legacy config causes upgrade rollback.' }
+    finally { $lockedLegacyHook.Dispose() }
+    Assert-True ((Get-FileHash -LiteralPath $managedHookPath).Hash -eq $oldHookHash) 'Upgrade rollback preserved old hook.'
+    Assert-True ((Get-FileHash -LiteralPath $managedManifestPath).Hash -eq $oldManifestHash) 'Upgrade rollback preserved old manifest.'
+    Assert-True (!(Test-Path -LiteralPath (Join-Path $managed 'rtk-codex.exe'))) 'Upgrade rollback removed new executable.'
+    foreach ($name in $oldFiles.Keys) {
+        Assert-True ((Get-FileHash -LiteralPath (Join-Path $managed $name)).Hash -eq $oldFiles[$name]) "Upgrade rollback preserved $name."
+    }
+    & $installer -CodexHome $managedHome
+    Check-UnrelatedHook $managedHookPath
+    $migrated = (Get-Json $managedHookPath).hooks.PreToolUse[1].hooks
+    Assert-True ($migrated.Count -eq 3 -and $migrated[0].command -eq 'echo before' -and $migrated[2].command -eq 'echo after') 'Migration preserves same-group hook ordering.'
+    Assert-True ($migrated[1].timeout -eq 4) 'Migration preserves timeout.'
+    Assert-True ((Get-FileHash -LiteralPath $managedTrust).Hash -eq $managedTrustHash) 'Migration preserves trust config.'
+    Check-NativeHook $migrated[1].command
+    & $installer -CodexHome $managedHome -Uninstall
+    $remaining = (Get-Json $managedHookPath).hooks.PreToolUse[1].hooks
+    Assert-True ($remaining.Count -eq 2 -and $remaining[0].command -eq 'echo before' -and $remaining[1].command -eq 'echo after') 'Uninstall removed only the migrated hook.'
+    Assert-True (!(Test-Path -LiteralPath $managed)) 'Migrated files removed.'
 
     $badHome = Join-Path $root 'malformed'
     [IO.Directory]::CreateDirectory($badHome) | Out-Null
@@ -111,7 +194,7 @@ try {
     }
     & $installer -CodexHome $lockedHome -Uninstall
     Expect-Failure { & $installer -CodexHome (Join-Path $root 'percent%home') } 'Unsafe shell expansion path rejected.'
-    Write-Output 'PASS installer: cmd and PowerShell execution, path validation, locked-file rollback, clean install, hook invocation, idempotency, upgrade and uninstall conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
+    Write-Output 'PASS installer: native hook in Codex cmd and PowerShell, Node-free clean install, path validation, locked-file install/upgrade/uninstall rollback, managed v1 migration, idempotency, conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
 } finally {
     $resolvedRoot = (Resolve-Path -LiteralPath $root).Path
     $tempParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')

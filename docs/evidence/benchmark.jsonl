@@ -1,0 +1,9 @@
+{"command": "Get-Content README.md", "n": 31, "first_ms": [41.1089, 9.0527], "median_ms": [40.5913, 7.9437], "p95_ms": [44.5004, 8.9509], "reduction_percent": 80.43004289096432}
+{"command": "npm test", "n": 31, "first_ms": [42.5567, 8.3694], "median_ms": [41.2951, 8.0506], "p95_ms": [46.4009, 9.513], "reduction_percent": 80.50470879111565}
+{"command": "git status", "n": 31, "first_ms": [43.5907, 8.1053], "median_ms": [41.7126, 8.1703], "p95_ms": [43.8669, 11.5351], "reduction_percent": 80.41287284897129}
+{"version": 0, "first_ms": 3439.9985000018205, "total_ms": 3462.6396000021487, "lead_ms": 22.64110000032815, "bytes": 255, "compressed": true}
+{"version": 1, "first_ms": 960.6210000019928, "total_ms": 3422.120300001552, "lead_ms": 2461.4992999995593, "bytes": 256, "compressed": true}
+{"version": 1, "first_ms": 964.210499998444, "total_ms": 3432.1834000002127, "lead_ms": 2467.9729000017687, "bytes": 256, "compressed": true}
+{"version": 0, "first_ms": 3425.4404999992403, "total_ms": 3450.9023999999044, "lead_ms": 25.461900000664173, "bytes": 255, "compressed": true}
+{"version": 0, "first_ms": 3412.604699999065, "total_ms": 3439.26189999911, "lead_ms": 26.657200000045123, "bytes": 255, "compressed": true}
+{"version": 1, "first_ms": 959.6829999973124, "total_ms": 3588.198099998408, "lead_ms": 2628.5151000010956, "bytes": 256, "compressed": true}

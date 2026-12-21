@@ -1,6 +1,3 @@
-# Release sequence
+# v1.1.0 scope
 
-1. Compare an unmodified shell request with the trusted hook in fresh sessions.
-2. Audit failure handling and retention, harden the adapter and test the portable installer.
-3. Publish the reviewed Windows release and verify its downloaded payload.
-4. Use measured overhead and the [architecture priorities](docs/DESIGN.md) for future work.
+The four v1.0 priorities are implemented. The native dispatcher replaces Node on the automatic path. Streaming provides bounded progress. Profile-scoped recall has configurable retention. Additional literal chains and pipelines preserve downstream input. See [release evidence](docs/DESIGN.md).

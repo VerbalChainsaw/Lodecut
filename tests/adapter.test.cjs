@@ -2,22 +2,30 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const {join} = require('node:path');
-const rewrite = require('../src/pre.cjs');
-const compact = require('../src/rtk.cjs');
+const exe = join(__dirname,'../src/rtk-codex.exe');
+const fs = require('node:fs');
+const scratch=fs.mkdtempSync(join(require('node:os').tmpdir(),'rtk-tests-'));
+process.env.CODEX_RTK_STATE_DIR=join(scratch,'state');
+test.after(()=>fs.rmSync(scratch,{recursive:true,force:true}));
+function rewrite(command){
+  const input=JSON.stringify({hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command}});
+  const r=spawnSync(exe,[],{input,encoding:'utf8'});
+  assert.equal(r.status,0);
+  return r.stdout?JSON.parse(r.stdout).hookSpecificOutput.updatedInput.command:undefined;
+}
 const fixture = 'node --test failure.fixture.cjs';
-const repeat = Buffer.from('example build message\n'.repeat(250)+'ERROR keep me\n');
 // A nested node --test exits early under the parent test runner environment.
 const {NODE_TEST_CONTEXT,...env} = process.env;
 const ps = cmd=>spawnSync('pwsh',['-NoProfile','-NonInteractive','-Command',cmd],{env,cwd:__dirname,encoding:'utf8'});
 test('single-command grammar and bypass',()=>{
-  for (const c of ['git status','git log -20','npm test','pnpm run build',fixture,'python -m pytest -q','cargo test','go test ./...','dotnet build','npx tsc --noEmit','vitest run']) assert(rewrite(c),c);
-  for(const c of ['git status --porcelain','git diff','git log --format=%s','git status | Out-String','npm test; echo hi','node --test --test-reporter=tap','python -m pytest --junitxml=x','npm test -- --token=abc','git status # raw','Get-Content x','rg x','git push','npm run publish','npm test > file','npm test && git status','npm test $env:X','node --test "a b"','pytest --collect-only','node --test foo.json','eslint -f checkstyle src','npm test --pwd=abc','npm test --access-key=abc','vitest','npm test\nwhoami','node --test --watch','git status --short','node --test api-key.pem']) assert(!rewrite(c),c);
+  for (const c of ['git status','git log -20','npm test','pnpm run build',fixture,'python -m pytest -q','cargo test','go test ./...','dotnet build','npx tsc --noEmit','vitest run','node --test "a b.cjs"','npm run build && npm test','cargo build 2>&1 | Select-Object -Last 250']) assert(rewrite(c),c);
+  for(const c of ['git status --porcelain','git diff','git log --format=%s','git status | Out-String','npm test; echo hi','node --test --test-reporter=tap','python -m pytest --junitxml=x','npm test -- --token=abc','git status # raw','Get-Content x','rg x','git push','npm run publish','npm test > file','npm test && git status','npm test $env:X','node --test "$env:NAME"','pytest --collect-only','node --test foo.json','eslint -f checkstyle src','npm test --pwd=abc','npm test --access-key=abc','vitest','npm test\nwhoami','node --test --watch','git status --short','node --test api-key.pem','npm test | ConvertFrom-Json','npm test | Select-Object -First 1','npm test && git push','npm test | Tee-Object -FilePath x | Measure-Object','npm test | Tee-Object -FilePath $env:TEMP','node --test "a; b"']) assert(!rewrite(c),c);
   process.env.CODEX_RTK_DISABLE='1';
   try { assert(!rewrite('git status')); } finally {delete process.env.CODEX_RTK_DISABLE;}
 });
 test('input contract emits no rewrite on unrelated or malformed events',()=>{
   for(const input of ['{',JSON.stringify({hook_event_name:'PostToolUse',tool_name:'Bash',tool_input:{command:fixture}}),JSON.stringify({hook_event_name:'PreToolUse',tool_name:'apply_patch',tool_input:{command:fixture}})]) {
-    const r=spawnSync(process.execPath,[join(__dirname,'../src/pre.cjs')],{input});
+    const r=spawnSync(exe,[],{input});
     assert.equal(r.status,0);assert.equal(r.stdout.length,0);
   }
 });
@@ -35,17 +43,22 @@ test('real tool to engine to exact recall',()=>{
   assert.equal(restored.status,0);assert.equal(restored.stdout.split('repeat identical build message').length-1,250);
   assert.match(restored.stdout,/UNIQUE_ERROR_462/);
 });
-test('small, binary, malformed, large, sensitive and structured data never reach engine',()=>{
-  let calls=0;
-  for(const b of [Buffer.from('ok'),Buffer.alloc(4096),Buffer.alloc(4096,255),Buffer.alloc(8388609,65),Buffer.from('Authorization: Bearer hidden\n'+repeat),Buffer.from(JSON.stringify({value:'x'.repeat(4096)}))]) assert.equal(compact(b,()=>calls++),b);
-  assert.equal(calls,0);
-});
-test('engine failure, corrupted recall and lost diagnostic fail open',()=>{
-  const output=s=>({status:0,stdout:JSON.stringify({hookSpecificOutput:{hookEventName:'PostToolUse',updatedToolOutput:{stdout:s+'\n[full output: rtk recall abcdef0123456789]'}}})});
-  for(const fake of [()=>({status:1}),()=>({status:0,stdout:'{'}),(_e,args)=>args[0]==='hook'?output('ERROR keep me'):{status:0,stdout:Buffer.from('wrong')},(_e,args)=>args[0]==='hook'?output('too short'):{status:0,stdout:repeat}]) assert.equal(compact(repeat,fake),repeat);
-});
 test('oversize pipe passes all bytes through',()=>{
   const data=Buffer.alloc(9*1024*1024,97);
-  const r=spawnSync(process.execPath,[join(__dirname,'../src/rtk.cjs'),'filter'],{input:data,maxBuffer:data.length+4096});
+  const r=spawnSync(exe,['filter'],{input:data,maxBuffer:data.length+4096});
   assert.equal(r.status,0);assert(data.equals(r.stdout));
+});
+test('terminal Tee gets full input, quoted path works and chain preserves status',()=>{
+  const dir=fs.mkdtempSync(join(scratch,'tee-'));
+  fs.copyFileSync(join(__dirname,'failure.fixture.cjs'),join(dir,'space name.cjs'));
+  const run=c=>spawnSync('pwsh',['-NoProfile','-NonInteractive','-Command',rewrite(c)],{env,cwd:dir,encoding:'utf8'});
+  const cmd='node --test "space name.cjs"';
+  const r=run(cmd+" 2>&1 | Tee-Object -FilePath 'raw test.txt'");
+  assert.equal(r.status,1,r.stderr);assert.match(r.stdout,/\[x250\]/);
+  const raw=fs.readFileSync(join(dir,'raw test.txt'),'utf8');
+  assert.equal(raw.split('repeat identical build message').length-1,250);
+  assert.match(raw,/UNIQUE_ERROR_462/);assert(!raw.includes('rtk recall'));
+  const chain=run(cmd+' && node --test missing.cjs');
+  assert.equal(chain.status,1);assert.match(chain.stdout,/UNIQUE_ERROR_462/);
+  assert(!chain.stdout.includes('missing.cjs'));
 });

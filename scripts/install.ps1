@@ -16,7 +16,7 @@ $target = Join-Path $skillsRoot 'rtk-output'
 $hookPath = Join-Path $destinationRoot 'hooks.json'
 $manifestPath = Join-Path $target '.rtk-install.json'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
-$payload = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk.exe','LICENSE','LICENSE-ENGINE')
+$payload = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk.exe','rtk-codex.exe','LICENSE','LICENSE-ENGINE')
 
 function Read-JsonObject([string]$Path) {
     $value = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable -Depth 100
@@ -34,15 +34,27 @@ function Get-Sha256([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
 }
 
-# Match only a simple existing node invocation of this exact script.
+# Match a prior installation of the exact legacy script or native executable.
 $scriptPath = (Join-Path $target 'pre.cjs').Replace('\','/')
+$nativePath = (Join-Path $target 'rtk-codex.exe').Replace('\','/')
 if ($scriptPath -match '[%!"$`]') {
     throw 'CodexHome contains a character that may be expanded by the Codex hook shell.'
 }
 $quotedPath = [regex]::Escape($scriptPath)
 $pathPattern = "(?:'$($quotedPath.Replace("'", "''"))'|""$quotedPath""|$quotedPath)"
 $nodePattern = '(?:"[^"]*node(?:\.exe)?"|''[^'']*node(?:\.exe)?''|[^\s''"]*node(?:\.exe)?)'
-$commandPattern = "^\s*(?:&\s+)?$nodePattern\s+$pathPattern\s*$"
+$legacyPattern = "^\s*(?:&\s+)?$nodePattern\s+$pathPattern\s*$"
+
+# A direct path avoids an extra process on ordinary installs. A quoted
+# executable alone is a string expression under PowerShell. The cmd fallback
+# supports spaced paths under both Codex's cmd shell and PowerShell.
+if ($nativePath -match '^[A-Za-z0-9_./:~\-]+$') {
+    $nativeCommand = $nativePath
+} else {
+    $cmdPath = Join-Path ([Environment]::SystemDirectory) 'cmd.exe'
+    if ($cmdPath -notmatch '^[A-Za-z0-9_.\\:~\-]+$') { throw 'Windows cmd.exe has no shell-compatible absolute path.' }
+    $nativeCommand = "$cmdPath /d /c ""$nativePath"""
+}
 
 foreach ($dir in @($destinationRoot,$skillsRoot,$target)) { Assert-RegularPath $dir $true }
 foreach ($file in @($hookPath,$manifestPath) + @($payload.ForEach({ Join-Path $target $_ }))) {
@@ -69,11 +81,14 @@ for ($groupIndex=0; $groupIndex -lt $groups.Count; $groupIndex++) {
         $entry = $group.hooks[$hookIndex]
         if ($entry -isnot [System.Collections.IDictionary]) { throw 'Expected hook object.' }
         $normalized = ([string]$entry['command']).Replace('\','/')
-        if ($normalized -notlike '*rtk-output/pre.cjs*') { continue }
-        if ($entry['type'] -ne 'command' -or $group['matcher'] -cne '^Bash$' -or $normalized -notmatch $commandPattern) {
+        if ($normalized -notlike '*rtk-output/pre.cjs*' -and $normalized -notlike '*rtk-output/rtk-codex.exe*') { continue }
+        $legacy = $normalized -match $legacyPattern
+        $native = $normalized -eq $nativeCommand.Replace('\','/')
+        if ($entry['type'] -ne 'command' -or $group['matcher'] -cne '^Bash$' -or (!$legacy -and !$native) -or
+            $entry.Contains('commandWindows') -or $entry.Contains('command_windows')) {
             throw 'Conflicting RTK hook. Review the existing definition before installation.'
         }
-        $rtkHooks += @{ Group=$groupIndex; Hook=$hookIndex }
+        $rtkHooks += @{ Group=$groupIndex; Hook=$hookIndex; Legacy=$legacy }
     }
 }
 if ($rtkHooks.Count -gt 1) { throw 'Multiple RTK hooks found. Resolve duplicate entries before installation.' }
@@ -130,40 +145,19 @@ if ($Uninstall) {
 }
 else {
     if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'This package includes the Windows x64 RTK engine.' }
-    $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
-    & $node -e "if(typeof require('node:buffer').isUtf8!=='function')process.exit(1)"
-    if ($LASTEXITCODE -ne 0) { throw 'A supported Node.js version with Buffer.isUtf8 is required.' }
     foreach ($name in $payload) {
         if (!(Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) {
             throw "Release payload is incomplete. Missing $name in $source"
         }
     }
     if ($rtkHooks.Count -eq 0) {
-        # Codex runs Windows hook commands with COMSPEC. An unquoted executable
-        # and double-quoted argument also work when the hook shell is PowerShell.
-        if (!('RtkInstallNative' -as [type])) {
-            Add-Type -TypeDefinition @"
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public static class RtkInstallNative {
-    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
-    public static extern uint GetShortPathName(string path, StringBuilder buffer, uint size);
-}
-"@
-        }
-        $buffer = [Text.StringBuilder]::new(32768)
-        $length = [RtkInstallNative]::GetShortPathName($node,$buffer,[uint32]$buffer.Capacity)
-        $nodeCommand = $node.Replace('\','/')
-        if ($length -gt 0 -and $length -lt $buffer.Capacity) {
-            $nodeCommand = $buffer.ToString().Replace('\','/')
-        }
-        if ($nodeCommand -notmatch '^[A-Za-z0-9_./:~\-]+$') {
-            throw 'Node.js has no shell-compatible absolute path. Use a space-free Node.js installation on PATH, or enable short filenames for its volume, then retry.'
-        }
-        $command = "$nodeCommand ""$scriptPath"""
-        $groups += [ordered]@{ matcher='^Bash$'; hooks=@([ordered]@{type='command';command=$command;timeout=3}) }
+        $groups += [ordered]@{ matcher='^Bash$'; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=3}) }
         $hookConfig.hooks.PreToolUse = $groups
+        $hookChanged = $true
+    } elseif ($rtkHooks[0].Legacy) {
+        # Preserve the other hook fields and its exact position in the list.
+        # Codex requires trust review for the changed executable command.
+        $groups[$rtkHooks[0].Group].hooks[$rtkHooks[0].Hook].command = $nativeCommand
         $hookChanged = $true
     }
 }

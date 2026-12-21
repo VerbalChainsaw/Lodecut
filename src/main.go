@@ -1,0 +1,120 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+func appDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if strings.HasSuffix(exe, ".test.exe") {
+		if dir, err := os.Getwd(); err == nil {
+			return dir
+		}
+	}
+	return filepath.Dir(exe)
+}
+
+func handleHook(in io.Reader, out io.Writer) {
+	var e struct {
+		Event string `json:"hook_event_name"`
+		Tool  string `json:"tool_name"`
+		Input struct {
+			Command string `json:"command"`
+		} `json:"tool_input"`
+	}
+	if os.Getenv("CODEX_RTK_DISABLE") == "1" {
+		return
+	}
+	data, err := io.ReadAll(io.LimitReader(in, 65537))
+	if err != nil || len(data) > 65536 || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil || e.Event != "PreToolUse" || e.Tool != "Bash" {
+		return
+	}
+	cmd := rewrite(e.Input.Command)
+	if cmd == "" {
+		return
+	}
+	json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
+		"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": map[string]string{"command": cmd},
+	}})
+}
+
+func run(args []string) int {
+	if len(args) == 0 {
+		handleHook(os.Stdin, os.Stdout)
+		return 0
+	}
+	switch args[0] {
+	case "filter":
+		if err := filter(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	case "version":
+		fmt.Println("RTK-Codex 1.1.0")
+		return 0
+	case "recall-dir":
+		fmt.Println(recallDir())
+		return 0
+	case "prune":
+		return status(pruneNow())
+	case "recall":
+		data, err := engine(args, nil)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		os.Stdout.Write(data)
+		return 0
+	case "git", "run":
+		var cmd *exec.Cmd
+		if args[0] == "run" {
+			if len(args) < 2 {
+				return 2
+			}
+			cmd = exec.Command(args[1], args[2:]...)
+			r, w := io.Pipe()
+			cmd.Stdout = w
+			cmd.Stderr = w
+			result := make(chan error, 1)
+			go func() { err := filter(r, os.Stdout); r.CloseWithError(err); result <- err }()
+			err := cmd.Run()
+			w.Close()
+			if ferr := <-result; ferr != nil && err == nil {
+				return 1
+			}
+			return status(err)
+		}
+		if args[0] == "git" && (len(args) < 2 || (args[1] != "log" && args[1] != "status" && args[1] != "diff")) {
+			return 2
+		}
+		cmd = exec.Command(filepath.Join(appDir(), "rtk.exe"), args...)
+		cmd.Env = engineEnv()
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return status(cmd.Run())
+	}
+	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
+	return 2
+}
+func status(err error) int {
+	if err == nil {
+		return 0
+	}
+	if e, ok := err.(*exec.ExitError); ok {
+		return e.ExitCode()
+	}
+	fmt.Fprintln(os.Stderr, err)
+	return 127
+}
+func main() { os.Exit(run(os.Args[1:])) }

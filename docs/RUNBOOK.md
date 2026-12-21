@@ -1,24 +1,56 @@
-# Operations
+# Operating RTK-Codex 1.1.0
 
-## Requirements and install
+## Installation
 
-Use Windows x64, PowerShell 7.2+, Node 22+ on PATH, and Codex with hooks enabled. The installer needs a shell-compatible absolute path to node.exe. A normal Program Files install with Windows short filenames works. If unavailable, choose a space-free Node installation. Paths containing unsupported shell expansions are rejected. The target defaults to CODEX_HOME or the current user’s .codex directory.
+Use the Windows x64 release, PowerShell 7.2+ and a Codex build that supports PreToolUse command replacement. From the extracted directory run ./scripts/install.ps1. For a custom profile pass -CodexHome or set CODEX_HOME. Restart the session after reviewing the exact RTK command under /hooks. Paths with unsafe shell expansions are refused. A spaced installation path uses the system command interpreter for quoting.
 
-Run scripts/install.ps1 from the extracted ZIP. The installer preserves other hooks and never edits config.toml. Review the specific pre.cjs command via /hooks or Settings → Hooks, then start a new session. If the app shows Modified, check the displayed command and the target Codex home. Use the fresh-session probe in the [README](../README.md). A discovered hook alone is insufficient evidence.
+Repeat the command for updates. Existing managed 1.0.0 installs migrate from the Node hook to the native hook. Do not use -AdoptExisting unless deliberately taking ownership of an untracked legacy prototype after checking its files. A local modification blocks replacement. Changes use per-file atomic writes with rollback on caught errors. After an interruption, disable the hook and check the installation manifest against the release before repair.
 
-## Upgrade and recovery
+## Recovery and privacy
 
-Rerun the installer for upgrades. Only use -AdoptExisting to take ownership of a known, matching pre-manifest prototype after reviewing local files. Managed files with unexpected changes are refused. Preserve edits and reconcile them before retrying. Install and uninstall use atomic file replacement and best-effort rollback on caught failures. A power loss can leave a mixed install. If interrupted, disable the hook and compare the manifest with the extracted release before repairing. Never delete the whole hooks file.
+Set $rtk to the installed skills/rtk-output/rtk-codex.exe under the relevant Codex home. The local engine prints the upstream rtk recall syntax. Use the installed adapter so it resolves the right store.
 
-Append # raw to bypass one PowerShell command. To suspend the integration, disable its hook in Codex or set CODEX_RTK_DISABLE=1 before launching Codex. Run scripts/install.ps1 -Uninstall to remove managed files. Existing recall data is preserved. If the hook is disabled, the optional manual wrapper still works until uninstalled.
+~~~powershell
+& $rtk recall-dir
+& $rtk recall --list
+& $rtk recall HASH --full
+& $rtk recall HASH --from 10 --lines 20
+& $rtk recall HASH --grep ERROR
+& $rtk prune
+~~~
 
-## Source verification and packaging
+Set these environment variables before launching Codex. Use a separate installation per Codex home for isolation. An explicit common override shares the selected store.
+
+| Variable | Default | Effect |
+|---|---|---|
+| CODEX_RTK_DISABLE | unset | 1 skips all rewrites |
+| CODEX_RTK_RECALL_DISABLE | unset | 1 leaves terminal results raw and skips new recall writes |
+| CODEX_RTK_STATE_DIR | Codex home | Absolute parent of rtk-output-state. Relative paths fall back to default |
+| CODEX_RTK_RECALL_MAX_ENTRIES | 200 | 1 to 10,000 databases |
+| CODEX_RTK_RECALL_MAX_MB | 256 | 1 to 16,384 MiB of entry databases |
+| CODEX_RTK_RECALL_MAX_DAYS | 30 | 1 to 3,650 days based on last database modification |
+
+Invalid limits use the defaults. Pruning runs during writes and reads, or explicitly with prune. It does not run on a background schedule. A successful read can refresh the file age. Recent writes have a 15-second grace period for verification. If there is no space, original text passes through. Older interrupted staging directories are eligible for cleanup after 24 hours. Limits apply to completed entries. Temporary writes and engine tracking metadata are separate. This is local storage with filesystem permissions, not encryption. The adapter cannot reliably recognize private data. Always use # raw for that material.
+
+Old v1.0.0 hashes stay in the prior shared RTK store. To retrieve an old hash explicitly, invoke the original engine with & "$HOME/.codex/skills/rtk-output/rtk.exe" recall HASH --full. New lookups never search that store.
+
+## Uninstall and rollback
+
+Run ./scripts/install.ps1 -Uninstall from the current release. This removes managed files and the matching hook, leaving unrelated configuration and recovery history. To return to 1.0.0, uninstall first, then install the older ZIP and review its Node hook. It requires Node.js and uses legacy recall.
+
+## Build from source
+
+Use Go 1.26.3+ targeting Windows amd64, PowerShell 7.2+, and tar.exe. The adapter uses only the Go standard library. Node 22+ is needed for fixtures, the compatibility test and the v1 comparison. Python 3 is needed for the benchmark.
 
 ~~~powershell
 ./scripts/prepare.ps1
+./scripts/build.ps1
+go vet ./src
+go test ./src
 node --test tests/adapter.test.cjs
 ./tests/install.ps1
+python scripts/benchmark.py path/to/unpacked-v1.0.0/src src --samples 31
 ./scripts/package.ps1
 ~~~
 
-The failure.fixture.cjs file is intentionally failing. Run the named suite to avoid treating the fixture as an acceptance failure. Verify the SHA-256 file against the ZIP, extract into a clean directory and test with an isolated -CodexHome. Keep the default profile separate from all clean-install experiments. Publish from the reviewed main commit with the matching tag, archive and checksum. Download both from the release, compare hashes and test the extracted installer.
+Run the named suite because failure.fixture.cjs intentionally fails. Use a fresh output path for a new archive. The package script refuses an existing ZIP. Verify its checksum, download the GitHub assets and run the extracted installer suite in disposable homes.

@@ -1,5 +1,7 @@
 # Decisions
 
-The [Codex hook contract](https://learn.chatgpt.com/docs/hooks) supports a PreToolUse input rewrite. Use it to preserve the normal shell result for JavaScript callers. A blocking PostToolUse hook can interrupt nested calls. A PowerShell profile override would affect unrelated shells. An instruction-only skill depends on the model deciding to invoke it.
+The [Codex hook contract](https://learn.chatgpt.com/docs/hooks) supports a PreToolUse input rewrite. This preserves the normal tool result for JavaScript callers. A blocking post-tool hook can interrupt nested calls. A PowerShell profile override affects unrelated shells.
 
-Use a user-level hook plus skill and a self-contained Windows ZIP. The pinned executable avoids a live DSH dependency. Keep executable and license payloads together in release artifacts and hydrate from the verified npm archive for source builds. Scope to Windows x64 until another shell has dedicated quoting and status tests.
+Version 1.1 replaces both Node startup paths with a single native adapter. We chose a short-lived executable over a background service to avoid a new process lifecycle and cross-session routing. One small Node shim supports already open v1.0 sessions until they reload hooks. The runtime ZIP includes the pinned RTK engine and both upstream license files.
+
+PowerShell owns the original pipeline. The hook accepts a small set of literal forms and applies filtering only at the end. An early preview remains part of the original for recovery. Profile-owned SQLite entries keep retention independent of the shared RTK history without a second SQLite implementation.

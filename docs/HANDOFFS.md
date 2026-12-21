@@ -1,3 +1,3 @@
-# RTK-Codex v1.0.0
+# RTK-Codex v1.1.0
 
-Originating Codex thread go-ex. Windows Codex owns the adapter, native hook activation, test and release. Preserve raw commands and existing trust settings. Acceptance requires automatic compression in a fresh session, exit codes, recovery, clean install and a GitHub download check.
+Windows Codex owns the go-ex request. The previous release is v1.0.0. The update covers native startup, live output, isolated retention and terminal pipeline handling. Preserve raw commands and the original producer status. Keep user trust local. Use the [runbook](RUNBOOK.md) and [fresh-session results](DESIGN.md) for release verification.
