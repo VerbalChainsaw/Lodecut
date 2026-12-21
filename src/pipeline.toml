@@ -1,0 +1,4 @@
+schema_version = 1
+[pipeline]
+name = "codex-rtk"
+extends = "rtk:posthook"
