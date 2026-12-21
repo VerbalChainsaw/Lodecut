@@ -4,6 +4,8 @@ Published release: **1.2.0**. Locally installed candidate: **1.2.1-rc.2** ([veri
 
 A native Windows x64 Codex hook that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
 
+RTK-Codex is built for long, messy investigations: repeated scans, verbose logs, and gap checks. [See what the benchmarks actually measured](docs/LONG-INVESTIGATIONS.md).
+
 ## Install
 
 Download the Windows ZIP and SHA-256 from [the release](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.0). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
