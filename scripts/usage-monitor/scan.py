@@ -21,7 +21,16 @@ import tiktoken
 
 ENCODER = tiktoken.get_encoding("o200k_base")
 MAX_RECALL = 8 * 1024 * 1024
-KNOWN_AUDIT = "01a29793-12f0-7673-bfed-dc8b13f517b3"
+AUDIT_COMPONENTS = frozenset(("rtk-codex", "go-ex", "session-audit", "session-stress",
+                              "v12-final-live", "rc2-worktree", "rc2-runtime", "rc2-validation",
+                              "rtk-performance", "architecture-audit", "live-acceptance"))
+
+
+def audit_workdir(cwd):
+    return isinstance(cwd, str) and bool(
+        AUDIT_COMPONENTS.intersection(re.split(r"[/\\]+", cwd.lower())))
+
+
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,140}$")
 SAFE_LABEL = re.compile(r"^[A-Za-z0-9_. -]{1,80}$")
@@ -205,7 +214,7 @@ def search_producer(command):
     """Conservative subset of the native bare literal rg search grammar."""
     start = re.match(r"^rg(?:\.exe)? ", command)
     if (not start or len(command) > 2048 or
-            re.search(r"[\x00-\x1f\x7f-\x9f\u2018\u2019\u201c\u201d]|secret|passwd|password|token|credential|auth|api[-_]?key|\.env|\.pem", command, re.I)):
+            re.search(r"[\x00-\x1f\x7f-\x9f\u2018-\u201f]|secret|passwd|password|token|credential|auth|api[-_]?key|\.env|\.pem", command, re.I)):
         return False
     args = []
     pos = start.end() - 1
@@ -510,8 +519,7 @@ class SessionScanner:
             return
         project = safe_label(ntpath.basename(cwd.rstrip("/\\")))
         self.project = project
-        if project.lower() in ("rtk-codex", "go-ex", "session-audit", "session-stress", "v12-final-live",
-                               "rc2-worktree", "rc2-runtime", "rc2-validation", "rtk-performance"):
+        if audit_workdir(cwd):
             self.scope = "rtk_audit"
 
     def row(self, kind, event, ordinal, suffix=""):
@@ -536,14 +544,14 @@ class SessionScanner:
             # history, including old tool results and old turns.
             if self.physical_id and meta_id and meta_id.lower() != self.physical_id:
                 self.parent_session_id = meta_id
-                if meta_id == KNOWN_AUDIT:
+                if audit_workdir(p.get("cwd")):
                     self.scope = "rtk_audit"
                 self.skip_inherited = True
                 self.calls.clear()
                 return []
             if self.own_meta_seen and meta_id and meta_id != self.session_id:
                 self.parent_session_id = meta_id
-                if meta_id == KNOWN_AUDIT:
+                if audit_workdir(p.get("cwd")):
                     self.scope = "rtk_audit"
                 self.skip_inherited = True
                 self.calls.clear()
@@ -562,14 +570,10 @@ class SessionScanner:
                     session_parent = safe_id(p.get("session_id"))
                     if not self.parent_session_id and session_parent and session_parent != self.session_id:
                         self.parent_session_id = session_parent
-                    if KNOWN_AUDIT in json.dumps(source):
-                        self.scope = "rtk_audit"
                 elif isinstance(source, str):
                     self.origin = safe_label(source.lower())
                 elif isinstance(p.get("originator"), str):
                     self.origin = safe_label(p["originator"].lower())
-                if self.session_id == KNOWN_AUDIT:
-                    self.scope = "rtk_audit"
             return []
         if self.skip_inherited:
             if t == "event_msg" and typ == "thread_settings_applied" and p.get("thread_id") == self.session_id:

@@ -1,6 +1,6 @@
 # Origin and license scope
 
-**Core adapter:** Original RTK-Codex Go adapter and local PowerShell/compatibility scripts. Core contains the Go runtime notices and does not require the upstream RTK executable for filtering or native recall. The owner's existing private repository and private release are the publication destination. No new public license grant has been made for the adapter. The Full configuration also includes upstream license texts under their own terms.
+**Core adapter:** Original RTK-Codex Go adapter and local PowerShell/compatibility scripts. Core contains the Go runtime notices and does not require the upstream RTK executable for filtering or native recall. The Core release excludes vendor engine binaries. This notice covers third-party components; it does not grant a license to the original adapter. The historical Full configuration also includes upstream license texts under their own terms.
 
 **Optional Full configuration:** scripts/prepare.ps1 explicitly downloads [dsh-rtk-workbench-win32-x64 1.3.2](https://www.npmjs.com/package/dsh-rtk-workbench-win32-x64/v/1.3.2) from the public npm registry. [DSH Workbench](https://github.com/YunaAloft/dsh-rtk-workbench) is the packager. The binary reports RTK 1.3.0. It is pinned by archive SHA-512 in the script and executable SHA-256 fceb3207ac8c09f1a460d20fc3d8a1d80a6a5cf2c9d5c8b57abaff3d96435938. The npm package declares Apache-2.0 AND BUSL-1.1.
 

@@ -372,7 +372,9 @@ func runRecall(args []string) ([]byte, error) {
 	}
 	var result []byte
 	err = withRecallLock(dir, func() error {
-		_ = makeRoom(dir, "", 0, 0)
+		if err := makeRoom(dir, "", 0, 0); err != nil {
+			return fmt.Errorf("RTK recall cleanup failed: %w", err)
+		}
 		entries, err := listEntries(dir)
 		if err != nil {
 			return err
@@ -401,6 +403,14 @@ func runRecall(args []string) ([]byte, error) {
 		}
 		if len(matches) != 1 {
 			return errors.New("RTK recall: missing or ambiguous entry (try --list)")
+		}
+		entryPath := filepath.Join(dir, matches[0])
+		info, err := os.Lstat(entryPath)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || time.Since(info.ModTime()) > retentionPolicy().age {
+			return errors.New("RTK recall: expired or unsafe entry")
 		}
 		if strings.HasSuffix(matches[0], ".gz") {
 			result, err = nativeRecall(filepath.Join(dir, matches[0]), args)

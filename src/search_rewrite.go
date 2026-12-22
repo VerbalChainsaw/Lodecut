@@ -16,7 +16,7 @@ var searchSensitive = regexp.MustCompile(`(?i)secret|passwd|password|token|crede
 // quote concatenation and control characters fail closed to the original
 // command. The native resolver still obtains argv from the PowerShell AST.
 func literalSearchArgs(input string) ([]string, bool) {
-	if !utf8.ValidString(input) || strings.ContainsAny(input, "\u2018\u2019\u201c\u201d") {
+	if !utf8.ValidString(input) || strings.ContainsAny(input, "‘’‚‛“”„‟") {
 		return nil, false
 	}
 	args := make([]string, 0, 12)

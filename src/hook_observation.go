@@ -18,7 +18,6 @@ import (
 
 const (
 	hookObservationMaxBytes = 2 * 1024 * 1024
-	knownAuditSession       = "01a29793-12f0-7673-bfed-dc8b13f517b3"
 )
 
 var (
@@ -58,9 +57,6 @@ func hookObservationDisabled() bool {
 }
 
 func hookObservationScope(session, cwd string) string {
-	if session == knownAuditSession {
-		return "rtk_audit"
-	}
 	if session == "" || !filepath.IsAbs(cwd) {
 		return "unknown"
 	}

@@ -31,3 +31,7 @@ Local RC 1.2.1 adds an explicit bare-command structured terminal view, bounded l
 ## RC2 human-terminal modes
 
 Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# rtk-stderr`, complete reversible JSON/NDJSON pages with `# rtk-pages`, or a session-scoped exact comparison with `# rtk-repeat`. Every comparison reexecutes the producer. Existing exact recall and native machine bypass remain available. See [the measured contract](TERMINAL-SAVINGS-RC2.md).
+
+## 1.2.1 automatic search and hook observation
+
+Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [the release contract](TERMINAL-1.2.1.md).

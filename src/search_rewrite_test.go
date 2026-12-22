@@ -28,6 +28,8 @@ func TestSearchCommandGrammar(t *testing.T) {
 		"rg -n 'target'; whoami",
 		"rg -n \"$variable\" .",
 		"rg -n 'one''two' .",
+		"rg -n 'one‚two' .",
+		"rg -n \"one„two\" .",
 		"rg -n 'target' # raw",
 		"rg -n password .",
 		"rg -n 'unterminated",

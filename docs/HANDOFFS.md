@@ -13,3 +13,7 @@ Director-authorized implementation, based on e75f030. Local branch `codex/termin
 ## RC2 live installation and monitoring
 
 RC2 has been installed locally at the accepted hash; publication including any older private RTK release instruction is held under the latest Director request. The verified installation, independent persisted validation, updated observer contract and report location are [documented here](RC2-LIVE-MONITOR.md). Continue from the existing local monitor rather than reinstalling or rerunning the original benchmark.
+
+## 1.2.1 integrated release
+
+Resume from [the verified architecture, measurements and reproduction commands](TERMINAL-1.2.1.md). Preserve RC3 installer, host resolver and recall hardening; current Windows Core includes automatic literal search and the optional local observer. Separate native hook coverage from attributable terminal token savings. Keep day-to-day records local, and use each original handle for selective recovery. The historical RC2 and RC3 receipts remain available.

@@ -11,3 +11,7 @@ Earlier 1.1 moved hook dispatch into a native process and established profile-ow
 ## RC2
 
 The measured stderr replay provides the largest new payoff. Positive-format reversible stderr routes narrow verbose native unittest automatically. Complete record paging requires a conservative whole-result cost margin. Exact snapshot comparison remains explicit within a verified session and compares both raw streams and exit after each producer executes. Native planned queries remain useful for known narrow tasks. Retain both stderr recovery hints with their annotation costs. Publication and live cutover are held. [Verified rationale](TERMINAL-SAVINGS-RC2.md).
+
+## 1.2.1 coverage and conservative search
+
+Choose native pre-execution eligibility and verified path-grouped output for literal ripgrep. Leave arbitrary shell composition and machine pipelines intact. Favor planned native heading or narrow capture/query when the task already identifies the evidence. Count native decision and stream-byte observations separately from observed model-facing token and recovery comparisons. The [qualification report](TERMINAL-1.2.1.md) includes the measured payoff, limits and alternatives.

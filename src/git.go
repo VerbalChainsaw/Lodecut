@@ -114,7 +114,10 @@ func gitCommitLine(line []byte) bool {
 // author dictionary and a native full-output recovery hint. Large output is
 // streamed unchanged if it exceeds the filter's bounded memory budget.
 func runNativeGit(args []string, dir string, out, errOut io.Writer) error {
-	cmd := exec.Command("git", args...)
+	return runResolvedGit("git", args, dir, out, errOut)
+}
+func runResolvedGit(exe string, args []string, dir string, out, errOut io.Writer) error {
+	cmd := exec.Command(exe, args...)
 	cmd.Dir = dir
 	cmd.Stderr = errOut
 	if !matches("git log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?", "git "+strings.Join(args, " ")) {

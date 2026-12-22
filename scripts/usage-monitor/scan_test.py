@@ -316,9 +316,9 @@ class ScannerTests(unittest.TestCase):
         self.assertIn("truncated", clipped["flags"])
 
     def test_usage_and_scope(self):
-        source = {"subagent":{"thread_spawn":{"parent_thread_id":"01a29793-12f0-7673-bfed-dc8b13f517b3"}}}
+        source = {"subagent":{"thread_spawn":{"parent_thread_id":"00000000-0000-4000-8000-000000000001"}}}
         self.scan = SessionScanner(self.home, "child")
-        self.scan.feed(ev("session_meta", {"id":"child", "cwd":r"C:\Users\name\Development\App","source":source}), 1)
+        self.scan.feed(ev("session_meta", {"id":"child", "cwd":r"C:\Users\name\Development\rtk-performance\fixture","source":source}), 1)
         self.scan.feed(ev("turn_context", {"model":"gpt-6.2-sol","effort":"high","cwd":r"C:\Users\name\Development\App"}), 2)
         row = self.scan.feed(ev("event_msg", {"type":"token_count","info":{"total_token_usage":{"input_tokens":123,"output_tokens":5,"cached_input_tokens":100},"last_token_usage":{"input_tokens":8}}}), 3)[0]
         self.assertEqual(row["scope"], "rtk_audit")

@@ -14,6 +14,14 @@ $destinationRoot = [IO.Path]::GetFullPath($CodexHome)
 $skillsRoot = Join-Path $destinationRoot 'skills'
 $target = Join-Path $skillsRoot 'rtk-output'
 $hookPath = Join-Path $destinationRoot 'hooks.json'
+$lockKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($destinationRoot.TrimEnd([char]92).ToUpperInvariant())))
+$installerLock = [Threading.Mutex]::new($false,"Local\RTK-Codex-Install-$lockKey")
+$locked = $false
+try {
+    try { $locked = $installerLock.WaitOne(10000) }
+    catch [Threading.AbandonedMutexException] { $locked = $true }
+    if (!$locked) { throw 'Another RTK installation is active for this profile. Retry.' }
+
 $manifestPath = Join-Path $target '.rtk-install.json'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
 $coreFiles = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk-codex.exe')
@@ -42,7 +50,7 @@ function Get-Sha256([string]$Path) {
 # Match a prior installation of the exact legacy script or native executable.
 $scriptPath = (Join-Path $target 'pre.cjs').Replace('\','/')
 $nativePath = (Join-Path $target 'rtk-codex.exe').Replace('\','/')
-if ($scriptPath -match '[%!"$`]') {
+if ($scriptPath -match '[%!"$`\p{Cc}\u2018-\u201F]') {
     throw 'CodexHome contains a character that may be expanded by the Codex hook shell.'
 }
 $quotedPath = [regex]::Escape($scriptPath)
@@ -67,8 +75,11 @@ foreach ($file in @($hookPath,$manifestPath) + @($knownFiles.ForEach({ Join-Path
 }
 
 $originalHooks = if (Test-Path -LiteralPath $hookPath) { ,[IO.File]::ReadAllBytes($hookPath) } else { $null }
-$originalHookHash = if ($null -ne $originalHooks) { Get-Sha256 $hookPath } else { $null }
-$hookConfig = if ($null -ne $originalHooks) { Read-JsonObject $hookPath } else { [ordered]@{hooks=[ordered]@{}} }
+$originalHookHash = if ($null -ne $originalHooks) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]$originalHooks)) } else { $null }
+$hookConfig = if ($null -ne $originalHooks) {
+    [Text.Encoding]::UTF8.GetString([byte[]]$originalHooks).TrimStart([char]0xFEFF) | ConvertFrom-Json -AsHashtable -Depth 100
+} else { [ordered]@{hooks=[ordered]@{}} }
+if ($hookConfig -isnot [System.Collections.IDictionary]) { throw 'Expected an object in hooks.json.' }
 if (!$hookConfig.Contains('hooks')) { $hookConfig.hooks = [ordered]@{} }
 if ($hookConfig.hooks -isnot [System.Collections.IDictionary]) { throw 'hooks.json has an invalid hooks object.' }
 if (!$hookConfig.hooks.Contains('PreToolUse')) { $groups = @() }
@@ -171,6 +182,8 @@ else {
 # Commit hooks last so a new hook cannot start before its runtime is present.
 $utf8 = [Text.UTF8Encoding]::new($false)
 $rollback = [ordered]@{}
+$written = @{}
+$hookWriteMayHaveCommitted = $false
 $changedPaths = [System.Collections.Generic.List[string]]::new()
 $tempFiles = [System.Collections.Generic.List[string]]::new()
 function Save-Original([string]$Path) {
@@ -183,6 +196,7 @@ function Write-Atomic([string]$Path,[byte[]]$Bytes) {
     $tempFiles.Add($temporary)
     [IO.File]::WriteAllBytes($temporary,$Bytes)
     [IO.File]::Move($temporary,$Path,$true)
+    $written[$Path] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))
 }
 function Assert-HooksUnchanged {
     if ($null -eq $originalHookHash) {
@@ -212,30 +226,67 @@ try {
         Write-Atomic $manifestPath ($utf8.GetBytes(([ordered]@{version=1;files=$newFiles} | ConvertTo-Json -Depth 10)))
         $changedPaths.Add($manifestPath)
     }
-    if ($hookChanged) {
-        Assert-HooksUnchanged
-        Save-Original $hookPath
-        Write-Atomic $hookPath ($utf8.GetBytes(($hookConfig | ConvertTo-Json -Depth 100)))
-        $changedPaths.Add($hookPath)
-    }
     if ($Uninstall) {
         foreach ($name in $ownedFiles.Keys) {
             $file = Join-Path $target $name
             if (Test-Path -LiteralPath $file) {
                 Save-Original $file
                 [IO.File]::Delete($file)
+                $written[$file] = $null
                 $changedPaths.Add($file)
             }
         }
         Save-Original $manifestPath
         [IO.File]::Delete($manifestPath)
+        $written[$manifestPath] = $null
+        $changedPaths.Add($manifestPath)
+    }
+    if ($hookChanged) {
+        $temporary = "$hookPath.new-$([guid]::NewGuid().ToString('N'))"
+        $tempFiles.Add($temporary)
+        $replacement = $utf8.GetBytes(($hookConfig | ConvertTo-Json -Depth 100))
+        [IO.File]::WriteAllBytes($temporary,$replacement)
+        Assert-HooksUnchanged
+        $hookWriteMayHaveCommitted = $true
+        if ($null -eq $originalHookHash) {
+            # Do not overwrite a file created by another editor in the meantime.
+            [IO.File]::Move($temporary,$hookPath,$false)
+        } else {
+            # Keep exactly the bytes actually displaced by the atomic update.
+            $displaced = "$hookPath.rtk-displaced-$([guid]::NewGuid().ToString('N'))"
+            [IO.File]::Replace($temporary,$hookPath,$displaced)
+            if ((Get-Sha256 $displaced) -ne $originalHookHash) {
+                $ours = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($replacement))
+                if ((Test-Path -LiteralPath $hookPath) -and (Get-Sha256 $hookPath) -eq $ours) {
+                    [IO.File]::Replace($displaced,$hookPath,$null)
+                    $hookWriteMayHaveCommitted = $false
+                }
+                throw "hooks.json changed during installation. A displaced edit is preserved at $displaced if not already restored."
+            }
+            $tempFiles.Add($displaced)
+        }
     }
 } catch {
     $failure = $_
+    if (!$Uninstall -and $hookWriteMayHaveCommitted) {
+        # Distinguish a refused replacement (for example a locked file) from
+        # verification failing after settings may already have been replaced.
+        $oldHookConfirmed = $false
+        try { Assert-HooksUnchanged; $oldHookConfirmed = $true } catch {}
+        if (!$oldHookConfirmed) {
+            throw "Could not verify the hook update; kept the installed RTK runtime intact for recovery. $($failure.Exception.Message)"
+        }
+    }
     $paths = $changedPaths.ToArray()
     [array]::Reverse($paths)
     foreach ($file in $paths) {
         try {
+            $present = Test-Path -LiteralPath $file
+            if (($null -eq $written[$file] -and $present) -or
+                ($null -ne $written[$file] -and (!$present -or (Get-Sha256 $file) -ne $written[$file]))) {
+                Write-Warning "Kept a newer edit to $file during rollback."
+                continue
+            }
             if ($null -eq $rollback[$file]) { [IO.File]::Delete($file) }
             else { Write-Atomic $file $rollback[$file] }
         } catch { Write-Warning "Could not restore $file. $($_.Exception.Message)" }
@@ -243,7 +294,7 @@ try {
     throw $failure
 } finally {
     foreach ($file in $tempFiles) {
-        if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) }
+        try { if ([IO.File]::Exists($file)) { [IO.File]::Delete($file) } } catch { Write-Warning "Could not remove staging file $file." }
     }
 }
 if ($Uninstall) {
@@ -255,4 +306,9 @@ if ($Uninstall) {
     Write-Output "RTK-Codex installed in $target"
     if ($hookChanged) { Write-Output 'Review and trust the RTK PreToolUse hook in Codex Settings > Hooks, then start a fresh session.' }
     else { Write-Output 'Existing RTK hook definition preserved. Check its trust status in Codex Settings > Hooks.' }
+}
+
+} finally {
+    if ($locked) { $installerLock.ReleaseMutex() }
+    $installerLock.Dispose()
 }

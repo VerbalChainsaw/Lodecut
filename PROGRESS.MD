@@ -21,3 +21,7 @@ The integrated stderr, reversible paging and exact snapshot modes passed the ori
 ## RC2 local deployment
 
 The Director authorized local installation of RC2 and ongoing observation while holding publication. The exact verified RC2 binary A7F3DB46A48C26F09D42192A0EF286417863EB3F8788A3320B0FD5C838601B34 is installed and validated through normal trusted hook behavior. The existing observer has schema-2 RC2 coverage, a deployment cohort, separate audit scope and unchanged 15-minute scheduling. [Local deployment and accounting evidence](docs/RC2-LIVE-MONITOR.md).
+
+## 1.2.1 verified integration
+
+Integrated the RC3 hardening and patched Go toolchain with automatic reversible search and native hook observation. Qualified executable 0E28DBC17C39A1555F82AFCF1CD1FCE653D74079DBE846BB284BD1D37F0D5826 passed 67 workloads, 3,577 checked facts, 18 byte-exact controls, full Go and vet, eight Node and 28 observer tests, and installer rollback checks. The installed ordinary trusted hook passed two fresh fixture sessions covering Search, Stderr, Pages, Repeat and raw controls. The optional local scheduled monitor is upgraded and its existing data is preserved. [Release evidence](docs/TERMINAL-1.2.1.md).

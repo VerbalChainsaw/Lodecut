@@ -114,9 +114,6 @@ func TestHookObservationClassification(t *testing.T) {
 	if got := hookObservationScope(strings.ToLower(observationTestSession), filepath.Join(t.TempDir(), "session-audit", "nested")); got != "rtk_audit" {
 		t.Fatalf("nested audit scope: %q", got)
 	}
-	if got := hookObservationScope(knownAuditSession, t.TempDir()); got != "rtk_audit" {
-		t.Fatalf("known audit scope: %q", got)
-	}
 }
 
 func TestHookObservationInvalidIdentityAndDisable(t *testing.T) {

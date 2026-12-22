@@ -31,7 +31,7 @@ try {
     $s=$evt|& pwsh -NonInteractive -NoProfile -Command $hook
     if($s){return ($s|ConvertFrom-Json).hookSpecificOutput.updatedInput.command}
   }
-  Check ((Resolve-Command 'git status') -like '*rtk-codex.exe*git status*') 'Core native Git missing'
+  Check ((Resolve-Command 'git status') -like '*auto.ps1* -Structured Git *git status*') 'Core native Git missing'
   Check (!(Resolve-Command 'node --test ok.cjs # raw')) 'Raw bypass was rewritten'
   Push-Location $work
   try {

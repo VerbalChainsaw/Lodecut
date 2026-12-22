@@ -1,26 +1,32 @@
 # RTK-Codex
 
-Published release: **1.2.0**. Locally installed candidate: **1.2.1-rc.2** ([verified integration](docs/TERMINAL-SAVINGS-RC2.md), [live deployment and usage monitor](docs/RC2-LIVE-MONITOR.md)). Publication is held.
+Current Windows Core release: **1.2.1** ([download and SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1), [qualification and measurements](docs/TERMINAL-1.2.1.md)).
 
 A native Windows x64 Codex hook that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
 
+RTK-Codex is built for long, messy investigations: repeated scans, verbose logs, and gap checks. [See what the benchmarks actually measured](docs/LONG-INVESTIGATIONS.md).
+
 ## Install
 
-Download the Windows ZIP and SHA-256 from [the release](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.0). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
+Download the Windows Core ZIP and SHA-256 from [the release](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
 
 ~~~powershell
 ./scripts/install.ps1
 ~~~
 
-Core includes the independent native adapter. Full also carries the pinned RTK 1.3.0 engine for older SQLite recall entries and its original license texts. Existing managed Full installations retain the engine when upgraded from Core. Review the RTK hook once if Codex shows it as new or modified, then start a fresh session.
+The public release has one download: Core, the independent native adapter. Older Full releases also carried the pinned RTK 1.3.0 engine for older SQLite recall entries and its original license texts. Existing managed Full installations retain the engine when upgraded from Core. Review the RTK hook once if Codex shows it as new or modified, then start a fresh session.
 
 ## Use
 
 Run normal supported commands such as npm test, go test ./..., git log -20 and git status. The hook preserves exit status, every distinct diagnostic, and the original order and fields of repeat/template records. It checks estimated savings before adding recovery metadata. Unknown and structured output remains raw. Long automatic terminal logs may include a small original diagnostic excerpt and a direct recovery command near the start to help when Codex clips tool results.
 
-Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. On 1.2.0 PowerShell wrappers combine output as terminal text. In the local RC a supported bare executable keeps stderr separate. Existing explicitly combined pipelines still follow their original PowerShell semantics.
+Literal `rg -n` searches may automatically group repeated file paths with exact line-numbered rows and a retrievable original. Small, diverse, failed, previewed or machine-directed searches remain raw. If planning the search yourself, `rg --heading -n` is often cheaper. Run separately batched independent shell calls when practical. Shell pipelines keep their own semantics.
 
-For a long structured terminal result you expect to inspect rather than pipe, use `npm test # rtk-evidence` in the RC. Follow its real recall command, replacing `--full` with `--find 'ID'`. Normal structured stdout stays raw; the explicit view is not machine data. If you already intend to archive and inspect a file, native redirection and a local query can be cheaper.
+The [optional local usage monitor](scripts/usage-monitor/README.md) tracks verified output comparisons, observed recovery costs, and bounded native hook decisions and stream-byte counters.
+
+Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. Supported bare executables can keep stderr separate. Existing explicitly combined pipelines still follow their original PowerShell semantics.
+
+For a long structured terminal result you expect to inspect rather than pipe, use `npm test # rtk-evidence` to request a recoverable view. Follow its real recall command, replacing `--full` with `--find 'ID'`. Normal structured stdout stays raw; the explicit view is not machine data. If you already intend to archive and inspect a file, native redirection and a local query can be cheaper.
 
 ## Recovery
 
