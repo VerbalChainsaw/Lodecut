@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View","Stderr","Pages","Repeat")][string]$Structured, [string]$SnapshotSession)
+param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View","Stderr","Pages","Repeat","Search")][string]$Structured, [string]$SnapshotSession, [string]$ReceiptId)
 $rtkResult = @{Code=1}
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $global:LASTEXITCODE = 0
@@ -22,10 +22,12 @@ if ($Structured) {
         $nativeArgs = @(foreach ($arg in ($elements | Select-Object -Skip 1)) {
             if ($arg -is [Management.Automation.Language.StringConstantExpressionAst]) {$arg.Value} else {$arg.Extent.Text}
         })
+        $receiptArgs = @()
+        if ($ReceiptId -match '^[a-f0-9]{32}$') { $receiptArgs = @('--receipt',$ReceiptId) }
         if ($Structured -eq 'Repeat') {
-            & "$PSScriptRoot/rtk-codex.exe" snapshot $SnapshotSession -- $exe @prefix @nativeArgs
+            & "$PSScriptRoot/rtk-codex.exe" snapshot $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
         } else {
-            & "$PSScriptRoot/rtk-codex.exe" terminal $Structured -- $exe @prefix @nativeArgs
+            & "$PSScriptRoot/rtk-codex.exe" terminal $Structured @receiptArgs -- $exe @prefix @nativeArgs
         }
         exit $LASTEXITCODE
     }

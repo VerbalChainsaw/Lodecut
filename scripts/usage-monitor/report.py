@@ -13,7 +13,7 @@ USAGE_FIELDS = (
     "output_tokens", "reasoning_output_tokens", "total_tokens",
 )
 LARGE_RESULT = 5000
-RTK_MODES = ("general", "stderr", "pages", "snapshot")
+RTK_MODES = ("general", "stderr", "pages", "snapshot", "search")
 
 
 def _int(value, default=0):
@@ -666,6 +666,69 @@ def _mode_section(data):
     return lines
 
 
+def _hook_observation_section(observations):
+    if not isinstance(observations, dict):
+        return []
+    coverage = observations["coverage"]
+    lines = [
+        "## Native hook observations",
+        "",
+        observations["interpretation"],
+        "",
+        "Receipt data is available." if coverage["available"] else "Hook receipt data is unavailable.",
+        f"{coverage['files_read']:,} UTC daily files read; {coverage['invalid_records']:,} invalid records, "
+        f"{coverage['incomplete_lines']:,} incomplete lines, {coverage['duplicate_records']:,} duplicate events ignored, "
+        f"{coverage['conflicting_ids_excluded']:,} conflicting IDs excluded, {coverage['future_records']:,} future events excluded.",
+        f"{coverage['files_near_daily_cap']:,} daily files near or at the byte cap; {coverage['oversized_files']:,} oversized, "
+        f"{coverage['unsafe_files']:,} unsafe and {coverage['unreadable_files']:,} unreadable files. "
+        f"Retention scan limited: {coverage['retention_scan_limited']}. Retention errors: {coverage['retention_errors']:,}.",
+        coverage["observation_limits"],
+        "",
+        "| Window/scope | Decisions | Rewrites | Bypasses | Complete pairs / stdout-only | Missing / incomplete completions | Raw measured bytes | View measured bytes | Net byte reduction | Positive byte reduction |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+
+    def row(label, value):
+        return (f"| {label} | {value['decisions']:,} | {value['rewrites']:,} | {value['bypasses']:,} | "
+                f"{value['matched_complete_byte_pairs']:,} / {value['matched_complete_stdout_only_pairs']:,} | {value['missing_completions']:,} / {value['incomplete_completions']:,} | "
+                f"{_number(value['raw_bytes'])} | {_number(value['view_bytes'])} | {_number(value['net_byte_reduction'])} | "
+                f"{_number(value['positive_byte_reduction'])} |")
+
+    for label, key in (("Rolling", "rolling"), ("Since deployment", "since_deployment")):
+        window = observations.get(key)
+        if window is None:
+            continue
+        lines.append(row(label + " (all scopes)", window))
+        for scope, summary in window["by_scope"].items():
+            lines.append(row(label + " / " + scope, summary))
+    lines.append("")
+    for label, key in (("Rolling", "rolling"), ("Since deployment", "since_deployment")):
+        window = observations.get(key)
+        if window is None:
+            continue
+        lines.extend([
+            f"{label}: {window['start']} through {window['end']}; {window['days_without_receipt_file']:,} UTC days without "
+            f"receipts, {window['days_near_daily_cap']:,} near-cap days, {window['unknown_scope_decisions']:,} unknown-scope "
+            f"decisions, {window['orphan_completion_records']:,} orphan and {window['mismatched_completion_records']:,} mismatched completion records.",
+            "Retention limits this window." if window["retention_limited"] else "",
+            "",
+        ])
+        normal = window["by_scope"].get("day_to_day")
+        if normal:
+            reasons = ", ".join(f"{reason}: {count:,}" for reason, count in sorted(normal["bypass_reasons"].items()))
+            families = ", ".join(f"{family}: {count:,}" for family, count in sorted(normal["by_family"].items()))
+            lines.append(f"{label} day-to-day bypass reasons: {reasons or 'none observed'}. Hook families: {families or 'none observed'}.")
+            lines.append("")
+            lines.append("| Day-to-day mode | Decisions | Rewrites | Complete / stdout-only | Missing / incomplete | Raw measured bytes | View measured bytes | Net byte reduction |")
+            lines.append("|---|---:|---:|---:|---:|---:|---:|---:|")
+            for mode, data in normal["by_mode"].items():
+                lines.append(f"| {mode} | {data['decisions']:,} | {data['rewrites']:,} | {data['matched_complete_byte_pairs']:,} / {data['matched_complete_stdout_only_pairs']:,} | "
+                             f"{data['missing_completions']:,} / {data['incomplete_completions']:,} | {_number(data['raw_bytes'])} | "
+                             f"{_number(data['view_bytes'])} | {_number(data['net_byte_reduction'])} |")
+            lines.append("")
+    return lines
+
+
 def render_markdown(report):
     today = report["today"]
     week = report["last_7_days"]
@@ -678,6 +741,7 @@ def render_markdown(report):
         f"Updated {report['generated_at']}. Window {week['start']} through {week['end']}.",
         "",
     ]
+    lines.extend(_hook_observation_section(report.get("hook_observations")))
     epoch = report.get("since_deployment")
     accounting_epoch = report.get("since_accounting_start")
     deployment = report.get("deployment")

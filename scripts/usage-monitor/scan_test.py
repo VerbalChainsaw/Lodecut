@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scan import SessionScanner, STDERR_HEADER_TEXT, original_tokens, tokens
+from scan import SessionScanner, STDERR_HEADER_TEXT, SEARCH_HEADER_TEXT, original_tokens, tokens
 
 
 def ev(kind, p, ts="2026-12-21T12:00:00Z"):
@@ -277,6 +277,43 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(row["project"], "Child")
         self.assertEqual(row["origin"], "subagent")
         self.assertEqual(row["inherited_events_skipped"], 4)
+
+    def test_search_grouping_attribution_and_recovery(self):
+        raw = "".join(f"some/very-long-path/source.py:{i}:matched literal text\n" for i in range(200))
+        h, hint = self.native(raw)
+        view = SEARCH_HEADER_TEXT+"\n"+hint+"\n@RTK-FILE \"some/very-long-path/source.py\"\n"+ "12:matched literal text\n"
+        row = self.code_pair("rg1", "rg -n -F 'matched literal' .", view)
+        self.assertEqual(row["rtk_mode"], "search")
+        self.assertEqual(row["raw_tokens"], tokens(raw))
+        self.assertEqual(row["recall_hashes"], [h])
+        self.assertIn("partial_baseline", row["flags"])
+        self.assertEqual(row["savings_tokens"], row["raw_tokens"] - row["view_tokens"])
+        recovery = self.code_pair("rg2", "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall "+h+" --grep 'literal'", raw)
+        self.assertEqual(recovery["recovery_hash"], h)
+        self.assertEqual(recovery["recovery_tokens"], recovery["input_tokens"] + recovery["output_tokens"])
+        bypass = self.pair("rg3", "rg --line-number --color=never 'pattern' src", raw)
+        self.assertEqual(bypass["rtk_mode"], "search")
+        self.assertIn("raw_bypass", bypass["flags"])
+        sorted = self.pair("rgsorted", "rg -n -H --color never --sort path 'matched literal' .", view)
+        self.assertEqual(sorted["rtk_mode"], "search")
+        self.assertEqual(sorted["raw_tokens"], tokens(raw))
+        self.assertEqual(sorted["savings_tokens"], sorted["raw_tokens"]-sorted["view_tokens"])
+        variant = self.pair("rgexe", "rg.exe -nH --sort path --max-depth 2 -- -pattern .", view)
+        self.assertEqual(variant["rtk_mode"], "search")
+        self.assertEqual(variant["raw_tokens"], tokens(raw))
+        for i, bad in enumerate(("rg -n 'literal' . | Select-Object -First 20", "rg --json -n 'literal' .",
+                                 "rg -n 'literal' .; Get-Content file", 'rg -n "$pattern" .',
+                                 "rg -n 'literal' . # raw", "Get-Content file", "rg -n --sort modified literal .",
+                                 "rg -n --color always literal .", "rg -H --sort path literal .")):
+            refused = self.pair(f"rgbad{i}", bad, view)
+            self.assertIsNone(refused["savings_tokens"])
+            self.assertIn("ambiguous_hint", refused["flags"])
+        duplicate = self.pair("rgdup", "rg -n 'literal' .", view + hint + "\n")
+        self.assertIsNone(duplicate["savings_tokens"])
+        self.assertIn("ambiguous_hint", duplicate["flags"])
+        clipped = self.pair("rgclip", "rg -n 'literal' .", "Warning: truncated output\n"+view)
+        self.assertIsNone(clipped["savings_tokens"])
+        self.assertIn("truncated", clipped["flags"])
 
     def test_usage_and_scope(self):
         source = {"subagent":{"thread_spawn":{"parent_thread_id":"01a29793-12f0-7673-bfed-dc8b13f517b3"}}}

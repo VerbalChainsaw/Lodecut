@@ -46,6 +46,15 @@ PAGE_NEXT = re.compile(r"^\[next rows: " + NATIVE_HANDLE + r" --table-(?:dict-)?
 GENERAL_VIEW = re.compile(r"\[x[0-9]+\]|\[previous [0-9]+ lines x[0-9]+ total\]|"
                           r"\[(?:Go package|Cargo) PASS:| ordered progress records; template|"
                           r"\[Large terminal output: exact original retained for narrow recovery\]")
+SEARCH_HEADER_TEXT = ("@RTK-RG-1 Exact rg rows; each @RTK-FILE JSON path prefixes following original "
+                      "line numbers and text until the next @RTK-FILE.")
+SEARCH_HEADER = re.compile(r"^" + re.escape(SEARCH_HEADER_TEXT) + r"\r?$", re.M)
+SEARCH_FILE = re.compile(r"^@RTK-FILE ", re.M)
+SEARCH_ARG = re.compile(r"""(?:--color=never|[a-zA-Z0-9_.:/\\\-]+|'[^'\r\n`]+'|"[^"\r\n$`]+")""")
+SEARCH_FLAG = {"-n", "--line-number", "-nH", "-Hn", "-H", "--with-filename", "--no-heading",
+               "--color=never", "-F", "--fixed-strings", "-i", "--ignore-case",
+               "-S", "--smart-case", "--hidden", "--no-ignore"}
+SEARCH_VALUE_FLAG = {"-g", "--glob", "-t", "--type", "-m", "--max-count", "--max-depth", "-e", "--regexp", "--color", "--sort"}
 LEGACY_HINT = re.compile(r"^\[full output: rtk recall ([a-f0-9]{16})\]\s*$", re.M | re.I)
 ANY_HINT = re.compile(r"\[full output:[^\r\n]*?\brecall\s+([a-f0-9]{16,32})\b", re.I)
 RECALL_CMD = re.compile(
@@ -192,11 +201,67 @@ def classify(name: str, text: str, command: str | None):
     return "tool/other", safe_label(leaf, "other")
 
 
+def search_producer(command):
+    """Conservative subset of the native bare literal rg search grammar."""
+    start = re.match(r"^rg(?:\.exe)? ", command)
+    if (not start or len(command) > 2048 or
+            re.search(r"[\x00-\x1f\x7f-\x9f\u2018\u2019\u201c\u201d]|secret|passwd|password|token|credential|auth|api[-_]?key|\.env|\.pem", command, re.I)):
+        return False
+    args = []
+    pos = start.end() - 1
+    while pos < len(command):
+        if command[pos] != " ":
+            return False
+        pos += 1
+        while pos < len(command) and command[pos] == " ":
+            pos += 1
+        if pos == len(command):
+            return False
+        match = SEARCH_ARG.match(command, pos)
+        if not match:
+            return False
+        value = match[0]
+        args.append(value[1:-1] if value[0] in ("'", '"') else value)
+        pos = match.end()
+    numbered = False
+    pattern = False
+    end_options = False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if end_options:
+            pattern = True
+        elif arg == "--":
+            end_options = True
+        elif arg in SEARCH_FLAG:
+            numbered = numbered or arg in ("-n", "--line-number", "-nH", "-Hn")
+        elif arg in SEARCH_VALUE_FLAG:
+            i += 1
+            if i == len(args):
+                return False
+            val = args[i]
+            if arg in ("-m", "--max-count", "--max-depth") and not (val.isascii() and val.isdecimal() and len(val) <= 18):
+                return False
+            if arg == "--color" and val != "never":
+                return False
+            if arg == "--sort" and val != "path":
+                return False
+            pattern = pattern or arg in ("-e", "--regexp")
+        elif arg.startswith("-"):
+            return False
+        else:
+            pattern = True
+        i += 1
+    return numbered and pattern
+
+
 def producer_mode(command):
     """Identify literal producer intent. Specialized views require matching intent."""
     if not command:
         return None
     s = command.strip()
+    if search_producer(s):
+        return "search"
     mode = "general"
     explicit = re.search(r" # rtk-(stderr|pages|repeat|evidence)$", s)
     if explicit:
@@ -330,7 +395,17 @@ def represented_originals(mode, body):
             return None
         # The page represents stdout; the other stream may be present.
         return stand, True
-    if any(marker in body for marker in ("@RTK-UNITTEST-1", "@RTK-END stderr", "[RTK snapshot ", "Paged records ")):
+    if mode == "search":
+        header = SEARCH_HEADER.search(body)
+        hint = NATIVE_HINT.search(body)
+        group = SEARCH_FILE.search(body)
+        if (header and len(SEARCH_HEADER.findall(body)) == 1 and hint and group and
+                header.start() < hint.start() < group.start() and len(stand) == len(all_ids) == 1
+                and not legacy and not any(marker in body for marker in ("@RTK-UNITTEST-1", "@RTK-END stderr", "[RTK snapshot ", "Paged records "))):
+            # rg's stdout is exact; any separate stderr companion is unknown.
+            return stand, True
+        return None
+    if any(marker in body for marker in ("@RTK-UNITTEST-1", "@RTK-END stderr", "[RTK snapshot ", "Paged records ", "@RTK-RG-1")):
         return None
     strict = stand + legacy
     return (strict, False) if len(strict) == len(all_ids) == 1 else None

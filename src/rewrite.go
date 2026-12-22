@@ -39,7 +39,8 @@ func rewrite(input, session string) string {
 	if explicitMode == "Repeat" && !validSnapshotSession(session) {
 		return ""
 	}
-	if strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
+	search := explicitMode == "" && searchCommand(input)
+	if !search && strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
 		return ""
 	}
 	c := strings.Trim(input, " ")
@@ -56,7 +57,7 @@ func rewrite(input, session string) string {
 	if explicitMode == "Repeat" && matches("git status(?: --short| -s| --porcelain)?", c) {
 		git = true
 	}
-	if !git {
+	if !git && !search {
 		first, _, _ := strings.Cut(c, " ")
 		switch first {
 		case "npm", "pnpm", "yarn", "bun", "mvn", "gradle", "gradlew", "ninja", "make", "node", "python", "python3", "pytest", "unittest", "cargo", "go", "dotnet", "npx", "tsc", "eslint", "vitest", "jest", "ruff", "cmake", "msbuild":
@@ -91,7 +92,7 @@ func rewrite(input, session string) string {
 			return ""
 		}
 	}
-	bare := (!git || explicitMode == "Repeat") && !strings.ContainsAny(c, "|&<>")
+	bare := search || (!git || explicitMode == "Repeat") && !strings.ContainsAny(c, "|&<>")
 	if explicitMode != "" && !bare {
 		return ""
 	}
@@ -103,6 +104,8 @@ func rewrite(input, session string) string {
 		mode = " -Structured Store"
 		if explicitMode != "" {
 			mode = " -Structured " + explicitMode
+		} else if search {
+			mode = " -Structured Search"
 		} else if verboseUnittest(c) {
 			mode = " -Structured Stderr"
 		}

@@ -47,7 +47,7 @@ foreach ($p in $paths) { if ($p.Contains('"')) { throw 'A path contains an unsup
 [void](New-Item -ItemType Directory -Force $runtimePath,$reportPath)
 if ($MirrorDir) { [void](New-Item -ItemType Directory -Force $MirrorDir) }
 # Update only the observer's own scripts, never the Codex hook or adapter.
-foreach ($name in 'collect.py','scan.py','report.py') {
+foreach ($name in 'collect.py','scan.py','report.py','hook_observations.py') {
     $src = Join-Path $PSScriptRoot $name
     $dest = Join-Path $runtimePath $name
     $tmp = "$dest.new-$([guid]::NewGuid().ToString('N'))"

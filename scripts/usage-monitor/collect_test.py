@@ -62,6 +62,31 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(observed['since_accounting_start']['day_to_day']['tool_calls'],0)
             self.assertTrue(c['deployment_manifest_valid'])
 
+    def test_hook_observations_are_separate_from_transcripts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);home=root/'codex';state=root/'state';report=root/'reports'
+            directory=home/'rtk-output-state'/'hook-observations';directory.mkdir(parents=True)
+            state.mkdir()
+            marker={"deployed_at":"2026-12-21T11:59:00Z","version":"1.2.1-rc.3","sha256":"a"*64}
+            (state/'deployment.json').write_text(json.dumps(marker),encoding='utf8')
+            ident="b"*32
+            decision={"kind":"decision","id":ident,"at":"2026-12-21T12:00:00Z",
+                      "session":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","scope":"day_to_day",
+                      "family":"search","mode":"Search","decision":"rewrite","reason":"rewritten"}
+            complete={"kind":"completion","id":ident,"at":"2026-12-21T12:00:01Z","mode":"Search",
+                      "status":0,"raw_out_bytes":1000,"view_out_bytes":250,
+                      "raw_err_bytes":0,"view_err_bytes":0,"complete":True}
+            (directory/'2026-12-21.jsonl').write_text(json.dumps(decision)+'\n'+json.dumps(complete)+'\n',encoding='utf8')
+            now=dt.datetime(2026,12,21,12,10,tzinfo=dt.timezone.utc)
+            receipt=one_scan(home,state,report,None,7,24,16,now=now)
+            self.assertEqual(receipt['new_metadata_records'],0)
+            observed=json.loads((report/'latest.json').read_text(encoding='utf8'))
+            self.assertEqual(observed['hook_observations']['since_deployment']['net_byte_reduction'],750)
+            self.assertEqual(observed['since_deployment']['day_to_day']['rtk']['compared_outputs'],0)
+            self.assertIsNone(observed['since_deployment']['day_to_day']['rtk']['net_measured_tokens'])
+            self.assertIn("Native hook observations",(report/'latest.md').read_text(encoding='utf8'))
+            self.assertNotIn(ident,json.dumps(observed))
+
     def test_inventory_matches_all_retained_hashes_and_epoch_beyond_week(self):
         with tempfile.TemporaryDirectory() as tmp:
             import os

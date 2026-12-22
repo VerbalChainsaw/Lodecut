@@ -394,40 +394,60 @@ func snapshotPresent(key string, stdout, stderr []byte, code int) ([]byte, []byt
 // Run the already resolved native invocation once. No snapshot result acts
 // as a command cache: only the presentation of proven equal bytes changes.
 func runSnapshotCommand(scope string, cmd *exec.Cmd, out, errOut io.Writer) int {
+	return runSnapshotCommandObserved(scope, "", cmd, out, errOut)
+}
+
+func runSnapshotCommandObserved(scope, receipt string, cmd *exec.Cmd, out, errOut io.Writer) int {
 	key, err := snapshotKey(scope, cmd)
 	if err != nil || recallDisabled() || os.Getenv("CODEX_RTK_DISABLE") == "1" {
 		cmd.Stdout, cmd.Stderr = out, errOut
-		return status(cmd.Run())
+		code := status(cmd.Run())
+		observeCompletion(receipt, "Repeat", code, 0, 0, 0, 0, false)
+		return code
 	}
+	measure := receipt != "" && !hookObservationDisabled()
+	out, viewOut := countObserved(out, measure)
+	errOut, viewErr := countObserved(errOut, measure)
 	budget := &snapshotBudget{limit: filterLimit}
 	stdout := &snapshotCapture{target: out, budget: budget}
 	stderr := &snapshotCapture{target: errOut, budget: budget}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
+	childOut, rawOut := countObserved(stdout, measure)
+	childErr, rawErr := countObserved(stderr, measure)
+	cmd.Stdout, cmd.Stderr = childOut, childErr
 	producerErr := cmd.Run()
 	code := status(producerErr)
 	_, exited := producerErr.(*exec.ExitError)
+	finish := func(code int, complete bool) int {
+		observeCompletion(receipt, "Repeat", code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(),
+			complete && completeCounts(rawOut, rawErr, viewOut, viewErr))
+		return code
+	}
 	if budget.overflow.Load() || (producerErr != nil && !exited) {
 		snapshotForget(key)
 		outErr, errErr := stdout.flush(), stderr.flush()
 		if producerErr == nil && (outErr != nil || errErr != nil) {
-			return 1
+			return finish(1, false)
 		}
-		return code
+		return finish(code, (producerErr == nil || exited) && outErr == nil && errErr == nil)
 	}
 	outView, errView := snapshotPresent(key, stdout.buffer.Bytes(), stderr.buffer.Bytes(), code)
 	_, outErr := out.Write(outView)
 	_, errErr := errOut.Write(errView)
 	if producerErr == nil && (outErr != nil || errErr != nil) {
-		return 1
+		return finish(1, false)
 	}
-	return code
+	return finish(code, outErr == nil && errErr == nil)
 }
 
 func runSnapshot(scope string, argv []string) int {
+	return runSnapshotObserved(scope, "", argv)
+}
+
+func runSnapshotObserved(scope, receipt string, argv []string) int {
 	if len(argv) == 0 {
 		return 2
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Stdin = os.Stdin
-	return runSnapshotCommand(scope, cmd, os.Stdout, os.Stderr)
+	return runSnapshotCommandObserved(scope, receipt, cmd, os.Stdout, os.Stderr)
 }

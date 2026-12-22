@@ -18,6 +18,7 @@ import time
 
 from scan import SessionScanner
 from report import build_report, deployment_info, render_markdown
+from hook_observations import hook_report
 
 UTC = dt.timezone.utc
 MIB = 1024 * 1024
@@ -328,7 +329,9 @@ def one_scan(home, state, report_dir, mirror_dir, days, initial_hours, max_mib, 
                 records_since=min(since,max(deployed_at,retention_start))
             records=available_records(db,records_since)
             result=build_report(records,local_now,since,meta)
+            result["hook_observations"]=hook_report(home,now,since,deployment)
             receipt=dict(meta,status="partial" if meta["coverage_partial"] else "ok")
+            receipt["hook_observation_coverage"]=result["hook_observations"]["coverage"]
             rendered=render_markdown(result)
             for directory in [report_dir,mirror_dir]:
                 if directory is None:

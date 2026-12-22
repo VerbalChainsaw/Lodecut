@@ -25,18 +25,31 @@ func runTerminal(mode string, argv []string) int {
 	return runTerminalStreams(mode, argv, os.Stdin, os.Stdout, os.Stderr)
 }
 
+func runTerminalObserved(mode, receipt string, argv []string) int {
+	return runTerminalStreamsObserved(mode, receipt, argv, os.Stdin, os.Stdout, os.Stderr)
+}
+
 func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return runTerminalStreamsObserved(mode, "", argv, stdin, stdout, stderr)
+}
+
+func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
-	c.Stdout = w
+	measure := receipt != "" && !hookObservationDisabled()
+	childOut, rawOut := countObserved(w, measure)
+	c.Stdout = childOut
+	stdout, viewOut := countObserved(stdout, measure)
+	var rawErr, viewErr *observedWriter
 	var stderrWriter *io.PipeWriter
 	var stderrDone chan error
 	if mode == "Stderr" && !recallDisabled() {
 		errReader, errWriter := io.Pipe()
 		stderrWriter = errWriter
 		stderrDone = make(chan error, 1)
-		c.Stderr = errWriter
+		c.Stderr, rawErr = countObserved(errWriter, measure)
+		stderr, viewErr = countObserved(stderr, measure)
 		go func() {
 			err := filterStderr(errReader, stderr)
 			_ = errReader.CloseWithError(err)
@@ -46,6 +59,19 @@ func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, std
 	var ok atomic.Bool
 	done := make(chan error, 1)
 	go func() {
+		if mode == "Search" {
+			// Preserve literal early progress for a slow search. A complete
+			// profitable result may group paths only if nothing was previewed.
+			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
+				if !ok.Load() {
+					return raw
+				}
+				return compactSearch(raw, n)
+			}, pruneRecall, firstPreview, nextPreview)
+			_ = r.CloseWithError(err)
+			done <- err
+			return
+		}
 		if mode == "Pages" {
 			// A complete, successful structured result can be viewed as
 			// pages. Do not preview an incomplete document or compress a
@@ -80,13 +106,22 @@ func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, std
 		_ = stderrWriter.Close()
 		serr = <-stderrDone
 	}
+	_, exited := err.(*exec.ExitError)
+	complete := (err == nil || exited) && ferr == nil && serr == nil &&
+		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil)
+	code := 0
 	if err != nil {
-		return status(err)
+		code = status(err)
+	} else if ferr != nil {
+		code = status(ferr)
+	} else {
+		code = status(serr)
 	}
-	if ferr == nil {
-		return status(serr)
-	}
-	return status(ferr)
+	// For inherited stderr the byte delta is zero, but its absolute size is
+	// not observed. Report this mode as stdout-only rather than changing fd
+	// behavior to count it.
+	observeCompletion(receipt, mode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
+	return code
 }
 
 // The release classifier intentionally errs toward raw for *possible* structured

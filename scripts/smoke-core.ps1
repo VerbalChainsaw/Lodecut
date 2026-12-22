@@ -7,6 +7,16 @@ $work=Join-Path ([IO.Path]::GetTempPath()) "RTK core smoke $([guid]::NewGuid().T
 $prior=$env:CODEX_RTK_STATE_DIR
 $env:CODEX_RTK_STATE_DIR=Join-Path $work state
 function Check($b,$m){if(!$b){throw $m}}
+function Count-RepresentedRecords([string]$view,[string]$record){
+  $lines=$view -split '\r?\n'
+  $count=0
+  for($i=0;$i -lt $lines.Count;$i++){
+    if($lines[$i] -ne $record){continue}
+    if($i+1 -lt $lines.Count -and $lines[$i+1] -match '^\[x(\d+)\]$'){$count += [int]$Matches[1]}
+    else{$count++}
+  }
+  return $count
+}
 try {
   $unpack=Join-Path $work extracted
   $profile=Join-Path $work 'new home'
@@ -14,7 +24,7 @@ try {
   Check (!(Test-Path "$unpack/src/rtk.exe")) 'Core shipped an upstream executable'
   & "$unpack/scripts/install.ps1" -CodexHome $profile
   $adapter="$profile/skills/rtk-output/rtk-codex.exe"
-  Check ((& $adapter version) -eq 'RTK-Codex 1.2.1-rc.2') 'Unexpected installed adapter'
+  Check ((& $adapter version) -eq 'RTK-Codex 1.2.1') 'Unexpected installed adapter'
   $hook=(Get-Content "$profile/hooks.json" -Raw | ConvertFrom-Json).hooks.PreToolUse[0].hooks[0].command
   function Resolve-Command([string]$line){
     $evt=@{hook_event_name='PreToolUse';tool_name='Bash';tool_input=@{command=$line}}|ConvertTo-Json -Compress
@@ -30,7 +40,7 @@ try {
     $ok=Resolve-Command "node --test ok.cjs 2>&1 | Tee-Object -FilePath original.txt"
     Check ($ok -like '*auto.ps1*') 'Clean profile did not install a functioning rewrite'
     $o=(& pwsh -NoProfile -NonInteractive -Command $ok) -join [Environment]::NewLine
-    Check ($LASTEXITCODE -eq 0 -and $o -match '\[x250\]' -and $o -match 'last-visible') 'Actual successful producer did not compact'
+    Check ($LASTEXITCODE -eq 0 -and $o -match '\[x\d+\]' -and (Count-RepresentedRecords $o 'repeated build record') -eq 250 -and $o -match 'last-visible') 'Actual successful producer did not compact'
     $id=[regex]::Match($o,'recall ([a-f0-9]{32}) --full').Groups[1].Value
     Check ($id.Length -eq 32) 'Missing recovery handle'
     # Read the native stdout as bytes. The host PowerShell code page may decode
@@ -46,7 +56,7 @@ try {
     } finally {$ms.Dispose();$proc.Dispose()}
     $bad=Resolve-Command 'node --test fail.cjs'
     $failure=(& pwsh -NonInteractive -NoProfile -Command $bad) -join [Environment]::NewLine
-    Check ($LASTEXITCODE -eq 1 -and $failure -match 'src/queue.ts:19: UNIQUE_FAILURE' -and $failure -match '\[x250\]' -and $failure -match 'recall [a-f0-9]{32} --full') 'Failure changed or hid records'
+    Check ($LASTEXITCODE -eq 1 -and $failure -match 'src/queue.ts:19: UNIQUE_FAILURE' -and $failure -match '\[x\d+\]' -and (Count-RepresentedRecords $failure 'repeated build record') -eq 250 -and $failure -match 'recall [a-f0-9]{32} --full') 'Failure changed or hid records'
     & $adapter run node -e 'process.exit(7)'
     Check ($LASTEXITCODE -eq 7) 'Direct native producer status not forwarded'
     $manifest=Get-Content "$profile/skills/rtk-output/.rtk-install.json" -Raw | ConvertFrom-Json -AsHashtable

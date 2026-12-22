@@ -29,6 +29,9 @@ func handleHook(in io.Reader, out io.Writer) {
 		Event   string `json:"hook_event_name"`
 		Tool    string `json:"tool_name"`
 		Session string `json:"session_id"`
+		Turn    string `json:"turn_id"`
+		ToolUse string `json:"tool_use_id"`
+		Cwd     string `json:"cwd"`
 		Input   struct {
 			Command string `json:"command"`
 		} `json:"tool_input"`
@@ -41,8 +44,17 @@ func handleHook(in io.Reader, out io.Writer) {
 		return
 	}
 	cmd := rewrite(e.Input.Command, e.Session)
+	receipt := observeHook(e.Session, e.Turn, e.ToolUse, e.Cwd, e.Input.Command, cmd)
 	if cmd == "" {
 		return
+	}
+	// Pass only the opaque event ID, not the original command or user
+	// metadata, into native wrapper modes whose streams we can observe.
+	if receipt != "" {
+		prefix, body, wrapper := strings.Cut(cmd, " -Command {")
+		if wrapper && strings.Contains(prefix, " -Structured ") {
+			cmd = prefix + " -ReceiptId " + quote(receipt) + " -Command {" + body
+		}
 	}
 	json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
 		"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": map[string]string{"command": cmd},
@@ -56,20 +68,28 @@ func run(args []string) int {
 	}
 	switch args[0] {
 	case "terminal":
-		if len(args) < 4 || args[2] != "--" {
+		if len(args) < 4 {
 			return 2
 		}
 		switch args[1] {
-		case "Store", "View", "Stderr", "Pages":
+		case "Store", "View", "Stderr", "Pages", "Search":
 		default:
 			return 2
 		}
-		return runTerminal(args[1], args[3:])
-	case "snapshot":
-		if len(args) < 4 || args[2] != "--" {
+		receipt, argv, ok := observedNativeArgs(args[2:])
+		if !ok {
 			return 2
 		}
-		return runSnapshot(args[1], args[3:])
+		return runTerminalObserved(args[1], receipt, argv)
+	case "snapshot":
+		if len(args) < 4 {
+			return 2
+		}
+		receipt, argv, ok := observedNativeArgs(args[2:])
+		if !ok {
+			return 2
+		}
+		return runSnapshotObserved(args[1], receipt, argv)
 	case "filter":
 		// Preserve the RC1 interface for older wrappers. Exact folding no
 		// longer depends on a status file.
@@ -99,7 +119,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("RTK-Codex 1.2.1-rc.2")
+		fmt.Println("RTK-Codex 1.2.1")
 		return 0
 	case "recall-dir":
 		fmt.Println(recallDir())
