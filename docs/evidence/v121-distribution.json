@@ -1,0 +1,9 @@
+{
+  "tag": "v1.2.1",
+  "commit": "1e8d83a7f0ab2355c5d6162ddc18f5fae514c5d6",
+  "asset_zip_sha256": "07139fa0840e1470431d6d58e82af278c5df4ac3a67fb32feb3773326a2f6c08",
+  "runtime_sha256": "0E28DBC17C39A1555F82AFCF1CD1FCE653D74079DBE846BB284BD1D37F0D5826",
+  "download_verified": true,
+  "core_only": true,
+  "release_url": "https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1"
+}

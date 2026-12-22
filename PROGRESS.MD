@@ -25,3 +25,5 @@ The Director authorized local installation of RC2 and ongoing observation while 
 ## 1.2.1 verified integration
 
 Integrated the RC3 hardening and patched Go toolchain with automatic reversible search and native hook observation. Qualified executable 0E28DBC17C39A1555F82AFCF1CD1FCE653D74079DBE846BB284BD1D37F0D5826 passed 67 workloads, 3,577 checked facts, 18 byte-exact controls, full Go and vet, eight Node and 28 observer tests, and installer rollback checks. The installed ordinary trusted hook passed two fresh fixture sessions covering Search, Stderr, Pages, Repeat and raw controls. The optional local scheduled monitor is upgraded and its existing data is preserved. [Release evidence](docs/TERMINAL-1.2.1.md).
+
+The published Core tag [v1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1) points to 1e8d83a7f0ab2355c5d6162ddc18f5fae514c5d6. The independently downloaded ZIP matched its SHA-256 sidecar and the installed qualified runtime. Core smoke passed from the packaged archive. [Distribution readback](docs/evidence/v121-distribution.json).
