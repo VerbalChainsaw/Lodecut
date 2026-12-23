@@ -326,6 +326,9 @@ func TestRecallContextOverlapsAndBounds(t *testing.T) {
 	if err != nil || string(got) != "context one\nWARNING alpha\ncontext two\n" {
 		t.Fatalf("limited context mismatch: %q, %v", got, err)
 	}
+	if got, err = get("--grep", "^(ERROR beta|end)$"); err != nil || string(got) != "ERROR beta\nend\n" {
+		t.Fatalf("$ must match at the end of a line: %q, %v", got, err)
+	}
 	for _, opts := range [][]string{{"--context", "2"}, {"--grep", ".", "--context", "21"}, {"--grep", ".", "--context", "-1"}} {
 		if _, err := get(opts...); err == nil {
 			t.Fatal("invalid context arguments accepted")

@@ -42,7 +42,7 @@ func everyday(session, key, command string, raw []byte) []byte {
 	}
 	if ago, same := alreadyShown(session, key, raw); same {
 		lines := bytes.Count(bytes.TrimRight(raw, "\n"), []byte("\n")) + 1
-		note := []byte(fmt.Sprintf("[RTK: the same %d lines as this command printed %s. If they are not above any more, read them below.]", lines, ago))
+		note := []byte(fmt.Sprintf("[RTK: the same %d lines as this command printed %s. If its result is not above any more, read it below.]", lines, ago))
 		if view := publishIfUseful(raw, 0, note); len(view) < len(raw) {
 			return view
 		}
@@ -187,8 +187,10 @@ func everydayView(command string, raw []byte) []byte {
 	if view := pathView(raw); view != nil {
 		return publishIfUseful(raw, 0, view)
 	}
-	if view := compactSearch(raw, 0); len(view) < len(raw) {
-		return view // names without an extension
+	if !isLog(logLines(raw)) { // "2026-05-01 14:10:00" is no file name with a line number
+		if view := compactSearch(raw, 0); len(view) < len(raw) {
+			return view // names without an extension
+		}
 	}
 	if !picksLines.MatchString(command) {
 		if view := logView(raw); view != nil {
@@ -498,7 +500,9 @@ func jsonParse(raw []byte) *jsonNode {
 		if line[0] != '{' || !json.Valid(line) {
 			return nil
 		}
-		root.items = append(root.items, (&jsonReader{data: line}).node())
+		item := (&jsonReader{data: line}).node()
+		root.items = append(root.items, item)
+		root.size += item.size + 2
 	}
 	return root
 }
@@ -552,6 +556,10 @@ const pathText = `^((?:[A-Za-z]:[\\/])?[^\s:*?"<>|]+?\.[A-Za-z0-9]{1,8})`
 var (
 	pathMatch = regexp.MustCompile(pathText + `:(.*)$`)
 	pathNear  = regexp.MustCompile(pathText + `-(\d+-.*)$`) // a context line
+	// Rows that would read as this view's own marks, or a name that may be the
+	// start of a context line.
+	pathMarks = regexp.MustCompile(`^(?:== |-\d|--$)`)
+	pathMixed = regexp.MustCompile(`\.\w{1,8}-\d+-`)
 )
 
 // "grep -r" prints the file's name on every line. Name it once per group.
@@ -568,6 +576,9 @@ func pathView(raw []byte) []byte {
 			if row, near = pathNear.FindSubmatch(line), true; row == nil {
 				return nil
 			}
+		}
+		if !near && pathMarks.Match(row[2]) || pathMixed.Match(row[1]) {
+			return nil
 		}
 		rows++
 		if path := string(row[1]); path != prior {
@@ -593,12 +604,19 @@ var (
 	logStamp = regexp.MustCompile(`\d{4}[-/]\d\d[-/]\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:[.,]\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)?|\b\d\d:\d\d:\d\d(?:[.,]\d+)?`)
 	logLevel = regexp.MustCompile(`(?i)\b(?:trace|debug|info|notice|warn|warning|error|fatal|critical)\b`)
 	// What differs between lines that say the same: times, ids and numbers.
-	logSlot    = regexp.MustCompile(logStamp.String() + `|\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b|\b(?:0x)?[0-9a-fA-F]{6,}\b|\d+(?:\.\d+)?`)
+	logSlot    = regexp.MustCompile(logStamp.String() + `|\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b|\b(?:0x)?[0-9a-fA-F]{6,}\b|\d+(?:\.\d+){2,}|\d+(?:\.\d+)?`)
 	logTrouble = regexp.MustCompile(`(?i)warn|error|fail|fatal|panic|exception|traceback|critical|denied|refused|timed? ?out|unable|cannot|can't|not found|killed|abort`)
-	logClock   = regexp.MustCompile(`\d\d:\d\d:\d\d`)
-	logDigits  = regexp.MustCompile(`\d`)
+	// How a line of a log begins: the time comes first, or after a word or two
+	// such as the service, the level or "time=".
+	logStart = regexp.MustCompile(`^(?:\S+\s+){0,2}?\W{0,3}(?:\w+"?[=:]\s?"?)?(?:(?:\d{4}[-/])?\d\d[-/]\d\d[T ])?\d{1,2}:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?(?: [AP]M)?["')\]]?[:|]?\s+\S` +
+		`|^\S+ \S+ \S+ \[\d\d/[A-Z][a-z]{2}/\d{4}:\d\d:\d\d:\d\d |^(?:<\d+>)?[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d \S`)
+	// Statements, listings and fields of a document have times in them too.
+	logNever  = regexp.MustCompile(`(?i)^\s*(?:\(|(?:insert|update|delete|select|values|set|where|and|or)\b.*\d'|[-dlbcps][-rwxst]{9}[.+@]?\s)|^\s*["']?\w+["']?:\s["']?\d{4}-|[,;]$`)
+	logDiff   = regexp.MustCompile(`(?m)^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@|^diff --git `)
+	logDigits = regexp.MustCompile(`\d`)
 	// The number after one of these words decides whether something worked.
-	logVerdict = regexp.MustCompile(`(?i)(?:exit\w*|code|status|err\w*|fail\w*|result|return\w*|rc)["']?\W{0,3}$`)
+	logVerdict = regexp.MustCompile(`(?i)(?:exit\w*(?:\s+(?:with|code|status|value|was|is|of)){0,3}|code|status|err\w*|fail\w*|result|return\w*|rc|signal|HTTP)["']?\W{0,3}$`)
+	logRelease = regexp.MustCompile(`(?i)(?:\bv|version|release|build|node|python|go)\W{0,2}$`)
 	logNumber  = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
 )
 
@@ -640,13 +658,79 @@ func distinct(values []string, most int) []string {
 
 // Rows of a table with a time in them are data, not a log.
 func tabular(line string) bool {
-	return strings.Count(line, ",") > 2 && !strings.Contains(line, ", ") || strings.Count(line, "\t") > 2 || strings.Count(line, "|") > 2
+	level := logLevel.MatchString(line[:min(len(line), 80)])
+	return strings.Count(line, ",") > 2 && !strings.Contains(line, ", ") || strings.Count(line, "|") > 2 ||
+		!level && (strings.Contains(line, "\t") || strings.Count(line, "|") == 2)
+}
+
+// verdict reports whether a slot says how something ended: an exit status or
+// the status in an access log, which follows HTTP/1.1".
+func (p *logPattern) verdict(slot int) bool {
+	return logVerdict.MatchString(p.parts[slot]) ||
+		slot > 0 && strings.HasSuffix(p.parts[slot-1], "HTTP/") && strings.Trim(p.parts[slot], `"' `) == ""
+}
+
+// split reports whether the lines are kept apart by the value of a slot. A
+// status 500 must not disappear in "<200 to 500>", nor the one job that ended
+// with 137 in "<0 to 137>".
+func (p *logPattern) split(slot int) bool {
+	values := p.values[slot]
+	if !logNumber.MatchString(values[0]) {
+		return false
+	}
+	if p.verdict(slot) {
+		return len(distinct(values, 10*logValuesMax)) > 1
+	}
+	found := distinct(values, logValuesMax)
+	if len(found) < 2 {
+		return false
+	}
+	usual := 0
+	for _, value := range found {
+		n := 0
+		for _, other := range values {
+			if other == value {
+				n++
+			}
+		}
+		usual = max(usual, n)
+	}
+	return len(values) >= 3*len(found) || usual >= 4 && usual*5 >= len(values)*4
+}
+
+func logLines(raw []byte) []string {
+	text := strings.ReplaceAll(string(ansiCode.ReplaceAll(raw, nil)), "\r\n", "\n")
+	return strings.Split(strings.TrimRight(text, "\n"), "\n")
+}
+
+func isLog(lines []string) bool {
+	if len(lines) < logLinesMin {
+		return false
+	}
+	stamped, levels := 0, 0
+	for _, line := range lines {
+		if logDiff.MatchString(line) {
+			return false
+		}
+		if tabular(line) || logNever.MatchString(line) {
+			continue
+		}
+		if head := line[:min(len(line), 80)]; logStart.MatchString(line) {
+			stamped++
+		} else if logLevel.MatchString(head) {
+			levels++
+		}
+	}
+	return (stamped+levels)*2 >= len(lines) && (stamped*4 >= len(lines) || levels*10 >= len(lines)*7)
 }
 
 // How a slot reads when its lines are summed up.
-func logRange(values []string) string {
+func logRange(before string, values []string) string {
 	if one := distinct(values, 1); one != nil {
 		return one[0]
+	}
+	if strings.Contains(values[0], ".") && logRelease.MatchString(before) {
+		return "<id>" // release 1.10 follows 1.9
 	}
 	low, high, numbers := values[0], values[0], true
 	for _, value := range values {
@@ -685,20 +769,8 @@ func logRange(values []string) string {
 // Lines that differ only in times, ids and numbers are summed up. Every other
 // line, and everything that mentions a problem, is shown with its number.
 func logView(raw []byte) []byte {
-	text := strings.ReplaceAll(string(ansiCode.ReplaceAll(raw, nil)), "\r\n", "\n")
-	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
-	stamped, levels := 0, 0
-	for _, line := range lines {
-		if tabular(line) {
-			continue
-		}
-		if head := line[:min(len(line), 80)]; logClock.MatchString(head) {
-			stamped++
-		} else if logLevel.MatchString(head) {
-			levels++
-		}
-	}
-	if len(lines) < logLinesMin || (stamped+levels)*2 < len(lines) || stamped*4 < len(lines) && levels*10 < len(lines)*7 {
+	lines := logLines(raw)
+	if !isLog(lines) {
 		return nil
 	}
 	patterns := map[string]*logPattern{}
@@ -720,16 +792,11 @@ func logView(raw []byte) []byte {
 		parts, values := logSplit(line)
 		add(strings.Join(parts, "\x00"), parts, values, at)
 	}
-	// A status 500 must not disappear in "<200 to 500>".
 	for _, key := range slices.Clone(order) {
 		pattern := patterns[key]
 		var split []int
-		for i, values := range pattern.values {
-			most := logValuesMax
-			if logVerdict.MatchString(pattern.parts[i]) {
-				most = 10 * logValuesMax
-			}
-			if found := distinct(values, most); len(found) > 1 && logNumber.MatchString(found[0]) && (most > logValuesMax || len(values) >= 3*len(found)) {
+		for i := range pattern.values {
+			if pattern.split(i) {
 				split = append(split, i)
 			}
 		}
@@ -787,7 +854,7 @@ func logView(raw []byte) []byte {
 		for i, part := range pattern.parts {
 			out.WriteString(part)
 			if i < len(pattern.values) {
-				out.WriteString(logRange(pattern.values[i]))
+				out.WriteString(logRange(part, pattern.values[i]))
 			}
 		}
 		out.WriteByte('\n')

@@ -410,7 +410,7 @@ func nativeRecall(path string, args []string) ([]byte, error) {
 		}
 		line := raw[:k]
 		raw = raw[k:]
-		matched := limit > 0 && n >= start && (grep == nil || grep.Match(line))
+		matched := limit > 0 && n >= start && (grep == nil || grep.Match(bytes.TrimRight(line, "\r\n")))
 		if matched {
 			for _, prior := range previous {
 				if prior.number > lastEmitted {

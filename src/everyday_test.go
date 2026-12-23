@@ -216,7 +216,7 @@ func TestEverydayDoesNotMislead(t *testing.T) {
 	if got := string(everydayView("type sales.csv", []byte(table.String()))); got != table.String() {
 		t.Fatalf("a table is not a log:\n%.500s", got)
 	}
-	if got := logRange([]string{"2026-03-01", "2026-01-01", "2026-02-01"}); got != "<2026-01-01 to 2026-03-01>" {
+	if got := logRange("", []string{"2026-03-01", "2026-01-01", "2026-02-01"}); got != "<2026-01-01 to 2026-03-01>" {
 		t.Fatal(got)
 	}
 	secret := []byte(variables.String() + "DB_PASSWORD             hunter2-Tr0ub4dor\n")
@@ -236,5 +236,114 @@ func TestEverydayDoesNotMislead(t *testing.T) {
 	}
 	if ask(0) != "" || ask(1) != "" || !strings.Contains(ask(1), "the same 90 lines") {
 		t.Fatal("another exit status is not the same result")
+	}
+}
+
+// What the adversarial scan found in views of logs, searches and tables.
+func TestScanEverydayViews(t *testing.T) {
+	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	make := func(n int, line func(i int) string) string {
+		var out strings.Builder
+		for i := 0; i < n; i++ {
+			out.WriteString(line(i) + "\n")
+		}
+		return out.String()
+	}
+	clock := func(i int) string { return fmt.Sprintf("%02d:%02d", i/60, i%60) }
+	view := func(raw string) string { return string(everydayView("cat file", []byte(raw))) }
+	want := func(name, raw string, lines ...string) string {
+		t.Helper()
+		got := view(raw)
+		for _, line := range lines {
+			if !strings.Contains(got, line) {
+				t.Errorf("%s lacks %q:\n%.3000s", name, line, got)
+			}
+		}
+		return got
+	}
+	// A rare status must not disappear in a range.
+	want("jobs", make(60, func(i int) string {
+		if i%9 == 8 && i < 45 {
+			return fmt.Sprintf("2026-05-01 09:%s INFO job backup-db exited with %d", clock(i), map[bool]int{true: 137}[i == 26])
+		}
+		return fmt.Sprintf("2026-05-01 09:%s INFO worker heartbeat seq=%d", clock(i), i)
+	}), "RTK log view", "27: 2026-05-01 09:00:26 INFO job backup-db exited with 137")
+	codes := []int{200, 201, 204, 301, 302, 304, 307, 400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503}
+	want("access log", make(300, func(i int) string {
+		code := 200
+		if i%7 == 0 {
+			code = codes[i/7%len(codes)]
+		}
+		return fmt.Sprintf(`10.1.2.3 - - [01/May/2026:09:%s +0000] "GET /api/orders/%d HTTP/1.1" %d %d`, clock(i), i*37%9999, code, 100+i*91%8000)
+	}), "RTK log view", `HTTP/1.1" 500 `, `HTTP/1.1" 503 `, `HTTP/1.1" 410 `)
+	// One line that differs from all others in a number.
+	want("shards", make(100, func(i int) string {
+		return fmt.Sprintf("2026-05-01 09:%s INFO shard ready replicas=%d", clock(i), map[bool]int{true: 0, false: 3}[i == 41])
+	}), "RTK log view", "42: 2026-05-01 09:00:41 INFO shard ready replicas=0")
+	// Addresses and releases are not decimals.
+	got := want("hosts", make(90, func(i int) string {
+		return fmt.Sprintf("2026-05-01 10:%s INFO accepted connection from 10.0.0.%d", clock(i), 1+i*7%200)
+	}), "RTK log view", "connection from <id>")
+	got += want("releases", make(90, func(i int) string {
+		return fmt.Sprintf("2026-05-01 10:%s INFO node-%d upgraded to release 1.%d", clock(i), i, 2+i%14)
+	}), "RTK log view", "release <id>")
+	if strings.Contains(got, "0.1 to") || strings.Contains(got, "<1.") {
+		t.Error(got)
+	}
+	// Tables, statements, differences and listings are not logs.
+	for name, raw := range map[string]string{
+		"psql": make(120, func(i int) string { return fmt.Sprintf("%5d | 2026-05-%02d 19:%s | %d.82", i, 1+i%28, clock(i), i*31) }),
+		"csv": make(150, func(i int) string {
+			return fmt.Sprintf("2026-05-01T15:%s,%s,%d", clock(i), []string{"al smith", "bob"}[i%2], i*31)
+		}),
+		"csv2": make(150, func(i int) string { return fmt.Sprintf("%d,2026-05-01 15:%s,%d", i, clock(i), i*31) }),
+		"tabs": make(150, func(i int) string { return fmt.Sprintf("2026-05-01T15:%s\tbob\t%d", clock(i), i*31) }),
+		"sql": make(100, func(i int) string {
+			return fmt.Sprintf("INSERT INTO orders (id, placed_at, cents) VALUES (%d, '2026-05-02 00:%s', %d);", i, clock(i), i*31)
+		}),
+		"values": make(100, func(i int) string { return fmt.Sprintf("  ('2026-05-02 00:%s', %d),", clock(i), i*31) }),
+		"diff": "--- a/run.log\n+++ b/run.log\n@@ -1,71 +1,71 @@\n" + make(70, func(i int) string {
+			return fmt.Sprintf("%s2026-05-01 09:%s INFO done in %d ms", []string{" ", "+", "-"}[i%3], clock(i), 1000+i)
+		}),
+		"listing": make(60, func(i int) string {
+			return fmt.Sprintf("-rw-r--r-- 1 root root %5d 2026-12-23 10:%s.752264633 +0000 chunk-%d.bin", i*37, clock(i), i)
+		}),
+	} {
+		if got := view(raw); got != raw {
+			t.Errorf("%s changed:\n%.600s", name, got)
+		}
+	}
+	// Common kinds of logs still are.
+	for name, line := range map[string]string{
+		"python":  "2026-05-01 10:%s,123 - app.worker - INFO - handled request %d in time",
+		"loguru":  "2026-05-01 10:%s.123 | INFO     | app.worker:run:12 - handled request %d in time",
+		"docker":  "web-1  | 2026-05-01T10:%s.123Z handled request %d in time",
+		"syslog":  "May  1 10:%s host app[311]: handled request %d in time",
+		"logfmt":  `time="2026-05-01T10:%sZ" level=info msg="handled request %d in time"`,
+		"level":   "INFO 2026-05-01 10:%s handled request %d in time",
+		"bracket": "[2026-05-01 10:%s +0000] [12] [INFO] handled request %d in time",
+		"clock":   "10:%s [vite] handled request %d in time",
+		"zap":     "2026-05-01T10:%s.123Z\tINFO\tworker/run.go:12\thandled request %d in time",
+		"go":      "2026/05/01 10:%s handled request %d in time",
+	} {
+		if got := view(make(90, func(i int) string { return fmt.Sprintf(line, clock(i), i*31) })); !strings.Contains(got, "RTK log view") || strings.Contains(got, "RTK-RG") {
+			t.Errorf("%s is a log:\n%.600s", name, got)
+		}
+	}
+	// A match that reads like this view's own marks.
+	for _, odd := range []string{"== setup.adoc", "-12-this is a match", "--"} {
+		raw := make(40, func(i int) string {
+			return "docs/pages/guide.adoc:" + map[bool]string{true: odd, false: fmt.Sprintf("the quick brown fox %d", i)}[i == 4]
+		})
+		if got := view(raw); strings.Contains(got, "search results by file") {
+			t.Errorf("%q:\n%s", odd, got)
+		}
+	}
+	// One JSON object per line is a list too.
+	rows := make(80, func(i int) string {
+		return fmt.Sprintf(`{"id":%d,"name":"User %d","plan":"free","region":"eu-west"}`, i, i)
+	})
+	if got := view(rows); len(got)*2 > len(rows) || !strings.Contains(got, "\n 7 | User 7\n") {
+		t.Errorf("one object per line:\n%.500s", got)
 	}
 }
