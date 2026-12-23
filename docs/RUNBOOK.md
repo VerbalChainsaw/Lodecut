@@ -8,7 +8,7 @@ Repeat the installer command for later releases. -AdoptExisting explicitly takes
 
 ## Recovery and retention
 
-The new full-output hint prints the executable path for the actual profile. Use it directly. Prefer --grep REGEX --context 2, --from N --lines N or structured row selectors before using --full. Context windows overlap without duplication. Full returns the original stream the adapter received. Old SQLite hashes remain readable when the optional engine is available.
+The full-output hint prints the executable path for the actual profile. Use it directly. Prefer --grep REGEX --context 2, --from N --lines N or structured row selectors before using --full. Context windows overlap without duplication. Full returns the original stream the adapter received. Old SQLite hashes remain readable when the optional engine is available.
 
 | Environment variable | Default | Effect |
 |---|---|---|
@@ -21,7 +21,7 @@ The new full-output hint prints the executable path for the actual profile. Use 
 | LODECUT_RECALL_MAX_MB | 256 | 1 to 16,384 MiB of completed entries |
 | LODECUT_RECALL_MAX_DAYS | 30 | 1 to 3,650 days since last use |
 
-Variables that start with `CODEX_RTK_`, as they did before 1.4.0, still count where the new name is not set.
+Legacy `CODEX_RTK_` variables remain compatible when the corresponding `LODECUT_` variable is unset.
 
 Invalid limits use defaults. Cleanup runs when entries are accessed/written or through prune. A fifteen-second grace protects recent publications. If capacity cannot accept a verified entry, output remains raw. Interrupted pending records older than 24 hours can be removed. Recall storage uses marked profile directories with a Windows mutex. Native entries are gzip archives with content-derived IDs. Existing SQLite entries remain in the same indexed retention area. No service or separate database server is required.
 
@@ -29,18 +29,9 @@ Test, build and lint commands keep the output of every finished run of about 200
 
 For Claude Code the store is `~/.claude/lodecut-output/.lodecut-output-state`. `claude uninstall` removes the hooks, the rules it added and the program, and leaves kept output there; delete the folder to remove it.
 
-Use # raw for sensitive material and machine consumers. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
+Use `# raw` for sensitive material and machine consumers. It skips Lodecut and its retained copy, not the calling agent’s terminal visibility. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
 
-## Build, test and package
 
-Use Go 1.26.12+ targeting Windows amd64 and PowerShell 7.2+. Source-only checks require Node 22+ for the adapter fixture and Python with tiktoken for benchmark scripts. For full vendor-related regression tests first run scripts/prepare.ps1 to hydrate the pinned optional engine. The Core build itself does not need the engine. Use ./scripts/build.ps1, go vet ./src, go test ./src, node --test tests/adapter.test.cjs and ./tests/install.ps1. The failing fixture intentionally fails. Run the full workload audit using scripts/workload-audit/audit.py --help and the focused search comparison using scripts/workload-audit/search-activation.py --help. Package Core with ./scripts/package.ps1 -ExpectedBinarySha256 HASH, using the digest recorded for the qualified executable. The legacy local-only Full builder also requires this digest and -IncludeEngine.
+## Troubleshooting
 
-Verify the ZIP's SHA-256. Use scripts/smoke-core.ps1 -Zip ZIP on the extracted Core, and the installer suite on extracted Full. Test fresh Codex commands against the actual installed version. Download published assets and compare checksums and runtime hashes. To roll back to v1.1 uninstall the current release, install the previous ZIP, and reverify the hook. Existing data remains.
-
-## Local 1.2.1-rc.1
-
-Use the RC Core archive from `outputs/builds/` and check its matching SHA-256. For a disposable profile: extract, run `scripts/install.ps1 -CodexHome <disposable>` and use that profile�s actual registered PreToolUse hook. To roll it back, install the original 1.2.0 Core into the same profile. Remove the managed adapter with `scripts/install.ps1 -CodexHome <disposable> -Uninstall`. No automatic migration, public upload, or live-profile change. [Structured command and benchmark instructions](TERMINAL-EVIDENCE-RC.md).
-
-## RC2 local operations
-
-Use [the exact build, verifier and disposable Core fresh-session procedure](TERMINAL-SAVINGS-RC2.md). For stderr use its labeled original handle; for full pages follow each printed continuation; for an unchanged reference retrieve the exact prior stream when a fact is missing. Every snapshot poll executes its producer.
+Re-run the matching package installer for upgrades or remove it via the host-specific uninstall command in [installation](INSTALLATION.md). Keep the install manifest for troubleshooting conflicts. If a result has no recall reference, use the original command or its saved output; unsupported and small output may be raw. For developer operations, see [development and distribution](DEVELOPMENT.md).

@@ -1,0 +1,21 @@
+# Measurement scope and limits
+
+Lodecut is designed to preserve recoverable evidence while presenting less terminal text. The benefit depends on how repetitive the output is, whether a useful view is supported, and how much of the original the agent later retrieves.
+
+## Core 1.4.0 recorded-output comparison
+
+| Workload | Original output tokens | Lodecut output tokens | Reduction |
+| --- | ---: | ---: | ---: |
+| 376 recorded test, build and lint runs, Claude Code Git Bash form on Linux | 267,095 | 112,341 | 57.9% |
+
+Tokenizer: o200k_base. Zero recall mismatches in the recorded workload. This comparison measures command output text, not model billing, real-model task productivity, overall context usage or Windows-specific savings. The workload is a selected corpus of noisy engineering commands, not a representative sample of every session.
+
+## What improves the odds of a useful reduction?
+
+- Long streams with repeated passing tests, recurring build messages, log patterns or grouped search rows.
+- Re-running the same command while investigating changes.
+- Discovering that an earlier omitted detail matters and retrieving it instead of invoking the producer again.
+
+Short commands, unique text, source code, machine-consumed output and unknown command forms often remain unchanged. A narrowly targeted native query can cost less than generating a broad view and retrieving it. Extra recall calls carry their own text cost. If a verified original is unavailable or the view is not worthwhile, Lodecut can fall back to raw output.
+
+Use the [optional local usage monitor](../scripts/usage-monitor/README.md) for your own observed Codex output and retrieval accounting. Do not infer savings from missing measurements. [Release-specific records and historical methodology](HISTORY.md).

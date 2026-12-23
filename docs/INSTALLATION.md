@@ -4,8 +4,7 @@
 
 Lodecut Core is a Windows x64 Go executable and installer. Normal use needs
 PowerShell 7.2+ for the Codex adapter, the relevant host agent, and no separate
-Go, Node or legacy RTK installation. Building from source needs Go 1.26.12+;
-the fixture suite needs its respective development tools. Verify the exact
+Go, Node or legacy RTK installation. Verify the exact
 archive against the SHA-256 sidecar and extract the whole ZIP into a durable
 folder. Do not mix files between versions. Only the separate Full build carries
 the upstream legacy engine; see [third-party terms](../THIRD_PARTY.md).
@@ -19,8 +18,7 @@ Set-Location .\lodecut-1.4.0
 
 ## From RTK-Codex
 
-Lodecut was called RTK-Codex until version 1.3.0. Install Lodecut as described below, without uninstalling RTK-Codex
-first. For each app the installer
+For an existing RTK-Codex 1.3.0 installation, run the Lodecut installer directly; do not uninstall the existing adapter first. For each app the installer
 
 - points the hooks to Lodecut, and removes the allow rules of RTK-Codex in Claude Code. The two are never active together.
 - deletes the files that RTK-Codex installed. In Codex an edited one stops the installation before anything changes, see
@@ -35,7 +33,7 @@ Then trust the three hooks once in Codex, because their command is new, and star
 
 ## Codex (CLI and Desktop on the same profile)
 
-For an approved ordinary install from the verified extracted ZIP:
+From the extracted, checksum-verified ZIP:
 
 ```powershell
 .\scripts\install.ps1
@@ -44,10 +42,7 @@ For an approved ordinary install from the verified extracted ZIP:
 Use `-CodexHome <absolute profile>` to select a different profile, or set
 CODEX_HOME. The installer writes its owned skill and hook; confirm the exact
 hook in the actual Codex profile, review/trust it using the host controls
-(Codex CLI `/hooks`), then start a fresh session. A successful file installation
-does not establish native hook execution until a fresh supported command runs.
-Check `git status` and a small recognized test, then a long test/repeated run,
-failing test, and the stated recall command. Only the intended profile changes.
+(Codex CLI `/hooks`), then start a fresh session. The hook takes effect in a fresh session after the host enables it. A supported command can display a Lodecut view and its recall reference; raw output is normal for unsupported or unprofitable results. Only the intended profile changes.
 
 For upgrades, re-run the installer from the new verified ZIP. It preserves
 unrelated hooks and checks current owned-file hashes. If it says a managed
@@ -79,8 +74,7 @@ To uninstall the selected Codex adapter using the matching installer:
 .\scripts\install.ps1 -Uninstall
 ```
 
-Unrelated hooks and retained output remain intact. To prove the package with
-no changes to normal settings, supply a disposable `-CodexHome` instead.
+Unrelated hooks and retained output remain intact.
 
 ## Claude Code
 
@@ -128,8 +122,7 @@ $lodecut = "$HOME/.codex/skills/lodecut-output/lodecut.exe"
 `recall-everywhere` has an explicitly broader scope; use it only as needed.
 The exact full recovery is of the original stream stored by Lodecut. It is not
 a substitute for re-running a command when the environment has changed.
-For secrets or output consumed by a program, append `# raw` to bypass supported
-automatic processing. Detection of credential shapes is not universal.
+For sensitive or machine-consumed output, append `# raw` to bypass Lodecut processing and its retained copy. The calling agent can still see terminal text. Detection of credential shapes is not universal.
 Retained output survives uninstall unless you deliberately remove it; see
 [retention controls and recovery](RUNBOOK.md).
 

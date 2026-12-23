@@ -27,11 +27,11 @@ The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, G
 
 Automatic structured results stay byte-exact at the adapter boundary. The wrapper obtains formatted PowerShell text, so an independent direct native invocation can have LF where the wrapper has CRLF. Use a raw command when framing is part of the contract.
 
-Local RC 1.2.1 adds an explicit bare-command structured terminal view, bounded literal `recall HASH --find TEXT`, and independent native stdout/stderr transport. See [the contract and measurements](TERMINAL-EVIDENCE-RC.md).
+Explicit bare-command structured views support bounded literal `recall HASH --find TEXT` and independent native stdout/stderr transport.
 
-## RC2 human-terminal modes
+## Explicit terminal modes
 
-Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# lodecut-stderr`, complete reversible JSON/NDJSON pages with `# lodecut-pages`, or a session-scoped exact comparison with `# lodecut-repeat`. Every comparison reexecutes the producer. Existing exact recall and native machine bypass remain available. See [the measured contract](TERMINAL-SAVINGS-RC2.md).
+Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# lodecut-stderr`, complete reversible JSON/NDJSON pages with `# lodecut-pages`, or a session-scoped exact comparison with `# lodecut-repeat`. Every comparison reexecutes the producer. Exact recall and native machine bypass remain available.
 
 ## First runs of tests, builds and linters
 
@@ -55,9 +55,9 @@ A bare test, build, lint or type-check command is compared with earlier runs of 
 - Tests that passed last time and neither pass nor fail now are listed. So are tests that failed last time and did not report now.
 - If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
 
-A complete copy of each result is kept for this. `recall --all` lists the copies. Results under about 200 tokens are not kept. `# raw` bypasses one command and keeps nothing. Inside Codex's sandbox, where a command can only write to the project and the temporary folder, the copies go to the temporary folder; `recall` looks in both places.
+A complete copy of each result is kept for this. `recall --all` lists the copies. Results under about 200 tokens are not kept. `# raw` bypasses Lodecut for one command and does not keep a Lodecut copy. The calling agent still receives the terminal output. Inside Codex's sandbox, where a command can only write to the project and the temporary folder, the copies go to the temporary folder; `recall` looks in both places.
 
-Commands that run some of the tests are covered too, for example `npm test -- src/cart.test.ts`, `npm run test:unit`, `npx jest src/cart.test.ts -t 'adds tax'`, `go test ./src -run TestLogin`, `pytest tests/test_cart.py::test_total`, `cargo test cart::adds_tax` and `dotnet test --filter 'Name~Cart'`. Every command is compared only with earlier runs of exactly the same command. An option that is not on the list in `src/targeted.go` leaves the command alone. Commands that mention words such as auth, token or json are skipped, as before.
+Commands that run some of the tests are covered too, for example `npm test -- src/cart.test.ts`, `npm run test:unit`, `npx jest src/cart.test.ts -t 'adds tax'`, `go test ./src -run TestLogin`, `pytest tests/test_cart.py::test_total`, `cargo test cart::adds_tax` and `dotnet test --filter 'Name~Cart'`. Every command is compared only with earlier runs of exactly the same command. An option that is not on the list in `src/targeted.go` leaves the command alone. Commands that mention words such as auth, token or json remain raw.
 
 ## Output while a command runs
 
@@ -106,18 +106,17 @@ A result is left alone when it is under 2,000 characters, when the shorter form 
 
 ## Agents
 
-| Agent | Tests, builds, linters | Any command | Checked with the real program |
-|---|---|---|---|
-| Claude Code | passing and failing runs | successful commands | 2.1.357, Linux |
-| Codex | passing and failing runs, Windows | all commands. Codex does not tell a hook the exit status, and the view says so | 0.180.0, Linux |
-| Gemini CLI | passing and failing runs | all commands | 0.74.1, Linux |
-| Qwen Code | passing runs. A hook cannot replace a failing result | successful commands | 0.31.0, Linux |
-| GitHub Copilot CLI | passing and failing runs | all commands | 1.0.129, Linux |
-| Copilot in VS Code and the Copilot app | as the CLI, according to GitHub's documentation | same | not checked |
-| OpenCode | passing and failing runs | all commands | 1.19.6, Linux |
-| Cursor | not supported: its hooks can change a command, but not replace what a shell command printed | | |
+| Agent | Tests, builds, linters | Other commands and boundaries |
+|---|---|---|
+| Codex (Windows) | Passing and failing runs | Native Windows command adapter. Unknown syntax remains raw. |
+| Claude Code (PowerShell or Git Bash) | Passing and failing supported runs | Post-command views for eligible successful commands; shell rules still decide whether piping is allowed. |
+| Gemini CLI | Passing and failing runs | Eligible post-command results. |
+| Qwen Code | Passing runs; a hook cannot replace a failing result | Eligible successful commands. |
+| GitHub Copilot CLI | Passing and failing runs | Eligible post-command results. VS Code and app coverage are not established. |
+| OpenCode | Passing and failing runs | Eligible post-command results. |
+| Cursor / Grok Build | No independent rewriting route | Unsupported as separate Lodecut adapters. |
 
-These checks used a local stand-in for the model. They show that each agent runs the hook and passes on the shorter text.
+These are host adapter capabilities, not a claim that every model, host version or command produces savings. Check [installation](INSTALLATION.md) for each adapter and [measurement scope](EVIDENCE.md) for the output-token comparison.
 
 ## Search and the note after compaction
 
@@ -126,6 +125,6 @@ These checks used a local stand-in for the model. They show that each agent runs
 - After a compaction, a SessionStart hook in Codex and Claude Code names up to 8 outputs of this session and how to read them. Nothing is added when there is nothing to name.
 - Labels are kept in `entries/saved-outputs-v1.json`. A command that looks like it holds a secret is not written there.
 
-## 1.2.1 automatic search and hook observation
+## Search and hook observation
 
-Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [the release contract](TERMINAL-1.2.1.md).
+Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [local usage accounting](../scripts/usage-monitor/README.md).
