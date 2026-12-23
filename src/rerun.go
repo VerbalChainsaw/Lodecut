@@ -24,7 +24,7 @@ import (
 //     run, printed it too. Durations are ignored.
 //   - Any other line may be hidden if the last PASSING run printed it.
 //   - When a failure repeats, details that the last run printed too may be
-//     hidden if they are source lines or stack frames in a dependency.
+//     hidden if they are stack frames of a runtime or an installed package.
 //   - Failure lines, totals and new lines always show.
 //
 // The command always executes, and the complete new output is stored first.
@@ -49,8 +49,9 @@ const (
 
 var (
 	ansiCode   = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
-	clockValue = regexp.MustCompile(`(?:\d{4}-\d\d-\d\d[T ])?\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?`)
+	clockValue = regexp.MustCompile(`^(\s*\[?)(?:\d{4}-\d\d-\d\d[T ])?\d\d:\d\d:\d\d(?:[.,]\d+)?(?:Z|[+-]\d\d:?\d\d)?(\]?\s+\S)`)
 	tapTime    = regexp.MustCompile(`duration_ms:? [0-9.]+`)
+	tapOnly    = regexp.MustCompile(`^\s*duration_ms:? [0-9.]+$`)
 
 	// Durations and progress, removed from passing lines only and only where a
 	// runner prints them. A test may be named "waits 10 ms" or "wait[5ms]".
@@ -63,8 +64,8 @@ var (
 
 	tapNumber = regexp.MustCompile(`^(ok|✓) +\d+ `)
 
-	passLine = regexp.MustCompile(`^(?:PASS(?:\s|$)|[✓✔√] |ok \d+\b|ok\s+\S+\s+(?:\(cached\)|[0-9.]+s)|--- PASS: |=== (?:RUN|PAUSE|CONT|NAME)\s|# Subtest: |Passed .*\[[^\]]*\d m?s\]$|\(pass\) |(?:\[INFO\] )?Running [\w.$]+$|Start +\d+: |\d+/\d+ Test +#\d+: .* Passed +[0-9.]+ sec$|(?:\[INFO\] )?Tests run: \d+, Failures: 0, Errors: 0,.* in \S)` +
-		`|\.\.\. (?:ok|ignored)$| PASSED(?:\s+\[\s*\d+%\])?$|^\S+\.py [.sx]+(?:\s+\[\s*\d+%\])?$|^[.sx]+\s+\[\s*\d+%\]$`)
+	passLine = regexp.MustCompile(`^(?:PASS(?:\s|$)|[✓✔√] |ok \d+(?:\s|$)|ok\s+\S+\s+(?:\(cached\)|[0-9.]+s)|--- PASS: |=== (?:RUN|PAUSE|CONT|NAME)\s|# Subtest: |Passed .*\[[^\]]*\d m?s\]$|\(pass\) |\[INFO\] Running \S+$|Running (?:[\w$]+\.)+[A-Z][\w$]*$|Start +\d+: |\d+/\d+ Test +#\d+: .* Passed +[0-9.]+ sec$|(?:\[INFO\] )?Tests run: \d+, Failures: 0, Errors: 0,.* in \S)` +
+		`|^test \S.* \.\.\. ok$|^\w+ \([\w.]+\)(?: .*)? \.\.\. ok$|^\S+\.py::.* PASSED(?:\s+\[\s*\d+%\])?$|^[\w$.]+ > .* PASSED$|^\S+\.py [.sx]+(?:\s+\[\s*\d+%\])?$|^[.sx]+\s+\[\s*\d+%\]$`)
 	tapDetail = regexp.MustCompile(`^(?:---|\.\.\.|duration_ms:? [0-9.]+|type: '(?:test|suite)')$`)
 
 	totalLine = regexp.MustCompile(`^(?:test result: |TOTAL\s+\d|All files\s*\||✖ \d+ problems?|Found \d+ |\d+ errors?, |\d+% tests passed|Total Test time|(?:Passed|Failed|Skipped|Total)\s*:\s+\d|Tests?(?: Files| Suites| suites)?:? +\S.*\b(?:passed|failed|skipped|total|todo)\b|Snapshots?:? +\d|Time: |[#ℹ] (?:tests|suites|pass|fail|cancelled|skipped|todo) \d|\d+ (?:passing|failing|pending)\b|=+ .* in [0-9.]+s\b.*=+$|\d+ (?:passed|failed|skipped|error|xfailed|xpassed|deselected|warning)\S*.* in [0-9.]+s|Ran \d+ tests? in |OK(?: \(|$)|Passed! |Failed! |Total tests: |BUILD |(?:\[\w+\] )?Tests run: )`)
@@ -89,14 +90,18 @@ var (
 	fileCount = regexp.MustCompile(`^(\S+\.py) [.sx]+$|^(?:\[INFO\] )?Tests run: .* in (\S+)$|^(ok \S+) coverage: .*$|^(.*\S) \(\d+ tests?\b[^)]*\)$`)
 	dotsOnly  = regexp.MustCompile(`^[.sx]+$`)
 
-	// The only parts of a repeated failure that may be hidden: numbered source
-	// lines, markers under them, rulers, and stack frames in a runtime or a
-	// dependency. A list of what matters would never be complete, because a
-	// message can be any text.
-	noiseLine = regexp.MustCompile(`^>?\s*\d+\s*[|│]|^[|│]?\s*[\^~]*$|^[-=~*]{3,}$` +
-		`|(?:node_modules|site-packages|dist-packages|/gems/|/vendor/|\.cargo/registry|/rustc/)[/\\]?.*:\d+` +
-		`|\(node:|<frozen |^at (?:java\.base/|java\.|jdk\.|sun\.|org\.junit\.|org\.gradle\.|org\.apache\.maven\.|System\.|Microsoft\.|Xunit\.|NUnit\.)` +
-		`|^File "(?:/usr/lib|/usr/local/lib|[A-Za-z]:\\[^"]*\\Lib\\)`)
+	// The only parts of a repeated failure that may be hidden: empty lines,
+	// rulers, and stack frames in a runtime or an installed package. A list of
+	// what matters would never be complete, because a message can be any text.
+	// A path alone proves nothing either: people have folders called vendor,
+	// gems and Lib. Numbered lines look like source code, but can be a diff or
+	// a table of results; hiding them saved less than one percent.
+	noiseLine  = regexp.MustCompile(`^[|│]?$|^[-=~*]{3,}$`)
+	noiseFrame = regexp.MustCompile(`^at .*[(\s/\\]node_modules[/\\]|^(?:at .*)?\(?node:[a-z][\w/]*:\d+` +
+		`|^at (?:java\.base/|java\.|jdk\.|sun\.|org\.junit\.|org\.gradle\.|org\.apache\.maven\.|System\.|Microsoft\.|Xunit\.|NUnit\.)` +
+		`|^File "[^"]*[/\\](?:site-packages|dist-packages|lib[/\\]python3[\d.]*|Python3\d+[/\\]Lib)[/\\]|^\S*[/\\](?:site-packages|dist-packages)[/\\]\S*:\d+: in |^<frozen ` +
+		`|^# \S*/gems/[\w.-]+-\d[\w.]*/|^at \S*(?:/rustc/|\.cargo/registry/)`)
+	stackFrame = regexp.MustCompile(`^(?:at |File "|# \S+:\d+|<frozen |\S+:\d+: in |\(?node:)`)
 
 	// ESLint and similar tools print a file name on its own line and indent
 	// what they found in it.
@@ -119,6 +124,23 @@ func passText(text string) string {
 	text = passDotnet.ReplaceAllString(text, "$1$2")
 	return passParens.ReplaceAllString(text, "")
 }
+
+var (
+	tapSkipped = regexp.MustCompile(`(?i)^ok \d+\b.* # (?:skip|todo)\b`)
+	failTimes  = regexp.MustCompile(`\s+\(\d+(?:\.\d+)?\s*(?:ms|s|m)\)|\s+\[(?:<\s*)?\d+(?:\.\d+)?\s*m?s\]|\s+\d+\.\d+ ?s(?:ec)?$`)
+	threadID   = regexp.MustCompile(`^(thread '[^']*') \(\d+\) `)
+)
+
+// A failure line without its duration, so that the same failure is recognized
+// when it takes a little longer.
+func failureText(text string) string {
+	return failTimes.ReplaceAllString(threadID.ReplaceAllString(text, "$1 "), "")
+}
+
+var totalTimes = regexp.MustCompile(`,? estimated .*$|\d+(?:\.\d+)?\s*(?:ms|sec|s|m|min)\b|\d\d:\d\d(?::\d\d)?(?:\.\d+)?|duration_ms:? [0-9.]+`)
+
+// A total without its times.
+func totalText(text string) string { return totalTimes.ReplaceAllString(text, "") }
 
 // Return what a line is and the text used to compare it with earlier runs.
 func classifyRerun(line []byte, afterPass bool) (rerunKind, string) {
@@ -160,25 +182,30 @@ func classifyLine(line []byte, afterPass bool) (rerunKind, string) {
 	case bytes.HasPrefix(core, []byte("✖ ")) && totalLine.Match(core): // ESLint's count
 		return rerunTotal, string(core)
 	case failLine.Match(core) && !bytes.Equal(core, []byte("● Console")):
-		return rerunFailure, string(core)
+		return rerunFailure, failureText(string(core))
+	case tapSkipped.Match(core):
+		return rerunOther, string(text) // neither passed nor failed
+	case bytes.HasSuffix(core, []byte("PASSED")) && text[0] <= ' ':
+		// Gradle and pytest start at the margin. Indented, it is a message.
 	case passLine.Match(core) || afterPass && tapDetail.Match(core):
 		return rerunPass, prefix + strings.Join(strings.Fields(passText(string(tapNumber.ReplaceAll(core, []byte("$1 "))))), " ")
 	case totalLine.Match(core):
 		return rerunTotal, string(core)
 	}
-	text = clockValue.ReplaceAll(text, []byte("<time>"))
-	return rerunOther, string(tapTime.ReplaceAll(text, nil))
+	text = clockValue.ReplaceAll(text, []byte("$1<time>$2"))
+	return rerunOther, string(tapOnly.ReplaceAll(text, nil))
 }
 
 // How often an earlier run printed each line.
 type rerunLines struct {
 	pass, other map[string]int
-	failures    map[string]bool
+	failures    map[string]int
+	totals      map[string]bool
 	passOrder   []string
 }
 
 func indexRerun(raw []byte) rerunLines {
-	index := rerunLines{pass: map[string]int{}, other: map[string]int{}, failures: map[string]bool{}}
+	index := rerunLines{pass: map[string]int{}, other: map[string]int{}, failures: map[string]int{}, totals: map[string]bool{}}
 	afterPass, heading := false, ""
 	for len(raw) > 0 {
 		line, rest, _ := bytes.Cut(raw, []byte("\n"))
@@ -196,7 +223,9 @@ func indexRerun(raw []byte) rerunLines {
 		case rerunOther:
 			index.other[text]++
 		case rerunFailure:
-			index.failures[text] = true
+			index.failures[text]++
+		case rerunTotal:
+			index.totals[totalText(text)] = true
 		}
 	}
 	return index
@@ -229,7 +258,10 @@ type rerunStream struct {
 	detail    bool   // failing, in a section that holds only details
 	header    []byte // hidden line that a later line may need: a Go test or a file
 	heading   string // file that indented lines belong to
-	failed    map[string]bool
+	failed    map[string]int
+	newError  bool
+	seenOther map[string]int
+	inStack   bool // the previous line belonged to a stack trace
 	after     int
 	changed   bool   // something was shown that the last run did not print
 	reported  []byte // failures and new lines shown so far
@@ -250,7 +282,7 @@ type rerunStream struct {
 
 func newRerunStream(out io.Writer, last, green []byte) *rerunStream {
 	now := time.Now()
-	s := &rerunStream{out: out, failed: map[string]bool{}, seenPass: map[string]int{}, hidOther: map[string]int{},
+	s := &rerunStream{out: out, failed: map[string]int{}, seenOther: map[string]int{}, seenPass: map[string]int{}, hidOther: map[string]int{},
 		lastInput: now, nextProgress: now, wait: rerunFirstProgress}
 	s.last, s.green = indexRerun(last), indexRerun(green)
 	// Leave complete machine-readable documents alone. "go test" output is also
@@ -355,9 +387,10 @@ func (s *rerunStream) line() {
 		case s.diagnostics && errorLine.Match(core):
 		case s.hidOther[text] < s.green.other[text] && !s.failing && s.after == 0:
 			hide = true
-		case repeated && noiseLine.Match(core):
-			hide = true
+		case repeated && (noiseLine.Match(core) || noiseFrame.Match(core) && s.inStack):
+			hide = true // the first frame of a stack always shows
 		}
+		s.seenOther[text]++
 		if pathHeading.Match(core) && len(line) > 0 && line[0] != ' ' {
 			s.header = nil
 			if hide {
@@ -373,17 +406,20 @@ func (s *rerunStream) line() {
 			s.after--
 		}
 	case rerunFailure:
-		known = s.last.failures[text]
-		s.failing, s.failed[text] = true, true
+		s.failed[text]++
+		known, s.failing = s.failed[text] <= s.last.failures[text], true
 	case rerunTotal:
 		known = true
+		s.changed = s.changed || !s.last.totals[totalText(text)]
 	}
 	if !hide && !known && len(core) > 0 {
 		s.changed = true
+		s.newError = s.newError || kind == rerunOther && errorLine.Match(core)
 	}
 	if !hide && kind != rerunPass && (kind == rerunFailure || !known) && len(s.reported) < 256*1024 {
 		s.reported = append(append(s.reported, core...), '\n')
 	}
+	s.inStack = kind == rerunOther && (stackFrame.Match(core) || s.inStack && (len(core) == 0 || line[0] == ' ' || line[0] == '\t'))
 	if visible {
 		return
 	}
@@ -399,8 +435,12 @@ func (s *rerunStream) line() {
 			s.header = nil
 			defer func() { s.header = waiting }()
 		}
-	} else if kind != rerunOther {
-		s.header = nil
+	} else if s.header != nil && kind != rerunOther {
+		// A failure line may not say which test was running.
+		name := goHeader.ReplaceAllString(strings.TrimSpace(string(s.header)), "")
+		if kind != rerunFailure || mentions(core, name) {
+			s.header = nil
+		}
 	}
 	if !known && (kind == rerunOther || kind == rerunFailure) {
 		for keep < rerunContext && keep < len(s.block) && !s.block[len(s.block)-1-keep].pass {
@@ -567,15 +607,26 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 		footer.WriteByte('\n')
 	}
 	absent, gone := s.absent(), 0
-	for text := range s.last.failures {
-		if !s.failed[text] {
-			gone++
+	for text, n := range s.last.failures {
+		gone += max(0, n-s.failed[text])
+	}
+	// Compilers and assertions report on lines of their own, so any line that
+	// is missing now means that the result is not the same.
+	missing := gone > 0
+	for text, n := range s.last.other {
+		line := text[strings.IndexByte(text, 0)+1:] // without the file it is under
+		if core := []byte(strings.TrimSpace(line)); s.seenOther[text] < n && !noiseLine.Match(core) && !noiseFrame.Match(core) {
+			missing = true
+			// An error whose text changed is not one that went away.
+			if errorLine.Match(core) && !s.newError {
+				gone += n - s.seenOther[text]
+			}
 		}
 	}
 	outcome := fmt.Sprintf("was %d", base.exit)
 	if !base.recorded {
 		outcome = "compared with the last passing run"
-	} else if code == base.exit && !s.changed && len(absent) == 0 && gone == 0 {
+	} else if code == base.exit && !s.changed && len(absent) == 0 && !missing {
 		outcome = "same as before"
 	}
 	fmt.Fprintf(&footer, "[RTK rerun: exit %d, %s; %d unchanged lines hidden", code, outcome, len(s.hidden))
@@ -584,6 +635,9 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 	}
 	if gone > 0 && code != 0 {
 		fmt.Fprintf(&footer, ", %d failure lines of the last run are gone", gone)
+	}
+	if code != 0 && len(s.failed) == 0 && !s.changed {
+		footer.WriteString(", none names a failure")
 	}
 	footer.WriteString("; times ignored]\n")
 	footer.Write(absent)
@@ -610,7 +664,7 @@ func (s *rerunStream) absent() []byte {
 		if seen[name] < expected[name] && name != "" && !dotsOnly.MatchString(name) && !tapDetail.MatchString(name) &&
 			!strings.HasPrefix(name, "=== ") && !strings.HasPrefix(name, "# Subtest: ") && !mvnStart.MatchString(name) {
 			// No need to repeat a name that a visible failure already gives.
-			if fields := strings.Fields(name); !bytes.Contains(s.reported, []byte(fields[len(fields)-1])) {
+			if !mentions(s.reported, testName(name)) {
 				names = append(names, name)
 			}
 			seen[name] = expected[name]
@@ -642,6 +696,36 @@ func (s *rerunStream) absent() []byte {
 	}
 	out.WriteString("]\n")
 	return out.Bytes()
+}
+
+var verdictWords = regexp.MustCompile(`^(?:--- PASS: |PASS |ok (?:\d+ )?(?:- )?|test |[✓✔√] |\(pass\) |Passed |\[INFO\] )|(?: \.\.\. ok| PASSED)$`)
+
+// The test's own name in a passing line.
+func testName(line string) string { return verdictWords.ReplaceAllString(line, "") }
+
+// Whether the text names this test, and not only a longer word.
+func mentions(text []byte, name string) bool {
+	word := func(c byte) bool {
+		return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	}
+	for from := 0; name != ""; {
+		at := bytes.Index(text[from:], []byte(name))
+		if at < 0 {
+			return false
+		}
+		at += from
+		end := at + len(name)
+		// "adds" is not mentioned by "adds tax to the total".
+		if end+1 < len(text) && text[end] == ' ' && word(text[end+1]) {
+			from = at + 1
+			continue
+		}
+		if (at == 0 || !word(text[at-1]) || !word(name[0])) && (end == len(text) || !word(text[end]) || !word(name[len(name)-1])) {
+			return true
+		}
+		from = at + 1
+	}
+	return false
 }
 
 func rerunStorable(raw []byte) bool { return eligibleNative(raw) && !hasFoldMarkers(raw) }

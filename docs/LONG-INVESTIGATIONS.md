@@ -23,26 +23,26 @@ The first two rows count task-required recovery requests and responses. The buil
 | --- | ---: | ---: |
 | Original | 284,348 | |
 | 1.2.1 | 283,752 | 0.2% |
-| This version | 104,590 | 63% |
+| This version | 105,323 | 63% |
 
-First runs shrink by 32%, repeated passing runs by 80%, runs with a bug by about 60%, the same bug again by 69%, and compile errors by 53%.
+First runs shrink by 33%, repeated passing runs by 81%, runs with a bug by about 60%, the same bug again by 66%, and compile errors by 54%.
 
 | Example, all 8 states together | Original | This version | Reduction |
 | --- | ---: | ---: | ---: |
-| go test -v ./... | 13,749 | 1,685 | 88% |
-| node --test | 29,521 | 4,826 | 84% |
-| npx vitest run | 16,335 | 3,662 | 78% |
-| pytest -v | 16,128 | 4,018 | 75% |
-| cargo test | 10,338 | 3,266 | 68% |
-| npm test (Jest) | 10,762 | 3,557 | 67% |
-| npm run lint (ESLint) | 5,702 | 1,740 | 69% |
-| mvn test | 9,396 | 3,503 | 63% |
+| go test -v ./... | 13,749 | 1,514 | 89% |
+| node --test | 29,521 | 4,941 | 83% |
+| npx vitest run | 16,335 | 3,934 | 76% |
+| pytest -v | 16,128 | 3,968 | 75% |
+| cargo test | 10,338 | 3,200 | 69% |
+| npm test (Jest) | 10,762 | 3,881 | 64% |
+| npm run lint (ESLint) | 5,702 | 1,745 | 69% |
+| mvn test | 9,396 | 3,539 | 62% |
 | pytest | 6,841 | 3,127 | 54% |
-| ruff check | 25,916 | 14,921 | 42% |
-| dotnet test | 2,903 | 2,013 | 31% |
+| ruff check | 25,916 | 13,241 | 49% |
+| dotnet test | 2,903 | 2,010 | 31% |
 | make | 876 | 898 | -3% |
 
-Short results cannot shrink, and each one that is kept for comparison costs 11 tokens for the line that says so. In Claude Code the passing runs shrink by 70% and all runs together by 28%, because Claude Code does not accept replacement output for a failing command.
+Short results cannot shrink, and each one that is kept for comparison costs 11 tokens for the line that says so. In Claude Code the passing runs shrink by 71% and all runs together by 28%, because Claude Code does not accept replacement output for a failing command.
 
 Limits: the project is made up, with 12 test files and 72 tests per language, and the tools ran on Linux. Results were counted in full, although an agent may clip very long ones. Current Jest and Vitest versions detect a coding agent and then print only totals for passing tests. They were recorded without that.
 

@@ -35,8 +35,8 @@ Verbose native Python unittest selects reversible separate stderr automatically 
 
 ## First runs of tests, builds and linters
 
-- Passing tests that differ only by name are listed under one heading, such as `[6 passing, each as: tests/test_cart.py::NAME PASSED]`. Every name stays. A test that took a second or more keeps its own line with the time.
-- Lines that only announce a passing test, or give details of one, are left out (`=== RUN`, `# Subtest`, TAP duration blocks).
+- Passing tests that differ only by name are listed under one heading, such as `[6 passing, each as: tests/test_cart.py::NAME PASSED]`. Every name stays, and skipped tests are not listed as passing. A test that took a second or more keeps its own line with the time.
+- Lines that only announce a passing test, or give details of one, are left out (`=== RUN`, `# Subtest`, TAP duration blocks). A test that was announced but did not report a pass there keeps its line.
 - A block that already appeared above, word for word, becomes `[same 31 lines as above, from: ...]`. A broken import, for example, makes some runners print the same page of help once per test file.
 - Color codes are removed.
 
@@ -48,9 +48,9 @@ A bare test, build, lint or type-check command is compared with earlier runs of 
 
 - A passing-test line is hidden if the last recorded run or the last passing run printed it. Durations and order are ignored.
 - Any other line is hidden if the last passing run printed it, at least as many times. For builds and linters, lines that mention an error are never hidden this way.
-- When a failure repeats, details that the last run printed too may be hidden. The failing test, its message, compared values, file locations and lint rules always show.
+- When a failure repeats, only empty lines, rulers and stack frames of a runtime or an installed package may be hidden, and the first frame of a stack stays. Everything else about the failure shows again.
 - Failure lines, totals and new lines are always shown, as soon as they are printed. The view does not rely on the earlier output still being in context.
-- The last line says whether the result is the same as before, how many lines were hidden and how many of those mention warnings.
+- The last line says whether the result is the same as before, how many lines were hidden, how many of those mention warnings and how many earlier failure lines are gone. It says "same as before" only when nothing but times differs.
 - Tests that passed last time and neither pass nor fail now are listed.
 - If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
 

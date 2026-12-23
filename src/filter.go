@@ -247,7 +247,7 @@ func compactGuarded(buf []byte, previewed int, machineData func([]byte) bool) []
 	if len(buf) < 512 || !eligibleNative(buf) || machineData(buf) || hasFoldMarkers(buf) {
 		return buf
 	}
-	return publishIfUseful(buf, previewed, foldLog(buf[previewed:]))
+	return publishIfUseful(buf, previewed, foldAfter(buf[:previewed], buf[previewed:]))
 }
 
 // A cheap conservative proxy, not a model tokenizer. Count lexical chunks,
@@ -439,7 +439,7 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 		}
 		view := segment
 		if allowExpanded && len(segment) >= 512 && eligibleNative(buf) && !machineData(buf) && !hasFoldMarkers(buf) {
-			short := foldLog(segment)
+			short := foldAfter(buf[:previewed], segment)
 			before, after := estimatedTokens(segment), estimatedTokens(short)
 			if before-after >= 24 && after*100 <= before*85 {
 				view = short

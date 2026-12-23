@@ -24,6 +24,8 @@ type echoWriter struct {
 	emit   func([]byte)
 	lines  [][]byte // visible lines, in order
 	first  map[string][]int
+	short  map[string]int // how often a line is visible, as quoted
+	prior  []byte         // what was visible before, outside lines
 	held   [][]byte
 	starts []int // where in lines the held block may have appeared before
 }
@@ -51,8 +53,12 @@ func (w *echoWriter) line(line []byte) {
 
 func (w *echoWriter) show(line []byte) {
 	if w.first == nil {
-		w.first = map[string][]int{}
+		w.first, w.short = map[string][]int{}, map[string]int{}
+		for _, line := range bytes.Split(w.prior, []byte("\n")) {
+			w.short[shortened(line)]++
+		}
 	}
+	w.short[shortened(line)]++
 	if places := w.first[string(line)]; len(places) < echoCandidates {
 		w.first[string(line)] = append(places, len(w.lines))
 	}
@@ -76,7 +82,7 @@ func (w *echoWriter) release() {
 	// Quote a line that is visible only once, so the block can be found.
 	word, quoted := "from", -1
 	for i, line := range held {
-		if len(w.first[string(line)]) == 1 && len(bytes.TrimSpace(line)) > 3 {
+		if w.short[shortened(line)] == 1 && len(bytes.TrimSpace(line)) > 3 {
 			quoted = i
 			break
 		}
@@ -90,11 +96,16 @@ func (w *echoWriter) release() {
 	if quoted > 0 {
 		word = "with"
 	}
-	from := []rune(strings.TrimSpace(string(ansiCode.ReplaceAll(held[quoted], nil))))
-	if len(from) > 60 {
-		from = append(from[:60:60], '…')
+	w.mark([]byte(fmt.Sprintf("[same %d lines as above, %s: %s]\n", len(held), word, shortened(held[quoted]))))
+}
+
+// shortened is how a reference quotes a line. It must fit one visible line only.
+func shortened(line []byte) string {
+	text := []rune(strings.TrimSpace(string(ansiCode.ReplaceAll(line, nil))))
+	if len(text) > 60 {
+		text = append(text[:60:60], '…')
 	}
-	w.mark([]byte(fmt.Sprintf("[same %d lines as above, %s: %s]\n", len(held), word, string(from))))
+	return string(text)
 }
 
 // mark writes a line that later blocks must not be compared with.
@@ -106,7 +117,7 @@ func (w *echoWriter) mark(line []byte) {
 
 var (
 	// Everything up to the last separator, the test's own name, and the verdict.
-	passParts = regexp.MustCompile(`^(\s*(?:.*(?:::| > | › )|(?:\[INFO\] )?Tests run: .* in (?:[\w$]+\.)*|\S+ )?)(\S(?:.*?\S)?)(\s+(?:\.\.\. (?:ok|ignored)|PASSED))?$`)
+	passParts = regexp.MustCompile(`^(\s*(?:.*(?:::| > | › )|(?:\[INFO\] )?Tests run: .* in (?:[\w$]+\.)*|--- PASS: |\S+ )?)(\S(?:.*?\S)?)(\s+(?:\.\.\. (?:ok|ignored)|PASSED))?$`)
 	// test_total (test_cart.CartTest.test_total) ... ok
 	unitPass  = regexp.MustCompile(`^(\w+) \(([\w.]+)\.(\w+)\) \.\.\. ok$`)
 	mvnStart  = regexp.MustCompile(`^(?:\[INFO\] )?Running (\S+)$`)
@@ -114,10 +125,12 @@ var (
 	specPlace = regexp.MustCompile(`^(\s*✓) +\d+ (.*):\d+:\d+ › `)
 	tapPass   = regexp.MustCompile(`^(\s*ok )\d+( - )(.*)$`)
 	tapStart  = regexp.MustCompile(`^(\s*)# Subtest: (.*)$`)
+	startLine = regexp.MustCompile(`^\s*(?:=== |# Subtest: |(?:\[INFO\] )?Running |Start +\d+: )`)
+	pyFile    = regexp.MustCompile(`^\S+\.py [.sx]+(?:\s|$)`)
 	tapSlow   = regexp.MustCompile(`duration_ms:? (\d{4,})`)
 	goStart   = regexp.MustCompile(`^=== (?:RUN|PAUSE|CONT|NAME)\s+(\S+)$`)
 	goDone    = regexp.MustCompile(`^\s*--- PASS: (\S+) `)
-	slowPass  = regexp.MustCompile(`[(\[\s:](?:\d+(?:\.\d+)?\s*(?:m|min)|[1-9]\d*(?:\.\d+)?\s*s|\d{4,}(?:\.\d+)?\s*ms)\s*[)\]]?\s*$`)
+	slowPass  = regexp.MustCompile(`[(\[]\s*(?:[1-9]\d*(?:\.\d+)?\s*s|\d+(?:\.\d+)?\s*(?:m|min)|\d{4,}(?:\.\d+)?\s*ms)\b[^()\[\]]*[)\]]\s*$| Passed +[1-9]\d*\.\d+ sec$|Time elapsed: [1-9]\d*(?:\.\d+)? s|[(\[\s:](?:\d+(?:\.\d+)?\s*(?:m|min)|[1-9]\d*(?:\.\d+)?\s*s|\d{4,}(?:\.\d+)?\s*ms)\s*[)\]]?\s*$`)
 )
 
 // factorPasses shortens a run of passing-test lines. Lines that only announce
@@ -164,7 +177,17 @@ func factorPasses(lines [][]byte, start int) ([]byte, int) {
 	// heading's names from the whole run of passing lines.
 	var headings []string
 	names := map[string][]string{}
+	last := "" // heading of the newest name
 	flush := func() {
+		// What a test prints can follow its verdict, so the newest verdict must
+		// stay the last line.
+		tail := ""
+		if len(headings) > 1 {
+			group := names[last]
+			tail = strings.ReplaceAll(last, "NAME", group[len(group)-1]) + "\n"
+			names[last] = group[:len(group)-1]
+		}
+		defer func() { out.WriteString(tail) }()
 		for _, heading := range headings {
 			if group := names[heading]; len(group) >= passGroupMinimum {
 				fmt.Fprintf(&out, "[%d passing, each as: %s]\n%s\n", len(group), heading, strings.Join(group, "\n"))
@@ -188,6 +211,13 @@ func factorPasses(lines [][]byte, start int) ([]byte, int) {
 			continue
 		}
 		if match := mvnStart.FindStringSubmatch(text); match != nil && done[match[1]] > i {
+			continue
+		}
+		// The start of a test that did not report here may be one that fails.
+		// Rows of dots and file lines stand for several tests.
+		if startLine.MatchString(text) || dotsOnly.MatchString(passText(strings.TrimSpace(text))) || pyFile.MatchString(text) {
+			flush()
+			out.WriteString(text + "\n")
 			continue
 		}
 		slow := slowPass.MatchString(text)
@@ -217,6 +247,7 @@ func factorPasses(lines [][]byte, start int) ([]byte, int) {
 			headings = append(headings, as)
 		}
 		names[as] = append(names[as], name)
+		last = as
 	}
 	flush()
 	if before := estimatedTokens(bytes.Join(lines[start:end], nil)); before-estimatedTokens(out.Bytes()) < 24 {

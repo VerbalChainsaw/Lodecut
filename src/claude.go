@@ -36,15 +36,17 @@ func claudeRecallProgram(tool string) func() string {
 
 var claudeDirectory = regexp.MustCompile(`^cd (?:[A-Za-z0-9_./:\\~-]+|"[^"$` + "`" + `\r\n]*"|'[^'\r\n]*') && `)
 
-// Claude often writes "cd FOLDER && npm test". Its shell stays in that folder,
-// so the folder reported with the next, identical command is a different one.
-// Take the folder from the command, and the rest as what ran there.
+// Claude often writes "cd FOLDER && npm test". Take the folder from the command
+// and the rest as what ran there, so that it compares with a plain "npm test"
+// in that folder. The hook reports the folder after the command, unless Claude
+// Code moved the shell back. Where that leaves a doubt, answer "".
 func claudeFolder(tool, cwd, command string) (folder, rest string) {
 	command = strings.TrimSpace(command)
 	change := claudeDirectory.FindString(command)
 	if change == "" {
 		return cwd, command
 	}
+	rest = command[len(change):]
 	folder = strings.Trim(strings.TrimSuffix(strings.TrimPrefix(change, "cd "), " && "), `"'`)
 	if home, err := os.UserHomeDir(); err == nil && (folder == "~" || strings.HasPrefix(folder, "~/")) {
 		folder = home + folder[1:]
@@ -53,12 +55,22 @@ func claudeFolder(tool, cwd, command string) (folder, rest string) {
 		folder = folder[1:2] + ":" + folder[2:]
 	}
 	if !filepath.IsAbs(folder) {
-		folder = filepath.Join(cwd, folder)
+		clean := filepath.Clean(folder)
+		if strings.HasPrefix(clean, "..") || clean == "." {
+			return "", rest
+		}
+		folder = filepath.Join(cwd, clean)
+		if strings.HasSuffix(cwd, string(filepath.Separator)+clean) {
+			if _, err := os.Stat(folder); err == nil {
+				return "", rest // app/app: either could be meant
+			}
+			return cwd, rest
+		}
 	}
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
-		return cwd, command
+		return "", rest
 	}
-	return folder, command[len(change):]
+	return folder, rest
 }
 
 var gitBashDrive = regexp.MustCompile(`^/[A-Za-z]/`)
@@ -152,6 +164,9 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 	}
 	// Only the very same command in the same folder and session is compared.
 	folder, rest := claudeFolder(event.Tool, event.Cwd, event.Input.Command)
+	if folder == "" {
+		return
+	}
 	run := &exec.Cmd{Path: event.Tool, Args: []string{rest}, Dir: folder}
 	key, err := snapshotKey("rerun:"+event.Session, run)
 	passKey, passErr := snapshotKey("rerun-pass:"+event.Session, run)

@@ -88,7 +88,10 @@ func hasFoldMarkers(raw []byte) bool {
 	return false
 }
 
-func foldLog(raw []byte) []byte {
+func foldLog(raw []byte) []byte { return foldAfter(nil, raw) }
+
+// foldAfter folds a part of the output. Prior is what is already visible.
+func foldAfter(prior, raw []byte) []byte {
 	if hasFoldMarkers(raw) {
 		return raw
 	}
@@ -101,7 +104,7 @@ func foldLog(raw []byte) []byte {
 		lines = lines[:len(lines)-1]
 	}
 	var out bytes.Buffer
-	echo := &echoWriter{emit: func(line []byte) { out.Write(line) }}
+	echo := &echoWriter{prior: ansiCode.ReplaceAll(prior, nil), emit: func(line []byte) { out.Write(line) }}
 	skipNumericUntil, skipSuccessUntil, skipPassesUntil := 0, 0, 0
 	for i := 0; i < len(lines); {
 		// An exact block is lossless apart from terminal newline spelling, which
@@ -157,8 +160,14 @@ func foldLog(raw []byte) []byte {
 		}
 		if i >= skipSuccessUntil {
 			encoded, next := factorSuccess(lines, i)
-			if other, end := factorPasses(lines, i); end >= next && len(other) > 0 && (len(encoded) == 0 || estimatedTokens(other) < estimatedTokens(encoded)) {
-				encoded, next = other, end
+			if i >= skipPassesUntil {
+				// Do not scan an unprofitable group again for each of its lines.
+				other, end := factorPasses(lines, i)
+				if len(other) == 0 {
+					skipPassesUntil = end
+				} else if end >= next && (len(encoded) == 0 || estimatedTokens(other) < estimatedTokens(encoded)) {
+					encoded, next = other, end
+				}
 			}
 			if next > i && len(encoded) > 0 {
 				echo.mark(encoded)

@@ -225,13 +225,24 @@ func TestRepeatedFailuresKeepTheirMessage(t *testing.T) {
 	snapshotTestEnv(t)
 	passes := strings.Repeat("ok  \texample.com/shop/some/long/package/name\t0.01s\n", 60)
 	for name, failure := range map[string]string{
-		"unittest":  "FAIL: test_price\nTraceback (most recent call last):\n  File \"/p/test_a.py\", line 9, in test_price\n    price(-1)\n  File \"/p/a.py\", line 4, in price\n    raise ValueError(text)\nValueError: price must be positive\n",
-		"phpunit":   "1) CartTest::testTotal\nFailed asserting that two strings are equal.\n--- Expected\n+++ Actual\n@@ @@\n-'Total due 5.00'\n+'Total due -1.00'\n",
-		"nunit":     "  Failed Total [4 ms]\n  Assert.That(total, Is.EqualTo(5))\n  Expected: 5\n  But was:  -1\n",
-		"assertj":   "FAILED\n Expecting:\n  <[1, 2]>\n to contain:\n  <[3]>\n but could not find:\n  <[3]>\n",
-		"testify":   "--- FAIL: TestEU (0.00s)\n        Error Trace:\ta_test.go:9\n        Messages:   \ttotal for the EU cart\n        second line of it\n",
-		"cargo":     "FAILED\n3 |     take(cart);\n  |          ---- value moved here\n4 |     use_it(cart);\n  |            ^^^^ value borrowed here after move\n",
-		"two tests": "______ test_total[1-2] ______\nE   assert -1 == 3\n______ test_total[7-9] ______\nE   assert -2 == 16\n",
+		"unittest":           "FAIL: test_price\nTraceback (most recent call last):\n  File \"/p/test_a.py\", line 9, in test_price\n    price(-1)\n  File \"/p/a.py\", line 4, in price\n    raise ValueError(text)\nValueError: price must be positive\n",
+		"phpunit":            "1) CartTest::testTotal\nFailed asserting that two strings are equal.\n--- Expected\n+++ Actual\n@@ @@\n-'Total due 5.00'\n+'Total due -1.00'\n",
+		"nunit":              "  Failed Total [4 ms]\n  Assert.That(total, Is.EqualTo(5))\n  Expected: 5\n  But was:  -1\n",
+		"assertj":            "FAILED\n Expecting:\n  <[1, 2]>\n to contain:\n  <[3]>\n but could not find:\n  <[3]>\n",
+		"testify":            "--- FAIL: TestEU (0.00s)\n        Error Trace:\ta_test.go:9\n        Messages:   \ttotal for the EU cart\n        second line of it\n",
+		"cargo":              "FAILED\n3 |     take(cart);\n  |          ---- value moved here\n4 |     use_it(cart);\n  |            ^^^^ value borrowed here after move\n",
+		"own vendor folder":  "# example.com/shop/internal/vendor\ninternal/vendor/service.go:42:9: undefined: LoadVendor\n../vendor/json/json.c:88:14: error: use of undeclared identifier\n",
+		"own gems folder":    "Failures:\n  1) Proration\n     # ./gems/billing/lib/billing/proration.rb:31:in `amount'\n",
+		"own Lib folder":     "ERROR: test_total\n  File \"C:\\work\\shop\\Lib\\calc.py\", line 12, in total\nTypeError: bad operand\n",
+		"address in message": "FAIL a\n  GET http://localhost:3000/api/vendor/7 -> relation does not exist\n  (node:17) UnhandledPromiseRejectionWarning: connect ECONNREFUSED 10.0.0.5:5432\n",
+		"broken package":     "FAIL a\n/repo/node_modules/@acme/dates/index.js:1\nexport { parse }\n^^^^^^\nSyntaxError: Unexpected token 'export'\n",
+		"insta":              "FAIL a\n    2     2 │ Customer: Ada\n    3       │-Subtotal: 100.00\n          3 │+Subtotal: 10.00\n    > 4 │ pointer\n",
+		"Biome":              "FAIL a\n    1 1 │   const a = 1\n    2   │ - var total = 5\n      2 │ + const total = 5\n",
+		"numbered results":   "FAIL a\n  1 | refunded | -10.00\n  2 | settled  |  12.00\n",
+		"should have PASSED": "FAIL a\n  Order::status after settle was FAILED, expected PASSED\n  balance > 0 and status should have been PASSED\nRunning migration_0042_orders.sql\n",
+		"own python folder":  "ERROR: x\n  File \"/repo/lib/a.py\", line 1, in f\n  File \"/repo/services/python3.12/app/tax.py\", line 99, in g\nTypeError: bad\n",
+		"want PASSED":        "=== RUN   TestSettle\n    settle_test.go:42: status = FAILED, want PASSED\n--- FAIL: TestSettle (0.00s)\n",
+		"two tests":          "______ test_total[1-2] ______\nE   assert -1 == 3\n______ test_total[7-9] ______\nE   assert -2 == 16\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			raw := []byte(passes + "FAILED one\n" + failure + strings.Repeat("  12 | some source line of the test file\n", 9))
@@ -245,6 +256,47 @@ func TestRepeatedFailuresKeepTheirMessage(t *testing.T) {
 				t.Errorf("view:\n%s", view)
 			}
 		})
+	}
+	run := func(last, now string) string {
+		_, view := rerunView(t, []byte(passes+now), []byte(passes+last), nil, 1, 1)
+		return view
+	}
+	if view := run("a.ts(3,7): error TS2304: x\nb.ts(1,1): error TS2322: y\n", "b.ts(1,1): error TS2322: y\n"); strings.Contains(view, "same as before") || !strings.Contains(view, "1 failure lines of the last run are gone") {
+		t.Errorf("a fixed compile error went unmentioned:\n%s", view)
+	}
+	if view := run("--- FAIL: TestA (0.00s)\nFAIL\tshop\t0.012s\n", "--- FAIL: TestA (0.01s)\nFAIL\tshop\t0.013s\n"); !strings.Contains(view, "same as before") {
+		t.Errorf("a changed duration was taken for progress:\n%s", view)
+	}
+	if view := run("[job] cutoff is 17:00:00\n", "[job] cutoff is 23:00:00\n"); !strings.Contains(view, "23:00:00") {
+		t.Errorf("a changed value was taken for a timestamp:\n%s", view)
+	}
+	if view := run("  17:00:00\n", "  23:00:00\n"); !strings.Contains(view, "23:00:00") {
+		t.Errorf("a clock value on its own line was hidden:\n%s", view)
+	}
+	if view := run("Tests: 3 failed, 9 passed\nTime: 3 s\n", "Tests: 7 failed, 5 passed\nTime: 4 s\n"); strings.Contains(view, "same as before") {
+		t.Errorf("other totals, same verdict:\n%s", view)
+	}
+	if view := run("Tests: 3 failed, 9 passed\nTime: 3.1 s, estimated 4 s\n", "Tests: 3 failed, 9 passed\nTime: 4 s\n"); !strings.Contains(view, "same as before") {
+		t.Errorf("only the time changed:\n%s", view)
+	}
+	if view := run("E   assert 1 == 2\nE   assert 1 == 2\n", "E   assert 1 == 2\n"); strings.Contains(view, "same as before") {
+		t.Errorf("one of two equal failures is gone:\n%s", view)
+	}
+	if view := run("error: connect ECONNREFUSED 127.0.0.1:53211\n", "error: connect ECONNREFUSED 127.0.0.1:53999\n"); strings.Contains(view, "are gone") {
+		t.Errorf("another port was taken for progress:\n%s", view)
+	}
+	if view := run("=== RUN   TestCrash\nFAIL\tshop\t0.1s\n", "=== RUN   TestCrash\nFAIL\tshop\t0.1s\n"); !strings.Contains(view, "TestCrash") {
+		t.Errorf("the crashed test is not named:\n%s", view)
+	}
+	if view := run(strings.Repeat("✓ cart > pays\n", 9)+"✓ cart › adds\n", strings.Repeat("✓ cart > pays\n", 9)+"✗ cart › adds tax to the total\n"); !strings.Contains(view, "no pass line this time (1): ✓ cart › adds]") {
+		t.Errorf("a vanished test was taken for a longer one:\n%s", view)
+	}
+	var tests string
+	for i := range 20 {
+		tests += fmt.Sprintf("test cart::case_%02d ... ok\n", i)
+	}
+	if view := run(tests+"test token::refresh ... ok\n", tests+"thread 'token::refreshed' has overflowed its stack\n"); !strings.Contains(view, "no pass line this time (1): test token::refresh ... ok") {
+		t.Errorf("a test that vanished went unmentioned:\n%s", view)
 	}
 	// One of two failures is fixed: not the same as before.
 	last := []byte(passes + "FAIL cart\nFAIL email\n")
@@ -295,6 +347,14 @@ func TestPassingListsAreFaithful(t *testing.T) {
 			[]string{"tests/test_FILENAME_a.py::test_x PASSED\n"}, []string{"FILEtest_x"}},
 		"go test that did not finish": {"=== RUN   TestNew\n--- PASS: TestNew (0.00s)\n=== RUN   TestB\n--- PASS: TestB (0.00s)\n=== RUN   TestC\n--- PASS: TestC (0.00s)\n=== RUN   TestD\n--- PASS: TestD (0.00s)\nPASS\n=== RUN   TestNew\nwaiting\npanic: test timed out\n",
 			[]string{"=== RUN   TestNew\nwaiting\npanic"}, nil},
+		"tests that did not report": {"=== RUN   TestP\n" + strings.Repeat("=== RUN   TestP/case_with_a_long_name\n", 1) + "=== RUN   TestP/case_b\n=== RUN   TestP/case_c\n=== RUN   TestP/case_d\n--- PASS: TestQ (0.00s)\n--- PASS: TestR (0.00s)\n--- PASS: TestS (0.00s)\n--- PASS: TestT (0.00s)\n--- FAIL: TestP (0.00s)\n",
+			[]string{"=== RUN   TestP/case_d\n"}, []string{"RUN TestP", "passing, each as: ==="}},
+		"skipped TAP tests": {"ok 1 - a # SKIP\nok 2 - b # SKIP\nok 3 - c # SKIP\nok 4 - d # SKIP\nok 5 - e # SKIP\nok 6 - f # SKIP\nok 7 - g # TODO\n", []string{"ok 7 - g # TODO"}, []string{"passing"}},
+		"rows of dots":      {strings.Repeat(strings.Repeat(".", 72)+" [  8%]\n", 1) + strings.Repeat(".", 71) + "s [ 16%]\n" + strings.Repeat(".", 70) + "ss [ 24%]\n" + strings.Repeat(".", 69) + "sss [ 32%]\n", nil, []string{"passing"}},
+		"slow ctest": {" 1/5 Test  #1: alpha ....   Passed    0.01 sec\n 2/5 Test  #2: beta .....   Passed   91.73 sec\n 3/5 Test  #3: gamma ....   Passed    0.01 sec\n 4/5 Test  #4: delta ....   Passed    0.01 sec\n 5/5 Test  #5: epsilon ...   Passed    0.01 sec\n",
+			[]string{"91.73 sec"}, nil},
+		"output after the last verdict": {"✓ a > one\n✓ a > two\n✓ b > one\n✓ b > two\n✓ a > three\n✓ b > three\n✓ a > four\n✓ b > four\n✓ a > five\n✓ a > six and a longer name\nboom\n",
+			[]string{"✓ a > six and a longer name\nboom"}, nil},
 		"slow TAP test": {"ok 1 - a\n  ---\n  duration_ms: 0.5\n  ...\nok 2 - b\n  ---\n  duration_ms: 34000.5\n  ...\nok 3 - c\n  ---\n  duration_ms: 0.5\n  ...\nok 4 - d\n  ---\n  duration_ms: 0.5\n  ...\n",
 			[]string{"ok 2 - b # 34000 ms"}, []string{"duration_ms: 0.5"}},
 		"ambiguous reference": {"A\nTraceback:\n  alpha one\n  alpha two two two two\n  end of the trace here\nB\nTraceback:\n  beta one and some more words to make this long\n  beta two and some more words to make this long\n  end of the trace here\nC\nTraceback:\n  beta one and some more words to make this long\n  beta two and some more words to make this long\n  end of the trace here\n",
@@ -311,6 +371,16 @@ func TestPassingListsAreFaithful(t *testing.T) {
 				t.Errorf("%s: found %q in\n%s", name, lack, view)
 			}
 		}
+	}
+	// Groups that cannot be shortened must not be scanned again for every line.
+	var many strings.Builder
+	for i := range 5000 {
+		fmt.Fprintf(&many, "=== RUN   TestCase/%d\n✓ slow %d (1.%d s)\n", i, i, i)
+	}
+	start := time.Now()
+	foldLog([]byte(many.String()))
+	if took := time.Since(start); took > 5*time.Second {
+		t.Errorf("10,000 lines took %v", took)
 	}
 	if hasFoldMarkers([]byte("[xUnit.net 00:00:00.23]   Shop.CartTest [FAIL]")) || !hasFoldMarkers([]byte("a\n[x12]\n")) {
 		t.Error("fold marker recognition")
