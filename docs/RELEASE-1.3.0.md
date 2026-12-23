@@ -31,17 +31,15 @@ See [the changes since 1.2.1](CHANGES-SINCE-1.2.1.md) and [feature contracts](FE
 
 | Measurement | Observed result | Boundary |
 | --- | --- | --- |
-| Producer's matched 376-command corpus, Claude Code output form, o200k tokens | 267,095 to 111,871, approximately 58% fewer output tokens | Recorded test/build/lint runs, not session billing or user productivity. |
+| Producer's matched 376-command corpus, Claude Code output form, o200k tokens | 267,095 to 113,057, 57.7% fewer output tokens, on the combined source with the Git Bash form | Recorded test/build/lint runs, not session billing or user productivity. |
 | Context Mode 2.2.24 on the same recorded jobs | 217,055 tokens, about 19% fewer | It was better in selected targeted text/JSON queries; not a universal comparison. |
-| Maxwell's Windows PowerShell replay of the recovered Test 4 source with independent focused corrections | 267,095 to 114,149, 57.3% reduction; 376 runs, 344 pipe-path cases, zero recall mismatches | The exact Test 5 runtime is different; this is a separate local comparison, not the final package claim. |
-| Independently rerun Test 5 | 11/11 checks passed; 30 changed-part Go tests passed | Binary-only Test 5 kit, not the final 1.3.0 build. Includes upgrading/uninstalling while the old executable is running. |
+| Maxwell's Windows PowerShell replay of the Test 4 source with his corrections | 267,095 to 114,149, 57.3% reduction; 376 runs, 344 pipe-path cases, zero recall mismatches | To be repeated on the final build. |
+| Windows test 5, run twice, once by Maxwell | 11/11 checks passed; 30 changed-part Go tests passed | Commit f890813, before the combination. Includes upgrading/uninstalling while the old executable is running. |
 
 No real model has used the 1.3.0 candidate yet. Existing stand-in model checks
-establish integration rather than real inference savings. Native Windows
-qualification must be repeated against the exact final binary after Test 5 source
-is available. The original Test 4 failure and independent alternative fixes
-are preserved; do not merge program changes blindly or claim a new build
-contains fixes before checking its exact revision.
+establish integration rather than real inference savings. The Windows
+qualification must be repeated against the exact final binary of the combined
+source: tests/windows-check.ps1, the smoke check of the package and the replay.
 
 ## Installation
 
@@ -58,8 +56,8 @@ The release-prep archive is a rehearsal, not the published download.
 - Codex hooks do not supply a reliable command exit code for every result;
   unsupported shell syntax stays unchanged. Qwen cannot replace a failing
   command's output. Cursor is passthrough.
-- A local Codex SKILL.md has changed since its original installation on the
-  Director's system; resolve ownership and preserve local edits before upgrading.
+- An installed SKILL.md that was edited stops an upgrade on purpose. See
+  [an edited SKILL.md](INSTALLATION-1.3.0.md#an-edited-skillmd).
 - Core is independent of the optional legacy engine; the public adapter license
   decision must be made by the owner before release. Full is mixed-license
   and remains separate.

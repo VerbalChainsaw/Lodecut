@@ -4,5 +4,6 @@
 /src/LICENSE-ENGINE
 *.tgz
 /src/rtk-codex.exe
+/src/rtk.test.exe
 /src/.rtk-output-state/
 __pycache__/

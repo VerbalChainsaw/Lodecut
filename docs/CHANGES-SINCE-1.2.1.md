@@ -1,6 +1,6 @@
 # Changes since 1.2.1
 
-State of the branch `repeated-test-savings` on December 23, 2026. It starts at 2932e62, the public main after release 1.2.1. It is not released. The original handoff reported version 1.2.1; the separate release-prep branch now reports 1.3.0.
+State of the branch `integration-1.3.0` on December 23, 2026. It starts at 2932e62, the public main after release 1.2.1, and holds the work of `repeated-test-savings`, Maxwell's corrections and the 1.3.0 package in one source. It is not released.
 
 ## What is new
 
@@ -21,12 +21,13 @@ State of the branch `repeated-test-savings` on December 23, 2026. It starts at 2
 
 | Check | Program | Result |
 |---|---|---|
-| 376 recorded test, build and lint runs, Claude Code form, o200k tokens | before the two fixes after test 4 | 267,095 to 111,871, 58% less, passing runs 67%, failing runs 52% |
+| 376 recorded test, build and lint runs, Claude Code form with Git Bash, Linux, o200k tokens | the combined source | 267,095 to 113,057, 57.7% less, passing runs 66%, failing runs 52%, no recall mismatch |
+| The same runs, Claude Code form with PowerShell on Windows, by Maxwell | his corrections on the source of test 4 | 267,095 to 114,149, 57.3% less, 344 piped, no recall mismatch. Test 4 itself: 114,320 |
 | The same runs with context-mode 2.2.24 | | 217,055, 19% less |
 | Windows test 3 on a Windows PC | before the scan's fixes | 129 passed, 0 failed |
 | Codex 0.163 on Windows with a stand-in model | before the scan's fixes | 28 passed, 0 failed |
 | Windows test 4 on a Windows PC, run twice | commit 9ecb2d2 | 162 passed, the same 3 failed; live Codex all passed |
-| Windows test 5 on the same PC: those 3 again, and what the fixes touch | commit f890813, the current program | 11 passed, 0 failed |
+| Windows test 5 on the same PC: those 3 again, and what the fixes touch | commit f890813 | 11 passed, 0 failed, also when Maxwell ran it |
 | Codex 0.180 on Linux with a stand-in model | before the two fixes after test 4 | 26 passed, 0 failed |
 | Named Go tests for each change, Linux | current | pass |
 
@@ -70,8 +71,11 @@ Five independent agents tried to break RTK and reported about 30 problems. None 
   temporary files, and the next installation deletes it. This holds for Codex, Claude Code and the four other agents.
 - With two compile errors, fixing the first moved the second one up. RTK then took the second for a new error and did not
   say that one was gone. Fixed errors are now counted by their text.
-- Two expectations were out of date, one in a Go test and one in the kit: names that count up are shown as one range,
-  `case-{1..49}`. Nothing was lost.
+- Names that count up are shown as one range. The newest name now stays a literal line after it, `case-{1..48}` and
+  `case-49`, as Maxwell proposed, so that it can be searched and quoted.
+- Maxwell's other correction treated compiler errors as failure lines. It was not taken: they are compared with their line
+  number, so an error that only moved to another line was reported as gone. `goneErrors` in `src/rerun.go` covers both
+  cases, and `TestRepeatedFailuresKeepTheirMessage` holds them.
 
 ## Small findings left as they are
 
@@ -88,18 +92,17 @@ Five independent agents tried to break RTK and reported about 30 problems. None 
 
 ## Open
 
-1. On hold by the Director's word on December 23: installing in his real Codex and Claude Code, and publishing, wait
-   until this branch, Maxwell's corrections and the 1.3.0 package are one final source. Nothing of this branch is
-   installed. His Codex still runs 1.2.1.
-   The first attempt was refused before it changed anything, because the description line of the installed
-   `skills/rtk-output/SKILL.md` was edited on December 23. That line is to be kept:
-   `description: "Recover omitted exact terminal output or compressed log evidence with RTK handles; use lossless views for repetitive search, build and test logs. Applies to native Windows Codex with the installed RTK adapter."`
-2. A release needs a new version number in `src/main.go`, `scripts/build.ps1`, `scripts/package.ps1` and `scripts/smoke-core.ps1`, updated release documents and a qualified hash.
-3. `scripts/package.ps1` names the files of the Core package. This document is not in that list yet.
-4. On the Director's PC, branch `fix/rtk-claude-test4-qualification` at 07fc323, in
-   `Development\RTK-Codex-qualification-worktree`, holds Maxwell's own corrections of two of the test 4 failures. One
-   file there is not committed. It has not been compared with this branch yet.
-5. Not built: a Cursor adapter, and shorter first looks into source code and prose. A link with Lodestar waits for the
+1. On hold by the Director's word on December 23: installing in his real Codex and Claude Code, and publishing. Nothing of
+   this branch is installed. His Codex runs 1.2.1. The description line that was edited in his installed `SKILL.md` is now
+   in `src/SKILL.md`. [How to upgrade there](INSTALLATION-1.3.0.md#an-edited-skillmd).
+2. The final Windows check on one build of this source: `tests/windows-check.ps1`, `scripts/smoke-core.ps1` on the
+   package, and the Windows replay in `docs/evidence/claude-test4-20261223/qualification-harness/`. Tests 4 and 5 ran on
+   earlier builds.
+3. A real model has not worked with this version yet.
+4. Before anything is pushed: `docs/evidence/claude-test4-20261223/claude-research-report-20261223.txt` is marked as not
+   authorized for publication, and it is in the history of this branch. A public branch has to be made without it.
+5. A license decision by the owner before a public release.
+6. Not built: a Cursor adapter, and shorter first looks into source code and prose. A link with Lodestar waits for the
    Director's word.
 
 ## Test

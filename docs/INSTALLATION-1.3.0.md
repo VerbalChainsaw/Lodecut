@@ -42,8 +42,22 @@ file such as SKILL.md changed, compare the file to its installed receipt and
 preserve the local changes; deliberately reconcile the edited asset instead
 of overwriting it or deleting the install receipt. `-AdoptExisting` is only
 for known owner-managed prior prototype installations, not a blanket override
-for a changed tracked asset. The final Test 5 source must be incorporated before
-claiming running-executable upgrade support in a 1.3.0 package.
+for a changed tracked asset. An upgrade or
+uninstall also works while the installed program still runs: the old program is
+moved to the folder for temporary files, and the next installation deletes it.
+
+### An edited SKILL.md
+
+The installer records the SHA-256 of every file it owns and refuses to replace
+a file that changed. To keep the edit and upgrade:
+
+1. Bring the edit into `src/SKILL.md` of the new package.
+2. Copy the installed file to a dated file outside the Codex profile, and check
+   that the copy has the same SHA-256.
+3. Move the installed file out of `skills/rtk-output`. The installer skips a
+   missing file, writes the new one and records it.
+4. Run the normal installer. Do not edit `.rtk-install.json`, and do not use
+   `-AdoptExisting`: it has no effect when there is a record.
 
 To uninstall the selected Codex adapter using the matching installer:
 
