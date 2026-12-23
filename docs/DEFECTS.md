@@ -7,3 +7,7 @@ Limits: a repetitive template representation still requires the model to interpr
 ## RC2
 
 Mixed-stream clipping could hide stderr's recovery handle. The compact stderr and changed large stderr snapshot now also carry a charged labeled tail hint. The exact candidate recovered both original streams in independent modeled and actual capped fresh model checks. Existing RTK markers within snapshot inputs fail open. The corrected native JSON paging benchmark writes explicit UTF-8 bytes after the initial Windows default print encoding corrupted non-ASCII fields. [RC2 evidence](TERMINAL-SAVINGS-RC2.md).
+
+## After 1.2.1
+
+The adversarial scan of December 23, 2026, its fixes and the known limits are in [changes since 1.2.1](CHANGES-SINCE-1.2.1.md#the-adversarial-scan).

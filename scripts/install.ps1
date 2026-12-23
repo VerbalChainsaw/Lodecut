@@ -36,6 +36,46 @@ function Read-JsonObject([string]$Path) {
     if ($value -isnot [System.Collections.IDictionary]) { throw "Expected a JSON object in $Path" }
     return $value
 }
+# hooks.json belongs to the user and to other tools. ConvertFrom-Json changes
+# dates and large numbers in it, so read and write every value as it stands.
+$plainText = [Text.Json.JsonSerializerOptions]::new()
+$plainText.Encoder = [Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+function ConvertFrom-ExactJson([Text.Json.JsonElement]$Element) {
+    switch ([string]$Element.ValueKind) {
+        'Object' {
+            $object = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+            foreach ($property in $Element.EnumerateObject()) {
+                if ($object.Contains($property.Name)) { throw "hooks.json has the name '$($property.Name)' twice." }
+                $object.Add($property.Name, (ConvertFrom-ExactJson $property.Value))
+            }
+            return $object
+        }
+        'Array' { return ,[object[]]@(foreach ($item in $Element.EnumerateArray()) { ,(ConvertFrom-ExactJson $item) }) }
+        'String' { return $Element.GetString() }
+        'True' { return $true }
+        'False' { return $false }
+        'Null' { return $null }
+    }
+    return $Element # a number, as written
+}
+function ConvertTo-ExactJson($Value, [string]$Indent = '') {
+    $inner = "$Indent  "
+    if ($null -eq $Value) { return 'null' }
+    if ($Value -is [Text.Json.JsonElement]) { return $Value.GetRawText() }
+    if ($Value -is [bool]) { return $(if ($Value) { 'true' } else { 'false' }) }
+    if ($Value -is [int]) { return [string]$Value }
+    if ($Value -is [System.Collections.IDictionary]) {
+        if ($Value.get_Count() -eq 0) { return '{}' }
+        $parts = foreach ($name in $Value.get_Keys()) { "$inner$([Text.Json.JsonSerializer]::Serialize([string]$name, [string], $plainText)): $(ConvertTo-ExactJson $Value[[string]$name] $inner)" }
+        return "{`n$($parts -join ",`n")`n$Indent}"
+    }
+    if ($Value -is [array]) {
+        if ($Value.Length -eq 0) { return '[]' }
+        $parts = foreach ($item in $Value) { "$inner$(ConvertTo-ExactJson $item $inner)" }
+        return "[`n$($parts -join ",`n")`n$Indent]"
+    }
+    return [Text.Json.JsonSerializer]::Serialize([string]$Value, [string], $plainText)
+}
 function Assert-RegularPath([string]$Path, [bool]$Directory) {
     if (!(Test-Path -LiteralPath $Path)) { return }
     $item = Get-Item -LiteralPath $Path -Force
@@ -77,7 +117,10 @@ foreach ($file in @($hookPath,$manifestPath) + @($knownFiles.ForEach({ Join-Path
 $originalHooks = if (Test-Path -LiteralPath $hookPath) { ,[IO.File]::ReadAllBytes($hookPath) } else { $null }
 $originalHookHash = if ($null -ne $originalHooks) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]$originalHooks)) } else { $null }
 $hookConfig = if ($null -ne $originalHooks) {
-    [Text.Encoding]::UTF8.GetString([byte[]]$originalHooks).TrimStart([char]0xFEFF) | ConvertFrom-Json -AsHashtable -Depth 100
+    $document = try {
+        [Text.Json.JsonDocument]::Parse([Text.Encoding]::UTF8.GetString([byte[]]$originalHooks).TrimStart([char]0xFEFF))
+    } catch { throw "hooks.json cannot be edited safely. It has comments or is not valid JSON: $($_.Exception.InnerException.Message)" }
+    ConvertFrom-ExactJson $document.RootElement
 } else { [ordered]@{hooks=[ordered]@{}} }
 if ($hookConfig -isnot [System.Collections.IDictionary]) { throw 'Expected an object in hooks.json.' }
 if (!$hookConfig.Contains('hooks')) { $hookConfig.hooks = [ordered]@{} }
@@ -108,6 +151,29 @@ for ($groupIndex=0; $groupIndex -lt $groups.Count; $groupIndex++) {
     }
 }
 if ($rtkHooks.Count -gt 1) { throw 'Multiple RTK hooks found. Resolve duplicate entries before installation.' }
+
+# Two more hooks: one shortens results of commands that were not wrapped, one
+# names the kept outputs after Codex compacted a conversation.
+$addedHooks = @(
+    @{ Event='PostToolUse'; Matcher='^Bash$'; Timeout=10 },
+    @{ Event='SessionStart'; Matcher='compact'; Timeout=5 }
+)
+foreach ($added in $addedHooks) {
+    $hookEvent = $added.Event
+    $added.Present = 0
+    $added.Groups = @()
+    if ($hookConfig.hooks.Contains($hookEvent)) {
+        if ($hookConfig.hooks[$hookEvent] -isnot [array]) { throw "$hookEvent must be an array." }
+        $added.Groups = @($hookConfig.hooks[$hookEvent])
+    }
+    $added.Others = @(foreach ($group in $added.Groups) {
+        if ($group -isnot [System.Collections.IDictionary] -or $group.hooks -isnot [array]) { throw "Unexpected $hookEvent group in hooks.json." }
+        $others = @($group.hooks | Where-Object { ([string]$_['command']).Replace('\','/') -ne $nativeCommand.Replace('\','/') })
+        $added.Present += $group.hooks.Count - $others.Count
+        if ($others.Count -eq $group.hooks.Count) { $group }
+        elseif ($others.Count -gt 0) { $copy = [ordered]@{}; foreach ($key in $group.Keys) { $copy[$key] = $group[$key] }; $copy.hooks = $others; $copy }
+    })
+}
 
 # Installed-file hashes establish ownership for subsequent upgrades and uninstall.
 $manifest = if (Test-Path -LiteralPath $manifestPath) { Read-JsonObject $manifestPath } else { $null }
@@ -158,6 +224,12 @@ if ($Uninstall) {
         else { $hookConfig.hooks.PreToolUse = $groups }
         $hookChanged = $true
     }
+    foreach ($added in $addedHooks) {
+        if ($added.Present -eq 0) { continue }
+        if ($added.Others.Count -eq 0) { $hookConfig.hooks.Remove($added.Event) }
+        else { $hookConfig.hooks[$added.Event] = $added.Others }
+        $hookChanged = $true
+    }
 }
 else {
     if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'This adapter requires Windows x64.' }
@@ -174,6 +246,11 @@ else {
         # Preserve the other hook fields and its exact position in the list.
         # Codex requires trust review for the changed executable command.
         $groups[$rtkHooks[0].Group].hooks[$rtkHooks[0].Hook].command = $nativeCommand
+        $hookChanged = $true
+    }
+    foreach ($added in $addedHooks) {
+        if ($added.Present -gt 0) { continue }
+        $hookConfig.hooks[$added.Event] = @($added.Groups + [ordered]@{ matcher=$added.Matcher; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=$added.Timeout}) })
         $hookChanged = $true
     }
 }
@@ -244,7 +321,7 @@ try {
     if ($hookChanged) {
         $temporary = "$hookPath.new-$([guid]::NewGuid().ToString('N'))"
         $tempFiles.Add($temporary)
-        $replacement = $utf8.GetBytes(($hookConfig | ConvertTo-Json -Depth 100))
+        $replacement = $utf8.GetBytes(((ConvertTo-ExactJson $hookConfig) + "`n"))
         [IO.File]::WriteAllBytes($temporary,$replacement)
         Assert-HooksUnchanged
         $hookWriteMayHaveCommitted = $true
@@ -304,7 +381,7 @@ if ($Uninstall) {
     Write-Output 'RTK-Codex removed. Other hook configuration and recall data were preserved.'
 } else {
     Write-Output "RTK-Codex installed in $target"
-    if ($hookChanged) { Write-Output 'Review and trust the RTK PreToolUse hook in Codex Settings > Hooks, then start a fresh session.' }
+    if ($hookChanged) { Write-Output 'Review and trust the RTK hooks (PreToolUse, PostToolUse and SessionStart) in Codex Settings > Hooks, then start a fresh session.' }
     else { Write-Output 'Existing RTK hook definition preserved. Check its trust status in Codex Settings > Hooks.' }
 }
 

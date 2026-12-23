@@ -144,8 +144,9 @@ func retentionPolicy() retention {
 // Keeping an independent database per hash gives retention precise deletion
 // without a second SQLite library or editing RTK's global config.
 func entriesDir() (string, error) {
-	dir := filepath.Join(recallDir(), "entries")
-	for _, check := range []string{recallDir(), dir} {
+	root := storeDir()
+	dir := filepath.Join(root, "entries")
+	for _, check := range []string{root, dir} {
 		if err := os.MkdirAll(check, 0700); err != nil {
 			return "", err
 		}
@@ -153,10 +154,13 @@ func entriesDir() (string, error) {
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 			return "", errors.New("RTK state directory is not a regular directory")
 		}
+		if root != recallDir() && !privateFolder(info) {
+			return "", errors.New("RTK state directory is open to other users")
+		}
 	}
 	// Only prune in an empty directory claimed by this adapter or a directory
 	// already marked as its state. Never adopt pre-existing foreign databases.
-	marker := filepath.Join(dir, ".rtk-codex-recall-v1")
+	marker := filepath.Join(dir, storeMarker)
 	info, err := os.Lstat(marker)
 	if os.IsNotExist(err) {
 		contents, readErr := os.ReadDir(dir)
@@ -169,6 +173,7 @@ func entriesDir() (string, error) {
 			file, createErr := os.OpenFile(marker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 			if createErr == nil {
 				file.Close()
+				storeUnproven = root != recallDir()
 			}
 			info, err = os.Lstat(marker)
 		}
@@ -366,6 +371,9 @@ func runHook(args []string, input []byte) ([]byte, error) {
 }
 
 func runRecall(args []string) ([]byte, error) {
+	if len(args) >= 2 && args[1] == "--all" {
+		return recallAll(args[2:], false)
+	}
 	dir, err := entriesDir()
 	if err != nil {
 		return nil, err
@@ -392,13 +400,27 @@ func runRecall(args []string) ([]byte, error) {
 			return nil
 		}
 		if len(args) < 2 || !hashPrefix.MatchString(args[1]) {
-			return errors.New("RTK recall: provide a hash or --list")
+			return errors.New("RTK recall: provide a hash, --list or --all")
 		}
 		prefix := strings.ToLower(args[1])
 		var matches []string
 		for _, entry := range entries {
 			if strings.HasPrefix(entry.name, prefix) {
 				matches = append(matches, entry.name)
+			}
+		}
+		if len(matches) == 0 {
+			// The other store may be read-only here: read, change nothing.
+			if elsewhere, _ := listEntries(otherStore()); len(elsewhere) > 0 {
+				for _, entry := range elsewhere {
+					if strings.HasPrefix(entry.name, prefix) && strings.HasSuffix(entry.name, ".gz") {
+						matches = append(matches, entry.name)
+					}
+				}
+				if len(matches) == 1 {
+					result, err = nativeRecall(filepath.Join(otherStore(), matches[0]), args)
+					return err
+				}
 			}
 		}
 		if len(matches) != 1 {

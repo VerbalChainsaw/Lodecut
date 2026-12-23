@@ -41,7 +41,7 @@ Use the day-to-day deployment cohort and its coverage counts when discussing rea
 
 ## Native hook observations
 
-Each supported PreToolUse shell event may write a coarse decision (family, mode, rewrite or bypass, reason and local opaque event ID). Native Search, Store, View and Pages count stdout only, preserving inherited stderr. Stderr and Repeat can count both streams. Git and legacy paths have decision coverage. Completion records carry byte counts and status. The optional observer joins them by ID and reports missing or incomplete observations and stream deltas separately from transcript token comparisons.
+Each supported PreToolUse shell event may write a coarse decision (family, mode, rewrite or bypass, reason and local opaque event ID). Native Search, View and Pages count stdout only, preserving inherited stderr. Store and Rerun merge both streams into stdout and count that. Stderr and Repeat can count both streams. Git and legacy paths have decision coverage. Completion records carry byte counts and status. The optional observer joins them by ID and reports missing or incomplete observations and stream deltas separately from transcript token comparisons.
 
 The ledger stores local session identifiers and opaque event IDs, categorical metadata, times and lengths. It stores no original command, output, path or environment values. Daily files under rtk-output-state/hook-observations are limited to 2 MiB, read over a bounded 30-day window and pruned by the optional observer. The native write fails open under contention or unavailable storage. Set CODEX_RTK_OBSERVE_DISABLE=1 to disable these receipts. CODEX_RTK_DISABLE=1 disables the hook itself. Ordinary shell pipelines, compound or machine-directed input continue through the original shell.
 

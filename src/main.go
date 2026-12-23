@@ -29,6 +29,7 @@ func handleHook(in io.Reader, out io.Writer) {
 		Event   string `json:"hook_event_name"`
 		Tool    string `json:"tool_name"`
 		Session string `json:"session_id"`
+		Source  string `json:"source"`
 		Turn    string `json:"turn_id"`
 		ToolUse string `json:"tool_use_id"`
 		Cwd     string `json:"cwd"`
@@ -39,8 +40,17 @@ func handleHook(in io.Reader, out io.Writer) {
 	if os.Getenv("CODEX_RTK_DISABLE") == "1" {
 		return
 	}
-	data, err := io.ReadAll(io.LimitReader(in, 65537))
-	if err != nil || len(data) > 65536 || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil || e.Event != "PreToolUse" || e.Tool != "Bash" {
+	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
+	if err != nil || len(data) > 2*filterLimit || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil {
+		return
+	}
+	if e.Event == "SessionStart" && e.Source == "compact" {
+		remindSaved(e.Session, out)
+	}
+	if e.Event == "PostToolUse" {
+		codexFinished(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), out)
+	}
+	if e.Event != "PreToolUse" || e.Tool != "Bash" || len(data) > 65536 {
 		return
 	}
 	cmd := rewrite(e.Input.Command, e.Session)
@@ -69,6 +79,39 @@ func run(args []string) int {
 		return 0
 	}
 	switch args[0] {
+	case "terminal", "snapshot", "rerun", "filter", "git-resolved", "recall", "recall-everywhere", "recall-dir":
+		mayBeSandboxed = true
+	}
+	switch args[0] {
+	case "claude-hook":
+		if len(args) != 1 {
+			return 2
+		}
+		handleClaudeHook(os.Stdin, os.Stdout)
+		return 0
+	case "agent-hook":
+		if len(args) != 2 {
+			return 2
+		}
+		handleAgentHook(args[1], os.Stdin, os.Stdout)
+		return 0
+	case "agent":
+		if len(args) != 3 || args[1] != "install" && args[1] != "uninstall" || agentTargets[args[2]] == nil {
+			fmt.Fprintln(os.Stderr, "usage: agent install|uninstall gemini|qwen|copilot|opencode")
+			return 2
+		}
+		return agentSetup(args[2], args[1] == "install", os.Stdout, os.Stderr)
+	case "drain":
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return 0
+	case "claude-view":
+		return runClaudeView(args[1:], os.Stdin, os.Stdout)
+	case "claude":
+		if len(args) != 2 || args[1] != "install" && args[1] != "uninstall" {
+			fmt.Fprintln(os.Stderr, "usage: claude install | claude uninstall")
+			return 2
+		}
+		return claudeSetup(args[1] == "install", os.Stdout, os.Stderr)
 	case "git-resolved":
 		if len(args) < 4 || args[2] != "--" || !filepath.IsAbs(args[1]) ||
 			!matches("git (?:status|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", "git "+strings.Join(args[3:], " ")) {
@@ -88,8 +131,9 @@ func run(args []string) int {
 		if !ok {
 			return 2
 		}
+		producing = labelFor("", "Codex", "", typedCommand(argv))
 		return runTerminalObserved(args[1], receipt, argv)
-	case "snapshot":
+	case "snapshot", "rerun":
 		if len(args) < 4 {
 			return 2
 		}
@@ -97,6 +141,10 @@ func run(args []string) int {
 		if !ok {
 			return 2
 		}
+		if args[0] == "rerun" {
+			return runRerun(args[1], receipt, argv, os.Stdin, os.Stdout, os.Stderr)
+		}
+		producing = labelFor(args[1], "Codex", "", typedCommand(argv))
 		return runSnapshotObserved(args[1], receipt, argv)
 	case "filter":
 		// Preserve the RC1 interface for older wrappers. Exact folding no
@@ -130,12 +178,18 @@ func run(args []string) int {
 		fmt.Println("RTK-Codex 1.2.1")
 		return 0
 	case "recall-dir":
-		fmt.Println(recallDir())
+		fmt.Println(storeDir())
 		return 0
 	case "prune":
 		return status(pruneNow())
-	case "recall":
-		data, err := engine(args, nil)
+	case "recall", "recall-everywhere":
+		var data []byte
+		var err error
+		if args[0] == "recall" {
+			data, err = engine(args, nil)
+		} else {
+			data, err = recallAll(args[1:], true)
+		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -170,7 +224,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

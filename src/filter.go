@@ -20,6 +20,13 @@ const (
 	nextPreview  = 5 * time.Second
 )
 
+// Output is held back so that repeats can be folded, but never for long. A
+// command that hangs or is stopped must already have shown what it printed.
+var (
+	filterQuiet = 2 * time.Second  // no new output for this long
+	filterHold  = 10 * time.Second // steady output, oldest held line this old
+)
+
 // RTK may normalize CRLF to LF. A preview already displayed the original
 // newline, so compare complete line text and consume the equivalent newline
 // without redisplaying a line.
@@ -73,8 +80,38 @@ func looksJSONLine(line []byte) bool {
 	return false
 }
 
+// go test prints this row for every package without tests.
+var goNoTests = regexp.MustCompile(`^\?[ \t]+[A-Za-z0-9_./@+~:-]+[ \t]+\[no test files\]$`)
+
+// "Tests: 3 failed, 9 passed" is a sentence, not a record. Unquoted CSV
+// normally has no space after its commas.
+func spacedCommas(line []byte) bool {
+	return bytes.Contains(line, []byte(", ")) && line[0] != '"' && !bytes.Contains(line, []byte(",\""))
+}
+
+// Commas outside quotes, and whether the row holds only numbers. A log can
+// repeat a sentence, but a repeated row of numbers is more likely data.
+func spacedRow(line []byte) (width int, numeric bool) {
+	quoted := false
+	numeric = true
+	for _, c := range line {
+		switch {
+		case c == '"':
+			quoted = !quoted
+		case c == ',' && !quoted:
+			width++
+		}
+		numeric = numeric && bytes.IndexByte([]byte("0123456789.,+- \t"), c) >= 0
+	}
+	return width, numeric
+}
+
+// Space-separated CSV does exist, so a long run of differing rows that makes
+// up at least half of the output still counts as structured.
+const spacedRowsMinimum = 8
+
 func delimitedWidth(line []byte, separator rune) int {
-	if !bytes.ContainsRune(line, separator) || (separator == '\t' && goPass.Match(line)) {
+	if !bytes.ContainsRune(line, separator) || (separator == '\t' && (goPass.Match(line) || goNoTests.Match(line))) {
 		return 0
 	}
 	if !bytes.ContainsRune(line, '"') {
@@ -99,6 +136,8 @@ func structuredOutput(buf []byte) bool {
 	widths := [2]int{}
 	previousProperty := [2]bool{}
 	inspection := false
+	var previousSpaced []byte
+	lines, spacedWidth, spacedRun, spacedLongest := 0, 0, 0, 0
 	for len(rest) > 0 {
 		line, tail, _ := bytes.Cut(rest, []byte("\n"))
 		rest = tail
@@ -118,8 +157,25 @@ func structuredOutput(buf []byte) bool {
 		if looksJSONLine(line) || xmlStart.Match(line) {
 			return true
 		}
+		lines++
+		spaced := spacedCommas(line)
+		if spaced {
+			width, numeric := spacedRow(line)
+			if width != spacedWidth {
+				spacedWidth, spacedRun = width, 1
+			} else if numeric || !bytes.Equal(line, previousSpaced) {
+				spacedRun++
+			}
+			spacedLongest = max(spacedLongest, spacedRun)
+			previousSpaced = line
+		} else {
+			spacedWidth, spacedRun, previousSpaced = 0, 0, nil
+		}
 		for i, separator := range []rune{',', '\t'} {
 			width := delimitedWidth(line, separator)
+			if spaced && separator == ',' && len(line) < 24*1024 {
+				width = 0
+			}
 			property := inspection && separator == ',' && objectProperty.Match(line)
 			// Two object-like properties are insufficient evidence of a CSV
 			// stream. A genuine CSV header or adjacent non-property record
@@ -131,7 +187,7 @@ func structuredOutput(buf []byte) bool {
 			widths[i], previousProperty[i] = width, property
 		}
 	}
-	return false
+	return spacedLongest >= spacedRowsMinimum && spacedLongest*2 >= lines
 }
 
 type filterRead struct {
@@ -144,37 +200,66 @@ func filter(in io.Reader, out io.Writer) error {
 }
 func filterAutomatic(in io.Reader, out io.Writer) error { return filterPresentation(in, out, "", nil) }
 func filterPresentation(in io.Reader, out io.Writer, mode string, producerOK func() bool) error {
+	return filterHeld(in, out, mode, producerOK, filterQuiet, filterHold)
+}
+
+// Hold lines back for at most this long after the last and the first of them.
+func filterHeld(in io.Reader, out io.Writer, mode string, producerOK func() bool, quiet, longest time.Duration) error {
 	// Exact folds preserve failures as well as successes.
-	return filterCoreWithExpansion(in, out, func(buf []byte, n int) []byte {
-		folded := compactLive(buf, n)
+	machineData := structuredOutput
+	if mode == "--terminal-tests" {
+		machineData = isDocument
+	}
+	return filterCoreGuarded(in, out, func(buf []byte, n int) []byte {
+		folded := compactGuarded(buf, n, machineData)
 		if len(folded) < len(buf) {
 			return frontloadRecovery(buf, folded, n)
 		}
 		if !eligibleNative(buf) || hasFoldMarkers(buf) {
 			return buf
 		}
-		if structuredOutput(buf) {
+		if machineData(buf) {
 			return structuredEvidence(buf, n, mode, producerOK)
 		}
 		return supplementLong(buf, n)
-	}, pruneRecall, firstPreview, nextPreview, true)
+	}, pruneRecall, firstPreview, nextPreview, true, machineData, quiet, longest)
 }
+
+// Tests, builds and linters print code, tables and messages full of commas and
+// angle brackets. Nothing but a complete document is data in their case.
+func isDocument(buf []byte) bool {
+	return evidenceFormat(buf) != "" && len(indexRerun(buf).pass) == 0
+}
+
+// Text that was checked before and that nothing writes to any more. A hook asks
+// several times about one result, and the scan for secrets reads all of it.
+var knownEligible []byte
 
 // Work on the not-yet-displayed suffix so an earlier progress message cannot
 // force an entire large build back to raw. The recovery hash always covers the
 // complete original stream. Eligibility checks run before any persistent write.
 func eligibleNative(buf []byte) bool {
-	return len(buf) <= filterLimit && !recallDisabled() && !bytes.ContainsRune(buf, 0) && utf8.Valid(buf) && !sensitiveLine.Match(buf)
+	if len(buf) > 0 && len(buf) == len(knownEligible) && &buf[0] == &knownEligible[0] {
+		return true
+	}
+	return len(buf) <= filterLimit && !recallDisabled() && !bytes.ContainsRune(buf, 0) && utf8.Valid(buf) && !hasSecret(buf)
 }
 func recoveryHint(id string) string {
-	return "[full output: & " + quote(filepath.Join(appDir(), "rtk-codex.exe")) + " recall " + id + " --full]"
+	return "[full output: " + recallProgram() + " recall " + id + " --full]"
 }
 
+// How the agent's shell starts this executable. Codex runs PowerShell.
+var recallProgram = func() string { return "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) }
+
 func compactLive(buf []byte, previewed int) []byte {
-	if len(buf) < 512 || !eligibleNative(buf) || structuredOutput(buf) || hasFoldMarkers(buf) {
+	return compactGuarded(buf, previewed, structuredOutput)
+}
+
+func compactGuarded(buf []byte, previewed int, machineData func([]byte) bool) []byte {
+	if len(buf) < 512 || !eligibleNative(buf) || machineData(buf) || hasFoldMarkers(buf) {
 		return buf
 	}
-	return publishIfUseful(buf, previewed, foldLog(buf[previewed:]))
+	return publishIfUseful(buf, previewed, foldAfter(buf[:previewed], buf[previewed:]))
 }
 
 // A cheap conservative proxy, not a model tokenizer. Count lexical chunks,
@@ -260,6 +345,10 @@ func filterCore(in io.Reader, out io.Writer, compact func([]byte, int) []byte, p
 }
 
 func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool) error {
+	return filterCoreGuarded(in, out, compact, prune, initial, interval, allowExpanded, structuredOutput, filterQuiet, filterHold)
+}
+
+func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool, machineData func([]byte) bool, quiet, longest time.Duration) error {
 	reads := make(chan filterRead)
 	done := make(chan struct{})
 	defer close(done)
@@ -285,10 +374,18 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 		timer.Stop()
 		timerTick = nil
 	}
+	var holdTick <-chan time.Time
+	if initial > 0 {
+		hold := time.NewTicker(min(quiet, longest) / 4)
+		defer hold.Stop()
+		holdTick = hold.C
+	}
 	previewDue := false
 	previewed := 0
 	passthrough := false
 	var buf []byte
+	var lastRead, heldSince time.Time
+	var folded [][2]int // parts of buf already shown folded
 
 	write := func(data []byte) error {
 		if len(data) == 0 {
@@ -345,8 +442,58 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 		return nil
 	}
 
+	// Show what is held so far. A profitable part may be folded; the hint that
+	// recovers the original follows at the end of the output.
+	flush := func(end int) error {
+		segment := buf[previewed:end]
+		if len(segment) == 0 {
+			return nil
+		}
+		view := segment
+		if allowExpanded && len(segment) >= 512 && eligibleNative(buf) && !machineData(buf) && !hasFoldMarkers(buf) {
+			short := foldAfter(buf[:previewed], segment)
+			before, after := estimatedTokens(segment), estimatedTokens(short)
+			if before-after >= 24 && after*100 <= before*85 {
+				view = short
+				folded = append(folded, [2]int{previewed, end})
+			}
+		}
+		previewed = end
+		heldSince = time.Now()
+		return write(view)
+	}
+	// The original could not be stored, so repeat the folded parts in full.
+	unfold := func() error {
+		if len(folded) == 0 {
+			return nil
+		}
+		if err := write([]byte("\n[RTK: the full output could not be stored. The folded parts follow in full.]\n")); err != nil {
+			return err
+		}
+		for _, part := range folded {
+			if err := write(buf[part[0]:part[1]]); err != nil {
+				return err
+			}
+		}
+		folded = nil
+		return write([]byte("[RTK: end of folded parts]\n"))
+	}
+
 	for {
 		select {
+		case now := <-holdTick:
+			if passthrough || len(buf) == previewed {
+				continue
+			}
+			var err error
+			if now.Sub(lastRead) >= quiet {
+				err = flush(len(buf))
+			} else if now.Sub(heldSince) >= longest {
+				err = flush(max(previewed, bytes.LastIndexByte(buf, '\n')+1))
+			}
+			if err != nil {
+				return err
+			}
 		case <-timerTick:
 			timerTick = nil
 			previewDue = true
@@ -354,8 +501,15 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 				return err
 			}
 		case read := <-reads:
+			lastRead = time.Now()
+			if len(buf) == previewed {
+				heldSince = lastRead
+			}
 			if !passthrough && len(buf)+len(read.data) > filterLimit {
 				if err := write(buf[previewed:]); err != nil {
+					return err
+				}
+				if err := unfold(); err != nil {
 					return err
 				}
 				buf = nil
@@ -392,6 +546,19 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 				}
 				if err := write(result); err != nil {
 					return err
+				}
+				if len(folded) > 0 {
+					id := nativeID(buf)
+					hint := []byte(recoveryHint(id))
+					if !eligibleNative(buf) || publishNative(buf, id) != nil {
+						if err := unfold(); err != nil {
+							return err
+						}
+					} else if !bytes.Contains(result, hint) {
+						if err := write(append(append([]byte("\n"), hint...), '\n')); err != nil {
+							return err
+						}
+					}
 				}
 				if compressed {
 					prune()

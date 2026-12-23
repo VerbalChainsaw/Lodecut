@@ -193,6 +193,19 @@ try {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $lockedSkill $name)).Hash -eq $restored.files[$name]) "Uninstall restored $name."
     }
     & $installer -CodexHome $lockedHome -Uninstall
+    # Values of other tools stay as written, and a file with comments is refused.
+    $exactHome = Join-Path $root 'exact home'
+    [IO.Directory]::CreateDirectory($exactHome) | Out-Null
+    $exactHooks = Join-Path $exactHome 'hooks.json'
+    $exact = '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"a && b <c>","added":"2024-03-05T10:00:00+02:00","id":12345678901234567890,"n":1.50}]}]}}'
+    [IO.File]::WriteAllText($exactHooks, $exact)
+    & $installer -CodexHome $exactHome
+    & $installer -CodexHome $exactHome -Uninstall
+    Assert-True (([IO.File]::ReadAllText($exactHooks) -replace '\n *', '' -replace '": ', '":') -ceq $exact) 'Values of other tools stay as written.'
+    [IO.File]::WriteAllText($exactHooks, '{ // mine' + "`n" + '"hooks":{}}')
+    $commented = (Get-FileHash -LiteralPath $exactHooks).Hash
+    Expect-Failure { & $installer -CodexHome $exactHome } 'A file with comments is refused.'
+    Assert-True ((Get-FileHash -LiteralPath $exactHooks).Hash -eq $commented -and !(Test-Path -LiteralPath (Join-Path $exactHome 'skills/rtk-output/rtk-codex.exe'))) 'Refusal changes nothing.'
     Expect-Failure { & $installer -CodexHome (Join-Path $root 'percent%home') } 'Unsafe shell expansion path rejected.'
     Write-Output 'PASS installer: native hook in Codex cmd and PowerShell, Node-free clean install, path validation, locked-file install/upgrade/uninstall rollback, managed v1 migration, idempotency, conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
 } finally {

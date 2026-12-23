@@ -65,7 +65,7 @@ func insertAfterPreview(prefix, header, suffix []byte) []byte {
 // exact diagnostic excerpt and a usable local recovery command. Machine
 // consumers and sensitive material bypass this path.
 func supplementLong(raw []byte, previewed int) []byte {
-	if len(raw) < supplementMinimum || previewed < 0 || previewed > len(raw) || !eligibleNative(raw) || structuredOutput(raw) || hasFoldMarkers(raw) {
+	if len(raw) < supplementMinimum || previewed < 0 || previewed > len(raw) || !eligibleNative(raw) || hasFoldMarkers(raw) {
 		return raw
 	}
 	id := nativeID(raw)

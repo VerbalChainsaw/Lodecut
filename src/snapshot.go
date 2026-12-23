@@ -107,6 +107,9 @@ type snapshotEntry struct {
 	Stderr string `json:"stderr"`
 	Exit   int    `json:"exit"`
 	Time   int64  `json:"time"`
+	// A later run began and has not been recorded: it is still running, was
+	// stopped, or could not be written.
+	Open bool `json:"open,omitempty"`
 }
 
 type snapshotIndex map[string]snapshotEntry
@@ -302,7 +305,7 @@ func snapshotRemember(key string, stdout, stderr []byte, code int) (bool, error)
 				if info, err := os.Lstat(filepath.Join(dir, stream.id+".gz")); err == nil && !info.Mode().IsRegular() {
 					return errors.New("RTK snapshot entry is not a regular file")
 				}
-				if err := publishNative(stream.data, stream.id); err != nil {
+				if err := keepNative(stream.data, stream.id); err != nil {
 					return err
 				}
 			}
@@ -329,7 +332,7 @@ func snapshotRemember(key string, stdout, stderr []byte, code int) (bool, error)
 // Clear the previous comparison when an observation had to pass through.
 // Don't create any directories or metadata for a first small/ineligible call.
 func snapshotForget(key string) {
-	path := filepath.Join(recallDir(), "entries")
+	path := filepath.Join(storeDir(), "entries")
 	info, err := os.Lstat(filepath.Join(path, snapshotIndexName))
 	if err != nil || !info.Mode().IsRegular() {
 		return

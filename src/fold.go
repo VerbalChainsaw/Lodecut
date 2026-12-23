@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,7 +19,6 @@ import (
 // including package names, times, coverage and original order.
 var goPass = regexp.MustCompile(`^ok[ \t]+[A-Za-z0-9_./@+~:-]+[ \t]+(?:[0-9]+(?:\.[0-9]+)?s|\(cached\))(?:[ \t]+coverage: [0-9.]+% of statements)?$`)
 var cargoPass = regexp.MustCompile(`^test [A-Za-z0-9_:.<>-]+ \.\.\. ok$`)
-var sensitiveLine = regexp.MustCompile("(?i)-----BEGIN [\\w ]*PRIVATE KEY-----|(?:authorization|cookie|password|passwd|secret|access[_-]?key|api[_-]?key|token)\\s*[\"']?\\s*[:=]|(?:gh[pousr]_|github_pat_|sk-|Bearer )[a-zA-Z0-9_-]{16,}")
 
 func recordType(s []byte) string {
 	if len(s) > 2048 {
@@ -73,9 +73,15 @@ func factorSuccess(lines [][]byte, start int) ([]byte, int) {
 	return out.Bytes(), end
 }
 
+var repeatMarker = regexp.MustCompile(`\[x\d+\]`)
+
 // Existing display markers could be mistaken for our frame syntax.
 func hasFoldMarkers(raw []byte) bool {
-	for _, marker := range []string{"[x", "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
+	// Not just "[x": every failing .NET test prints [xUnit.net 00:00:00.12].
+	if bytes.Contains(raw, []byte("[x")) && repeatMarker.Match(raw) {
+		return true
+	}
+	for _, marker := range []string{"[same ", " passing, each as: ", strings.TrimSpace(suiteNote), "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
 		if bytes.Contains(raw, []byte(marker)) {
 			return true
 		}
@@ -83,19 +89,24 @@ func hasFoldMarkers(raw []byte) bool {
 	return false
 }
 
-func foldLog(raw []byte) []byte {
+func foldLog(raw []byte) []byte { return foldAfter(nil, raw) }
+
+// foldAfter folds a part of the output. Prior is what is already visible.
+func foldAfter(prior, raw []byte) []byte {
 	if hasFoldMarkers(raw) {
 		return raw
 	}
 	if bytes.Count(raw, []byte("\n")) > 65536 {
 		return raw
 	}
-	lines := bytes.SplitAfter(raw, []byte("\n"))
+	// Colors cost many tokens and tell a model nothing.
+	lines := bytes.SplitAfter(ansiCode.ReplaceAll(raw, nil), []byte("\n"))
 	if len(lines) > 0 && len(lines[len(lines)-1]) == 0 {
 		lines = lines[:len(lines)-1]
 	}
 	var out bytes.Buffer
-	skipNumericUntil, skipSuccessUntil := 0, 0
+	echo := &echoWriter{prior: ansiCode.ReplaceAll(prior, nil), emit: func(line []byte) { out.Write(line) }}
+	skipNumericUntil, skipSuccessUntil, skipPassesUntil := 0, 0, 0
 	for i := 0; i < len(lines); {
 		// An exact block is lossless apart from terminal newline spelling, which
 		// recall preserves. Pick the shortest period, and never reorder records.
@@ -121,13 +132,14 @@ func foldLog(raw []byte) []byte {
 			if n < 3 {
 				continue
 			}
+			echo.release()
 			for _, l := range lines[i : i+width] {
-				out.Write(l)
+				echo.show(l)
 			}
 			if width == 1 {
-				fmt.Fprintf(&out, "[x%d]\n", n)
+				echo.mark([]byte(fmt.Sprintf("[x%d]\n", n)))
 			} else {
-				fmt.Fprintf(&out, "[previous %d lines x%d total]\n", width, n)
+				echo.mark([]byte(fmt.Sprintf("[previous %d lines x%d total]\n", width, n)))
 			}
 			i += width * n
 			folded = true
@@ -136,12 +148,20 @@ func foldLog(raw []byte) []byte {
 		if folded {
 			continue
 		}
+		if encoded, next := factorSuites(lines, i); next > i {
+			if !bytes.Contains(prior, []byte(suiteNote)) && !bytes.Contains(out.Bytes(), []byte(suiteNote)) {
+				echo.mark([]byte(suiteNote))
+			}
+			echo.mark(encoded)
+			i = next
+			continue
+		}
 		// An unprofitable group has already been scanned. Continue checking
 		// each original line for exact repeats, but do not rescan its suffixes.
 		if i >= skipNumericUntil {
 			encoded, next := factorNumeric(lines, i)
 			if next > i && len(encoded) > 0 {
-				out.Write(encoded)
+				echo.mark(encoded)
 				i = next
 				continue
 			}
@@ -149,16 +169,40 @@ func foldLog(raw []byte) []byte {
 		}
 		if i >= skipSuccessUntil {
 			encoded, next := factorSuccess(lines, i)
+			if i >= skipPassesUntil {
+				// Do not scan an unprofitable group again for each of its lines.
+				other, end := factorPasses(lines, i)
+				if len(other) == 0 {
+					skipPassesUntil = end
+				} else if end >= next && (len(encoded) == 0 || estimatedTokens(other) < estimatedTokens(encoded)) {
+					encoded, next = other, end
+				}
+			}
 			if next > i && len(encoded) > 0 {
-				out.Write(encoded)
+				echo.mark(encoded)
 				i = next
 				continue
 			}
 			skipSuccessUntil = next
 		}
-		out.Write(lines[i])
+		if i >= skipPassesUntil {
+			encoded, next := factorPasses(lines, i)
+			if next > i && len(encoded) > 0 {
+				echo.mark(encoded)
+				i = next
+				continue
+			}
+			skipPassesUntil = next
+		}
+		if encoded, next := factorTotals(lines, i); next > i {
+			echo.mark(encoded)
+			i = next
+			continue
+		}
+		echo.line(lines[i])
 		i++
 	}
+	echo.release()
 	return out.Bytes()
 }
 
@@ -167,6 +211,16 @@ func nativeID(raw []byte) string { sum := sha256.Sum256(raw); return fmt.Sprintf
 // Publish only after writing, closing and reading back the exact recoverable
 // bytes. Native files share v1's retention lock/cap, not its SQLite format.
 func publishNative(raw []byte, id string) error {
+	if err := keepNative(raw, id); err != nil {
+		return err
+	}
+	if storeUnproven {
+		return errors.New("the RTK recall store is new and may not last")
+	}
+	return nil
+}
+
+func keepNative(raw []byte, id string) error {
 	dir, err := entriesDir()
 	if err != nil {
 		return err
@@ -214,7 +268,11 @@ func publishNative(raw []byte, id string) error {
 		if err := makeRoom(dir, name, info.Size(), 1); err != nil {
 			return err
 		}
-		return os.Rename(temp, filepath.Join(dir, name))
+		if err := os.Rename(temp, filepath.Join(dir, name)); err != nil {
+			return err
+		}
+		labelSaved(dir, id, raw)
+		return nil
 	})
 }
 
@@ -247,6 +305,14 @@ func nativeRecall(path string, args []string) ([]byte, error) {
 	}
 	if len(args) >= 3 && (args[2] == "--table-page" || args[2] == "--table-dict-page") {
 		return tablePageRecall(raw, id, path, args)
+	}
+	if len(args) >= 3 && args[2] == "--about" {
+		if len(args) != 4 || len(args[3]) > 256 {
+			return nil, fmt.Errorf("use recall HASH --about \"WORDS\"")
+		}
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+		return aboutLines(raw, args[3]), nil
 	}
 	if len(args) >= 3 && args[2] == "--find" {
 		if len(args) != 4 || args[3] == "" || len(args[3]) > 256 {
@@ -344,7 +410,7 @@ func nativeRecall(path string, args []string) ([]byte, error) {
 		}
 		line := raw[:k]
 		raw = raw[k:]
-		matched := limit > 0 && n >= start && (grep == nil || grep.Match(line))
+		matched := limit > 0 && n >= start && (grep == nil || grep.Match(bytes.TrimRight(line, "\r\n")))
 		if matched {
 			for _, prior := range previous {
 				if prior.number > lastEmitted {

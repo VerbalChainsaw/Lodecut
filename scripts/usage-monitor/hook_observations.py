@@ -22,11 +22,11 @@ ID = re.compile(r"^[a-f0-9]{32}$")
 SESSION = re.compile(r"^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")
 SCOPES = ("day_to_day", "rtk_audit", "unknown")
 FAMILIES = ("search", "read", "build-test", "git", "other", "private")
-MODES = ("Search", "Stderr", "Pages", "Repeat", "Store", "View", "Git", "Legacy", "raw")
+MODES = ("Search", "Stderr", "Pages", "Repeat", "Rerun", "Store", "View", "Git", "Legacy", "raw")
 REASONS = ("rewritten", "raw_optout", "compound", "unsupported", "missing_scope", "other")
 BYTE_KEYS = ("raw_out_bytes", "raw_err_bytes", "view_out_bytes", "view_err_bytes")
 STDOUT_ONLY_MODES = ("Store", "View", "Pages", "Search")
-BOTH_STREAM_MODES = ("Stderr", "Repeat")
+BOTH_STREAM_MODES = ("Stderr", "Repeat", "Rerun")
 DECISION_KEYS = {"kind", "id", "at", "session", "scope", "family", "mode", "decision", "reason"}
 COMPLETION_KEYS = {"kind", "id", "at", "mode", "status", "complete", *BYTE_KEYS}
 

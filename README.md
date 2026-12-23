@@ -26,9 +26,37 @@ Literal `rg -n` searches may automatically group repeated file paths with exact 
 
 The [optional local usage monitor](scripts/usage-monitor/README.md) tracks verified output comparisons, observed recovery costs, and bounded native hook decisions and stream-byte counters.
 
-Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. Supported bare executables can keep stderr separate. Existing explicitly combined pipelines still follow their original PowerShell semantics.
+From its second run in a session, the same test, build or lint command shows only what earlier runs did not: failures, new lines, totals and the exit status, plus a command that recalls the full output. The tests still run every time. To make that possible the full output is kept on your PC, and the result says so.
+
+Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. A plain supported command returns normal and error output as one stream, in the order they were printed. Existing explicitly combined pipelines still follow their original PowerShell semantics.
 
 For a long structured terminal result you expect to inspect rather than pipe, use `npm test # rtk-evidence` to request a recoverable view. Follow its real recall command, replacing `--full` with `--find 'ID'`. Normal structured stdout stays raw; the explicit view is not machine data. If you already intend to archive and inspect a file, native redirection and a local query can be cheaper.
+
+## Claude Code
+
+The same executable has a separate adapter for Claude Code, on Windows with either its PowerShell or its Git Bash tool:
+
+~~~powershell
+./src/rtk-codex.exe claude install
+./src/rtk-codex.exe claude uninstall
+~~~
+
+It adds its hooks to `~/.claude/settings.json` and its own folder, `~/.claude/rtk-output`. A plain test or build command keeps its text and gets a pipe behind it, so failing runs come out short too, with their real exit status. Your deny, ask and allow rules still see the command itself and decide as before. The installer adds allow rules only for the parts RTK adds. The Codex installation is not touched. [Details and limits](docs/FEATURES.md#claude-code).
+
+`recall --all --grep REGEX` searches every kept output of the current folder at once. After Codex or Claude Code compacts a conversation, a short note names the outputs that can still be read.
+
+## Gemini CLI, Qwen Code, GitHub Copilot and OpenCode
+
+~~~powershell
+./src/rtk-codex.exe agent install gemini      # or qwen, copilot, opencode
+./src/rtk-codex.exe agent uninstall gemini
+~~~
+
+These agents let a hook replace a result after the command has ended, so the command itself is never changed. The installer adds one hook to the agent's own settings, puts the program in `~/.rtk-codex`, and refuses files it cannot edit safely. [What each agent supports](docs/FEATURES.md#agents).
+
+## Any command
+
+Results are also shortened by what they are, whatever command printed them: JSON becomes a table without losing a value, search results name each file once, a log becomes its patterns plus every unusual line, and a result that was printed a moment ago becomes one note. Source code and diffs stay whole. [How this works](docs/FEATURES.md#any-command).
 
 ## Recovery
 

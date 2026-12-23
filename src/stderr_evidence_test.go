@@ -237,6 +237,16 @@ func TestStderrSeparateTerminal(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			code := runTerminalStreams(tc.mode, []string{exe, "-test.run=^TestStderrProducer$"}, nil, &stdout, &stderr)
+			if tc.mode == "Store" {
+				// Ordinary commands keep both streams in one, in order.
+				view, sentinel := stdout.String(), "literal stdout sentinel\r\n"
+				original, err := engine([]string{"recall", nativeHintID(t, view), "--full"}, nil)
+				if code != expected || stderr.Len() != 0 || err != nil || !strings.HasPrefix(view, sentinel) ||
+					strings.Replace(string(original), sentinel, "", 1) != string(unittestFixture()) {
+					t.Fatalf("exit %d, streams changed: %.300q", code, view)
+				}
+				return
+			}
 			if code != expected || stdout.String() != "literal stdout sentinel\r\n" {
 				t.Fatalf("incorrect exit or stdout: %d, %q", code, stdout.Bytes())
 			}

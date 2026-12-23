@@ -4,6 +4,8 @@
 
 [Quick start](../README.md) · [Plan](../PLAN.MD) · [Progress](../PROGRESS.MD) · [v1.2 research and release evidence](RELEASE-1.2.0.md) · [Commands](FEATURES.md) · [Defects](DEFECTS.md) · [Handoff](HANDOFFS.md) · [Decisions](DECISIONS.md) · [Runbook](RUNBOOK.md) · [Third-party terms](../THIRD_PARTY.md)
 
+Unreleased work: [changes since 1.2.1](CHANGES-SINCE-1.2.1.md) with results, limits and what is open.
+
 Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architecture and benchmarks](DESIGN.md). The canonical benchmark scripts are under [scripts/workload-audit](../scripts/workload-audit/audit.py) and [paired replay](../scripts/replay-tool-output.py).
 
 Current Core release: [1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). See [qualification, search and coverage architecture](TERMINAL-1.2.1.md), [portable receipt](evidence/v121-validation.json) and [measured savings for long investigations](LONG-INVESTIGATIONS.md). The RC3 qualification is [retained here](evidence/rc3-public-qualification.json).

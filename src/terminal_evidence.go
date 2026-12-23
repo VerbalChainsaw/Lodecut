@@ -11,12 +11,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 )
 
 // Ordinary terminal stdout is unchanged; explicit human view only. Use the existing
 // content store, eligibility checks, retention, and exact read-back; no second index.
 const structuredEvidenceMinimum = 8 << 10
+
+// A server or build daemon that a command leaves running keeps the output
+// pipe open. Stop waiting for it this long after the command itself ended.
+const childWait = 2 * time.Second
+
+const childWaitNotice = "\n[RTK: the command has ended, but a process it started is still running. Anything that process prints from now on is not shown.]\n"
 
 // Native commands inherit the terminal streams separately. Close stdout to the
 // filter only after Wait has delivered the producer status, so a failed
@@ -34,27 +41,46 @@ func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, std
 }
 
 func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return runTerminalTapped(mode, mode, receipt, argv, stdin, stdout, stderr, nil)
+}
+
+// A tap copies both streams as the child wrote them. It never changes what is
+// presented, but stderr then passes through a pipe instead of being inherited.
+func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap) int {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
 	measure := receipt != "" && !hookObservationDisabled()
-	childOut, rawOut := countObserved(w, measure)
+	feed := newPump(w)
+	childOut, rawOut := countObserved(feed, measure)
 	c.Stdout = childOut
 	stdout, viewOut := countObserved(stdout, measure)
 	var rawErr, viewErr *observedWriter
 	var stderrWriter *io.PipeWriter
+	var stderrFeed *pump
 	var stderrDone chan error
 	if mode == "Stderr" && !recallDisabled() {
 		errReader, errWriter := io.Pipe()
 		stderrWriter = errWriter
 		stderrDone = make(chan error, 1)
-		c.Stderr, rawErr = countObserved(errWriter, measure)
+		stderrFeed = newPump(errWriter)
+		c.Stderr, rawErr = countObserved(stderrFeed, measure)
 		stderr, viewErr = countObserved(stderr, measure)
 		go func() {
 			err := filterStderr(errReader, stderr)
 			_ = errReader.CloseWithError(err)
 			stderrDone <- err
 		}()
+	}
+	if tap != nil {
+		c.Stdout = io.MultiWriter(tap, c.Stdout)
+	}
+	if stderrWriter != nil && tap != nil {
+		c.Stderr = io.MultiWriter(tap, c.Stderr)
+	} else if mode == "Store" && !isConsole(stderr) {
+		// One pipe for both streams keeps an error next to the output it
+		// belongs to. Separate pipes would deliver them in a different order.
+		c.Stderr = c.Stdout
 	}
 	var ok atomic.Bool
 	done := make(chan error, 1)
@@ -89,13 +115,16 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 		modeFlag := "--terminal-store"
 		if mode == "View" {
 			modeFlag = "--terminal-view"
+		} else if observedMode == "Rerun" {
+			modeFlag = "--terminal-tests"
 		}
 		err := filterPresentation(r, stdout, modeFlag, ok.Load)
 		_ = r.CloseWithError(err)
 		done <- err
 	}()
-	err := c.Run()
+	leftRunning, err := runChild(c)
 	ok.Store(err == nil)
+	_ = feed.Close()
 	_ = w.Close()
 	ferr := <-done
 	// Finish stdout before the final compact stderr write. While the
@@ -103,12 +132,20 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 	// or stream directly after its capture ceiling is exceeded.
 	var serr error
 	if stderrWriter != nil {
+		_ = stderrFeed.Close()
 		_ = stderrWriter.Close()
 		serr = <-stderrDone
 	}
+	if leftRunning {
+		_, _ = io.WriteString(stdout, childWaitNotice)
+	}
 	_, exited := err.(*exec.ExitError)
+	if tap != nil {
+		tap.exited = err == nil || exited
+	}
 	complete := (err == nil || exited) && ferr == nil && serr == nil &&
-		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil)
+		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil) &&
+		(observedMode != "Rerun" || tap != nil)
 	code := 0
 	if err != nil {
 		code = status(err)
@@ -120,7 +157,7 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 	// For inherited stderr the byte delta is zero, but its absolute size is
 	// not observed. Report this mode as stdout-only rather than changing fd
 	// behavior to count it.
-	observeCompletion(receipt, mode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
+	observeCompletion(receipt, observedMode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
 	return code
 }
 
@@ -221,7 +258,7 @@ func evidenceFormat(raw []byte) string {
 	return ""
 }
 func structuredEvidence(raw []byte, previewed int, mode string, producerOK func() bool) []byte {
-	if (mode != "--terminal-store" && mode != "--terminal-view") || len(raw) < structuredEvidenceMinimum {
+	if mode != "--terminal-view" || len(raw) < structuredEvidenceMinimum {
 		return raw
 	}
 	format := evidenceFormat(raw)
@@ -230,9 +267,6 @@ func structuredEvidence(raw []byte, previewed int, mode string, producerOK func(
 	}
 	id := nativeID(raw)
 	if publishNative(raw, id) != nil {
-		return raw
-	}
-	if mode == "--terminal-store" {
 		return raw
 	}
 	cmd := "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) + " recall " + id

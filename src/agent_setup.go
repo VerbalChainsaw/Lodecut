@@ -1,0 +1,278 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+)
+
+// Install for Gemini CLI, Qwen Code, GitHub Copilot and OpenCode. They share
+// one copy of the program in ~/.rtk-codex. Gemini and Qwen keep hooks in their
+// settings file, the other two read a file of our own.
+
+//go:embed opencode.js
+var opencodePlugin string
+
+const agentFileMark = "RTK-Codex"
+
+type agentTarget struct {
+	label string
+	home  func(user string) string // must exist, or the agent is not there
+	file  string                   // below home
+	hooks func(exe string) []hookGroup
+	text  func(exe string) []byte // instead of hooks: the whole file
+}
+
+func homeFrom(variable, folder string) func(string) string {
+	return func(user string) string {
+		if at := os.Getenv(variable); variable != "" && at != "" {
+			return at
+		}
+		return filepath.Join(user, filepath.FromSlash(folder))
+	}
+}
+
+type execHook struct {
+	Type    string   `json:"type"`
+	Command string   `json:"command"`
+	Args    []string `json:"args,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Timeout int      `json:"timeout"` // milliseconds for Gemini, seconds for Qwen
+}
+
+// Gemini CLI has no form without a shell: PowerShell on Windows, else Bash.
+func geminiCommand(exe string) string {
+	if runtime.GOOS == "windows" {
+		return "& " + quote(exe) + " agent-hook gemini"
+	}
+	return "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' agent-hook gemini"
+}
+
+var agentTargets = map[string]*agentTarget{
+	"gemini": {label: "Gemini CLI", home: homeFrom("", ".gemini"), file: "settings.json", hooks: func(exe string) []hookGroup {
+		hook := execHook{Type: "command", Command: geminiCommand(exe), Name: agentFileMark, Timeout: 10000}
+		return []hookGroup{{"AfterTool", "^run_shell_command$", hook}}
+	}},
+	"qwen": {label: "Qwen Code", home: homeFrom("", ".qwen"), file: "settings.json", hooks: func(exe string) []hookGroup {
+		hook := execHook{Type: "command", Command: exe, Args: []string{"agent-hook", "qwen"}, Name: agentFileMark, Timeout: 10}
+		return []hookGroup{{"PostToolUse", "^run_shell_command$", hook}, {"PostToolUseFailure", "^run_shell_command$", hook}, {"SessionStart", "compact", hook}}
+	}},
+	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/rtk-codex.json", text: func(exe string) []byte {
+		hook := []any{struct {
+			Type    string   `json:"type"`
+			Exec    string   `json:"exec"`
+			Args    []string `json:"args"`
+			Timeout int      `json:"timeoutSec"`
+			Comment string   `json:"comment"`
+		}{"command", exe, []string{"agent-hook", "copilot"}, 10, "Added by " + agentFileMark}}
+		var out bytes.Buffer
+		_ = json.Indent(&out, encodeRaw(map[string]any{"version": 1, "hooks": map[string]any{"postToolUse": hook, "preCompact": hook}}), "", "  ")
+		return append(out.Bytes(), '\n')
+	}},
+	"opencode": {label: "OpenCode", home: func(user string) string {
+		return filepath.Join(homeFrom("XDG_CONFIG_HOME", ".config")(user), "opencode")
+	}, file: "plugins/rtk-codex.js", text: func(exe string) []byte {
+		return []byte(strings.Replace(opencodePlugin, "__RTK__", string(encodeRaw(exe)), 1))
+	}},
+}
+
+func agentSetup(name string, install bool, out, errOut io.Writer) int {
+	user, err := os.UserHomeDir()
+	message := ""
+	if err == nil {
+		message, err = agentSetupIn(user, name, install)
+	}
+	if err != nil {
+		fmt.Fprintf(errOut, "RTK-Codex for %s: %v\n", agentTargets[name].label, err)
+		return 1
+	}
+	fmt.Fprintln(out, message)
+	return 0
+}
+
+// The agents share one program and one record of who uses it.
+func agentSetupIn(user, name string, install bool) (message string, err error) {
+	err = oneInstall(user, install, func() error {
+		var failed error
+		message, failed = agentSetupAlone(user, name, install)
+		return failed
+	})
+	return message, err
+}
+
+func agentSetupAlone(user, name string, install bool) (string, error) {
+	agent := agentTargets[name]
+	home := agent.home(user)
+	if info, err := os.Stat(home); install && (err != nil || !info.IsDir()) {
+		return "", fmt.Errorf("%s was not found (no folder %s)", agent.label, home)
+	}
+	folder, path := filepath.Join(user, ".rtk-codex"), filepath.Join(home, filepath.FromSlash(agent.file))
+	target, record := filepath.Join(folder, "rtk-codex.exe"), filepath.Join(folder, ".rtk-install.json")
+	digest := func(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
+	var owned struct {
+		Version int      `json:"version"`
+		SHA256  string   `json:"sha256"`
+		Before  string   `json:"before"` // still in place if an upgrade was cut off
+		Agents  []string `json:"agents"`
+	}
+	current, err := readRegular(target)
+	if err != nil {
+		return "", err
+	}
+	recorded, err := readRegular(record)
+	if err != nil {
+		return "", err
+	}
+	if recorded != nil {
+		err = json.Unmarshal(recorded, &owned)
+	}
+	if current != nil && (recorded == nil || err != nil || owned.Version != 1 || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
+		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", target)
+	}
+	before, err := readRegular(path)
+	if err != nil {
+		return "", err
+	}
+	after, err := agent.edit(before, path, target, install)
+	if err != nil {
+		return "", err
+	}
+	save := func() error {
+		if after == nil {
+			return nil
+		}
+		if latest, err := readRegular(path); err != nil {
+			return err
+		} else if !bytes.Equal(latest, before) {
+			return fmt.Errorf("%s changed during the installation. Try again", path)
+		}
+		if len(after) == 0 {
+			return os.Remove(path)
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			return err
+		}
+		return replaceFile(path, after, 0600)
+	}
+	write := func() error { return replaceFile(record, encodeRaw(owned), 0600) }
+	if !install {
+		// The hook goes first, so it never points at a missing program.
+		if err := save(); err != nil {
+			return "", err
+		}
+		if after == nil && !slices.Contains(owned.Agents, name) {
+			return "RTK-Codex is not installed for " + agent.label + ".", nil
+		}
+		owned.Agents = slices.DeleteFunc(owned.Agents, func(one string) bool { return one == name })
+		if len(owned.Agents) > 0 {
+			return "RTK-Codex removed from " + agent.label + ".", write()
+		}
+		for _, file := range []string{target, record} {
+			if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return "", fmt.Errorf("the hook is removed, but %w. Run uninstall from the downloaded copy", err)
+			}
+		}
+		_ = os.Remove(folder) // only when no kept output remains
+		return "RTK-Codex removed from " + agent.label + ". Kept output was left alone.", nil
+	}
+	source, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	program, err := os.ReadFile(source)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(folder, 0700); err != nil {
+		return "", err
+	}
+	if info, err := os.Lstat(folder); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("%s is not a regular folder", folder)
+	}
+	owned.Version, owned.SHA256, owned.Before = 1, digest(program), ""
+	if current != nil {
+		owned.Before = digest(current)
+	}
+	if !slices.Contains(owned.Agents, name) {
+		owned.Agents = append(owned.Agents, name)
+	}
+	if err := write(); err != nil {
+		return "", err
+	}
+	if !bytes.Equal(current, program) {
+		if err := replaceFile(target, program, 0700); err != nil {
+			return "", err
+		}
+	}
+	if err := save(); err != nil {
+		return "", err
+	}
+	return "RTK-Codex installed for " + agent.label + ". Start a new session to use it.", nil
+}
+
+// The agent's file with our part added or removed: nil when nothing changes,
+// empty when the file goes away.
+func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([]byte, error) {
+	if agent.text != nil {
+		ours := agent.text(exe)
+		switch {
+		case before != nil && !bytes.Contains(before, []byte("Added by "+agentFileMark)):
+			return nil, fmt.Errorf("%s belongs to something else. Move it away first", path)
+		case !install && before == nil, install && bytes.Equal(before, ours):
+			return nil, nil
+		case !install:
+			return []byte{}, nil
+		}
+		return ours, nil
+	}
+	raw := bytes.TrimSpace(bytes.TrimPrefix(before, []byte{0xef, 0xbb, 0xbf}))
+	if len(raw) == 0 {
+		raw = []byte("{}")
+	}
+	settings, err := readMembers(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w. A file with comments cannot be edited safely", path, err)
+	}
+	var events []jsonMember
+	if value := getMember(settings, "hooks"); value != nil {
+		if events, err = readMembers(value); err != nil {
+			return nil, fmt.Errorf("%s hooks: %w", path, err)
+		}
+	}
+	groups := agent.hooks(exe)
+	ours := groups[0].hook.(execHook)
+	events, changed, err := editHooks(events, groups, func(raw json.RawMessage) bool {
+		var hook struct { // the user may have changed the rest
+			Command string
+			Args    []string
+		}
+		return json.Unmarshal(raw, &hook) == nil && hook.Command == ours.Command && slices.Equal(hook.Args, ours.Args)
+	}, install)
+	if err != nil {
+		return nil, fmt.Errorf("%s %w", path, err)
+	}
+	if !changed {
+		return nil, nil
+	}
+	if len(events) > 0 {
+		settings = setMember(settings, "hooks", writeMembers(events))
+	} else {
+		settings = setMember(settings, "hooks", nil)
+	}
+	var out bytes.Buffer
+	if err := json.Indent(&out, writeMembers(settings), "", "  "); err != nil {
+		return nil, err
+	}
+	out.WriteByte('\n')
+	return out.Bytes(), nil
+}
