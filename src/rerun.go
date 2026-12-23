@@ -110,8 +110,9 @@ var (
 	// what they found in it.
 	pathHeading = regexp.MustCompile(`^(?:[A-Za-z]:)?[./\\][^:]*[/\\][^:/\\]*\.\w+$|^[^\s:]+[/\\][^\s:/\\]*\.\w+$|^[\w.-]+\.(?:[cm]?[jt]sx?|py|vue|svelte|css|scss|go|rs|java|cs|rb|php)$`)
 
-	errorLine   = regexp.MustCompile(`(?i)\berrors?\b|\bfail`)
-	warningLine = regexp.MustCompile(`(?i)\bwarn(?:ing)?s?\b|deprecat`)
+	compilerDiagnostic = regexp.MustCompile(`(?i)^(?:[^\r\n]+\(\d+,\s*\d+\)|[^\r\n]+:\d+:\d+):\s*(?:fatal\s+)?error(?:\s+[A-Z]+\d+)?\s*:`)
+	errorLine          = regexp.MustCompile(`(?i)\berrors?\b|\bfail`)
+	warningLine        = regexp.MustCompile(`(?i)\bwarn(?:ing)?s?\b|deprecat`)
 
 	// Producer lines that read like this adapter's own markers.
 	rerunSpoof = regexp.MustCompile(`^\[(?:\d+ unchanged lines|x\d+)\]|^\[RTK|^\[same \d+ lines`)
@@ -264,7 +265,7 @@ func classifyNewLine(line []byte, afterPass bool) (rerunKind, string) {
 		return rerunOther, string(core)
 	case bytes.HasPrefix(core, []byte("✖ ")) && totalLine.Match(core): // ESLint's count
 		return rerunTotal, string(core)
-	case failLine.Match(core) && !bytes.Equal(core, []byte("● Console")):
+	case (failLine.Match(core) || compilerDiagnostic.Match(core)) && !bytes.Equal(core, []byte("● Console")):
 		return rerunFailure, failureText(string(core))
 	case tapSkipped.Match(core):
 		return rerunOther, string(text) // neither passed nor failed
