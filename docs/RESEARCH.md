@@ -18,13 +18,14 @@ This is deterministic evidence selection, not semantic equivalence guaranteed fo
 
 | Measurement | Baseline | Presented output | Reduction | Scope |
 | --- | ---: | ---: | ---: | --- |
-| 1.4.0 | 267,095 tokens | 112,341 tokens | 57.9% | 376 recorded noisy test/build/lint runs, Claude Code Git Bash replay on Linux |
+| 1.4.0 (producer-reported) | 267,095 tokens | 112,341 tokens | 57.9% | Historical Linux-hosted overlay replay; exact executable unavailable |
+| 1.4.0 (independent overlay reconstruction) | 267,095 tokens | 113,567 tokens | 57.48% | Same recovered 376 recordings; Bash/clipping/o200k_base, 170 exact recall handles, no mismatches |
 | 1.3.0 | 267,095 tokens | 113,057 tokens | 57.7% | Same reported Git Bash replay form |
 | 1.3.0 | 267,095 tokens | 114,320 tokens | 57.2% | Separate Windows PowerShell replay; 344 piped runs |
 | Context Mode 2.2.24 | 267,095 tokens | 217,055 tokens | 18.7% | Reported comparison on the recorded jobs, not a head-to-head model session |
 | 1.2.1 | 24,128 tokens | 14,579 tokens | 39.6% | Earlier native terminal evidence workload, including measured retrieval cost |
 
-The recorded corpus covers 47 commands across nine language ecosystems and eight states in synthetic projects using real runners; token counts use o200k_base. The 1.4.0 replay reports zero recall mismatches. The Windows 1.3.0 replay also reports zero recall mismatches. These are version-specific measurements, not a prediction of every workload, not complete session tokens, not billing reductions and not real-model task completion. The full original 376 recording dataset is not currently in the public repository; the released reports and scripts allow inspection of methods, but an exact external rerun requires that dataset.
+The recorded corpus covers 47 commands across nine language ecosystems and eight states in synthetic projects using real runners; token counts use o200k_base. The 1.4.0 producer replay reports zero recall mismatches; the independently reconstructed overlay also verifies every returned handle. The Windows 1.3.0 replay also reports zero recall mismatches. These are version-specific measurements, not a prediction of every workload, not complete session tokens, not billing reductions and not real-model task completion. The original 376-recording dataset was recovered from the previously supplied benchmark handoff and is not currently in the public repository; the released reports and scripts allow inspection of methods, but an exact external rerun requires that dataset.
 
 The earlier 1.2.1 native qualification reports 67/67 matching exits, 3,577/3,577 required facts, 18/18 byte-exact controls and no decoder errors. With 52,972 fresh work tokens and a counterfactual 9,549 additional terminal tokens, the inferred whole-work reduction is 15.27% (cache-inclusive approximately 1.92%); this is counterfactual accounting, not a randomized causal experiment. One deliberately narrow native query took 67 tokens where a broad Lodecut view took 4,225. If the question is known, ask the narrow question.
 

@@ -6,7 +6,8 @@ Lodecut is designed to preserve recoverable evidence while presenting less termi
 
 | Workload | Original output tokens | Lodecut output tokens | Reduction |
 | --- | ---: | ---: | ---: |
-| 376 recorded test, build and lint runs, Claude Code Git Bash form on Linux | 267,095 | 112,341 | 57.9% |
+| 376 recorded test, build and lint runs, producer-reported historical Linux overlay | 267,095 | 112,341 | 57.9% |
+| Same recovered corpus, reconstructed 1.4.0 Linux overlay | 267,095 | 113,567 | 57.48% |
 
 Provenance: the exact Linux benchmark executable is not available. The matching earlier producer harness uses a Linux experimental Go overlay for Windows-only code; the public 1.4.0 tag does not build natively on Linux. Treat this as a producer-reported historical replay, not a reproducible public-source Linux binary benchmark. Tokenizer: o200k_base. Zero recall mismatches in the recorded workload. This comparison measures command output text, not model billing, real-model task productivity, overall context usage or Windows-specific savings. The workload is a selected corpus of noisy engineering commands, not a representative sample of every session.
 
