@@ -160,14 +160,14 @@ Area 'Codex installer' {
 # The installers take over from RTK-Codex 1.3.0, as this was called before. $Rtk is its unpacked package or source with the program.
 Area 'From RTK-Codex' {
     if ($dry) { Note 'From RTK-Codex' 'not on Linux' 'skip'; return }
-    if (!$Rtk) { $Rtk = Get-ChildItem (Join-Path $HOME 'Development/RTK-Codex-1.3.0-source-*/*/rtk-codex'), (Join-Path $HOME 'RTK-Codex-1.3.0') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_ 'src/rtk-codex.exe') } | Select-Object -First 1 -ExpandProperty FullName }
+    if (!$Rtk) { $Rtk = Get-Item (Join-Path $HOME 'Development/RTK-Codex-1.3.0-source-*/*/rtk-codex'), (Join-Path $HOME 'RTK-Codex-1.3.0') -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_ 'src/rtk-codex.exe') } | Select-Object -First 1 -ExpandProperty FullName }
     if (!$Rtk) { Check 'From RTK-Codex' 'needs -Rtk FOLDER with RTK-Codex 1.3.0' $false; return }
     $state = $env:LODECUT_STATE_DIR; Remove-Item Env:LODECUT_STATE_DIR
     try {
         $oldExe = Join-Path $Rtk 'src/rtk-codex.exe'
         Check 'From RTK-Codex' 'the old program is 1.3.0' ((Start-It $oldExe @('version')).Out.Trim() -eq 'RTK-Codex 1.3.0') $oldExe
         # Codex
-        $env:CODEX_HOME = Join-Path $scratch 'codex-from-rtk'; [void][IO.Directory]::CreateDirectory($env:CODEX_HOME)
+        $env:CODEX_HOME = Join-Path $scratch 'codex-from-old'; [void][IO.Directory]::CreateDirectory($env:CODEX_HOME)
         $hooks = Join-Path $env:CODEX_HOME 'hooks.json'
         [IO.File]::WriteAllText($hooks, '{"hooks":{"PreToolUse":[{"matcher":"^Other$","hooks":[{"type":"command","command":"echo unrelated"}]}]}}')
         & (Join-Path $Rtk 'scripts/install.ps1') -CodexHome $env:CODEX_HOME | Out-Null
@@ -178,7 +178,7 @@ Area 'From RTK-Codex' {
         $busy = Start-Busy (Join-Path $oldFolder 'rtk-codex.exe')
         try { $problem = try { & (Join-Path $kit 'scripts/install.ps1') -CodexHome $env:CODEX_HOME 3>&1 | Out-String } catch { "THROWN $_" } } finally { Stop-Busy $busy }
         $now = [IO.File]::ReadAllText($hooks); $installed = Join-Path $env:CODEX_HOME 'skills/lodecut-output/lodecut.exe'
-        Check 'From RTK-Codex' 'Codex: only the new hooks, the other hook stays, the old folder is gone' ($now -notlike '*rtk*' -and [regex]::Matches($now, 'lodecut\.exe').Count -eq 3 -and $now -like '*echo unrelated*' -and !(Test-Path $oldFolder)) "$problem`n$now"
+        Check 'From RTK-Codex' 'Codex: only the new hooks, the other hook stays, the old folder is gone' ($now -notlike '*rtk-*' -and [regex]::Matches($now, 'lodecut\.exe').Count -eq 3 -and $now -like '*echo unrelated*' -and !(Test-Path $oldFolder)) "$problem`n$now"
         Check 'From RTK-Codex' 'Codex: an output kept by the old program can be recalled' ($id -and (Start-It $installed @('recall', $id, '--full')).Out.Replace("`r", '') -eq $text) "$id $problem"
         $edited = Join-Path $scratch 'codex-edited'
         & (Join-Path $Rtk 'scripts/install.ps1') -CodexHome $edited | Out-Null
@@ -186,7 +186,7 @@ Area 'From RTK-Codex' {
         $problem = try { & (Join-Path $kit 'scripts/install.ps1') -CodexHome $edited | Out-Null; '' } catch { "$_" }
         Check 'From RTK-Codex' 'Codex: an edited SKILL.md stops the installation and nothing changes' ($problem -like '*has changed*' -and (Test-Path (Join-Path $edited 'skills/rtk-output/rtk-codex.exe')) -and !(Test-Path (Join-Path $edited 'skills/lodecut-output/lodecut.exe'))) $problem
         # Claude Code
-        $env:CLAUDE_CONFIG_DIR = Join-Path $scratch 'claude-from-rtk'; [void][IO.Directory]::CreateDirectory($env:CLAUDE_CONFIG_DIR)
+        $env:CLAUDE_CONFIG_DIR = Join-Path $scratch 'claude-from-old'; [void][IO.Directory]::CreateDirectory($env:CLAUDE_CONFIG_DIR)
         $settings = Join-Path $env:CLAUDE_CONFIG_DIR 'settings.json'
         [IO.File]::WriteAllText($settings, '{"permissions":{"allow":["Bash(git status)"]},"model":"opus"}')
         [void](Start-It $oldExe @('claude', 'install'))
@@ -195,7 +195,7 @@ Area 'From RTK-Codex' {
         $busy = Start-Busy (Join-Path $oldFolder 'rtk-codex.exe')
         try { $run = Start-It $exe @('claude', 'install') } finally { Stop-Busy $busy }
         $now = [IO.File]::ReadAllText($settings); $installed = Join-Path $env:CLAUDE_CONFIG_DIR 'lodecut-output/lodecut.exe'
-        Check 'From RTK-Codex' 'Claude Code: only the new hooks and rules, the other settings stay, the old folder is gone' ($run.Code -eq 0 -and $now -notlike '*rtk*' -and [regex]::Matches($now, '"claude-hook"').Count -eq 4 -and $now -like '*Bash(git status)*' -and $now -like '*opus*' -and !(Test-Path $oldFolder)) "$($run.Out) $($run.Err)`n$now"
+        Check 'From RTK-Codex' 'Claude Code: only the new hooks and rules, the other settings stay, the old folder is gone' ($run.Code -eq 0 -and $now -notlike '*rtk-*' -and [regex]::Matches($now, '"claude-hook"').Count -eq 4 -and $now -like '*Bash(git status)*' -and $now -like '*opus*' -and !(Test-Path $oldFolder)) "$($run.Out) $($run.Err)`n$now"
         Check 'From RTK-Codex' 'Claude Code: an output kept by the old program can be recalled' ($id -and (Start-It $installed @('recall', $id, '--full')).Out.Replace("`r", '') -eq $text) "$id $($run.Out)"
     } finally { $env:LODECUT_STATE_DIR = $state }
 }
