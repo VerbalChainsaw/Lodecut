@@ -314,6 +314,7 @@ type rerunStream struct {
 	markers   bool
 	tokens    int
 	gaveBack  bool
+	whole     bool // gave back only at the end, so raw is complete
 
 	lastInput    time.Time
 	lastShown    time.Time
@@ -662,8 +663,14 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 		return
 	}
 	id := nativeID(s.raw)
-	if !rerunStorable(s.raw) || publishNative(s.raw, id) != nil {
+	if !rerunStorable(s.raw) {
 		s.giveBack()
+		return
+	}
+	if publishNative(s.raw, id) != nil {
+		raw := s.raw
+		s.giveBack()
+		s.raw, s.whole = raw, true
 		return
 	}
 	s.flushBlock(0)
@@ -693,7 +700,7 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 			}
 		}
 	}
-	same := !s.changed && len(absent) == 0 && !missing && s.restored == 0
+	same := !base.open && !s.changed && len(absent) == 0 && !missing && s.restored == 0
 	outcome := fmt.Sprintf("exit %d, was %d", code, base.exit)
 	if base.exit < 0 {
 		outcome = fmt.Sprintf("exit %d, result of the last run unknown", code)
@@ -716,6 +723,12 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 		}
 	} else if code == base.exit && code >= 0 && same {
 		outcome = fmt.Sprintf("exit %d, same as before", code)
+	}
+	if base.open {
+		outcome = "the last run did not finish or was not recorded, compared with the one before"
+		if code >= 0 {
+			outcome = fmt.Sprintf("exit %d, ", code) + outcome
+		}
 	}
 	if code == exitStopped {
 		outcome = "stopped before the command ended"
@@ -868,19 +881,72 @@ func rerunStorable(raw []byte) bool { return eligibleNative(raw) && !hasFoldMark
 // Earlier output of this command in this session and folder.
 type rerunBaseline struct {
 	found      bool
+	open       bool // a run after that one was not recorded
 	recorded   bool // the last run itself is known, not only the last passing one
 	exit       int
 	last, pass []byte
 }
 
+// rerunLoad finds the earlier runs and marks the last one as followed by a run
+// that has begun. The mark goes when that run is recorded. If it stays, the
+// next run knows that it missed one.
 func rerunLoad(key, passKey string) rerunBaseline {
 	var base rerunBaseline
-	root := filepath.Join(storeDir(), "entries")
-	if info, err := os.Lstat(filepath.Join(root, snapshotIndexName)); err != nil || !info.Mode().IsRegular() {
+	own, other := snapshotIndex{}, snapshotIndex{}
+	dir, elsewhere := "", otherStore()
+	if info, err := os.Lstat(filepath.Join(storeDir(), "entries", snapshotIndexName)); err == nil && info.Mode().IsRegular() {
+		if dir, err = entriesDir(); err != nil {
+			dir = ""
+		}
+	}
+	if dir == "" && elsewhere == "" {
 		return base
 	}
-	dir, err := entriesDir()
-	if err != nil {
+	read := func(from, id string) []byte {
+		path := filepath.Join(from, id+".gz")
+		info, err := os.Lstat(path)
+		if id == "" || err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		// An evicted or damaged entry only means less is hidden.
+		raw, err := readNative(path, id)
+		if err != nil {
+			return nil
+		}
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+		return raw
+	}
+	if elsewhere != "" {
+		if index, err := snapshotReadIndex(elsewhere); err == nil {
+			snapshotTrim(index, time.Now(), key)
+			other = index
+		}
+		if _, found := other[key]; found && dir == "" {
+			dir, _ = entriesDir() // to mark this run
+		}
+	}
+	// The run before may have used the other store: inside or outside a sandbox.
+	newest := func(key string) (snapshotEntry, string, bool) {
+		mine, found := own[key]
+		theirs, there := other[key]
+		if there && (!found || theirs.Time > mine.Time) {
+			return theirs, elsewhere, true
+		}
+		return mine, dir, found
+	}
+	load := func() error {
+		entry, from, found := newest(key)
+		green, greenFrom, passed := newest(passKey)
+		base.found, base.recorded, base.exit, base.open = found || passed, found && (entry.Stdout != "" || !entry.Open), entry.Exit, entry.Open
+		base.last = read(from, entry.Stdout)
+		if passed && green.Exit == 0 {
+			base.pass = read(greenFrom, green.Stdout)
+		}
+		return nil
+	}
+	if dir == "" {
+		_ = load()
 		return base
 	}
 	_ = withRecallLock(dir, func() error {
@@ -889,31 +955,24 @@ func rerunLoad(key, passKey string) rerunBaseline {
 			return err
 		}
 		snapshotTrim(index, time.Now(), key)
-		entry, found := index[key]
-		green, passed := index[passKey]
-		base.found, base.recorded, base.exit = found || passed, found, entry.Exit
-		read := func(id string) []byte {
-			path := filepath.Join(dir, id+".gz")
-			info, err := os.Lstat(path)
-			if id == "" || err != nil || !info.Mode().IsRegular() {
-				return nil
-			}
-			// An evicted or damaged entry only means less is hidden.
-			raw, err := readNative(path, id)
-			if err != nil {
-				return nil
-			}
-			now := time.Now()
-			_ = os.Chtimes(path, now, now)
-			return raw
-		}
-		base.last = read(entry.Stdout)
-		if passed && green.Exit == 0 {
-			base.pass = read(green.Stdout)
+		own = index
+		_ = load()
+		if entry, _, found := newest(key); found {
+			entry.Open, entry.Time = true, time.Now().UnixNano()
+			own[key] = entry
+			saveIndex(dir, own)
 		}
 		return nil
 	})
 	return base
+}
+
+// saveIndex writes the index, or removes it: an old one would describe a run
+// that is no longer the last.
+func saveIndex(dir string, index snapshotIndex) {
+	if snapshotWriteIndex(dir, index) != nil {
+		_ = os.Remove(filepath.Join(dir, snapshotIndexName))
+	}
 }
 
 // Record this run for the next comparison and return its recall ID. Output
@@ -946,10 +1005,12 @@ func rerunRemember(key, passKey string, known bool, raw []byte, code int, comple
 			}
 			labelExit(dir, entry.Stdout, code)
 		} else {
-			delete(index, key)
+			// Not deleted: the other store may hold an older run.
+			index[key] = snapshotEntry{Open: true, Time: entry.Time}
 		}
 		snapshotTrim(index, time.Now(), key)
-		return snapshotWriteIndex(dir, index)
+		saveIndex(dir, index)
+		return nil
 	})
 	if !storable {
 		return ""
@@ -1022,7 +1083,6 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 	feed := newPump(out)
 	child, rawOut := countObserved(feed, measure)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, child, child
-	cmd.WaitDelay = childWait
 	done, stopped := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -1037,14 +1097,10 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 			}
 		}
 	}()
-	producerErr := cmd.Run()
+	leftRunning, producerErr := runChild(cmd)
 	_ = feed.Close()
 	close(done)
 	<-stopped
-	leftRunning := errors.Is(producerErr, exec.ErrWaitDelay)
-	if leftRunning {
-		producerErr = nil
-	}
 	code := status(producerErr)
 	var exit *exec.ExitError
 	exited := producerErr == nil || errors.As(producerErr, &exit)
@@ -1053,7 +1109,7 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 		_, _ = io.WriteString(view, childWaitNotice)
 	}
 	complete := exited && out.err == nil
-	rerunRemember(key, passKey, true, out.raw, code, exited && !out.gaveBack)
+	rerunRemember(key, passKey, true, out.raw, code, exited && (!out.gaveBack || out.whole))
 	observeCompletion(receipt, "Rerun", code, rawOut.bytes(), 0, viewOut.bytes(), 0, complete && completeCounts(rawOut, viewOut))
 	if producerErr == nil && !complete {
 		return 1

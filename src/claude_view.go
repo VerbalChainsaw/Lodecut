@@ -15,7 +15,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -234,9 +233,13 @@ func claudeHeld(key string) {
 	})
 }
 
-const claudeHeldNotice = "[RTK: the tests look finished, but something they started still holds the output, so the shell waits for it. RTK will not pipe this command again.]\n"
+const claudeHeldNotice = "[RTK: the command has ended, but something it started still holds the output, so the shell waits for it. RTK will not pipe this command again.]\n"
 
-var claudeHeldAfter = 5 * time.Second
+var (
+	claudeHeldAfter = 2 * time.Second
+	claudeEndedBash = pipelineEnded
+	claudeEndedPwsh = shellIdle
+)
 
 // The view reads the command's output from a pipe and never stops early: that
 // would break the command.
@@ -293,14 +296,28 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 		}
 		rerunRemember(last, pass, base.found, raw, code, complete)
 	}
-	idle := newClaudeIdle(func() {
-		claudeHeld(key)
-		stream.mu.Lock()
-		defer stream.mu.Unlock()
-		_, _ = io.WriteString(stdout, claudeHeldNotice)
+	// Bash waits for this program only, so the view can end with the command.
+	// PowerShell itself waits for the pipe: say so, and do not pipe again.
+	var left atomic.Bool
+	stopWatching := watchPipe(claudeHeldAfter, map[bool]func() (bool, bool){true: claudeEndedPwsh, false: claudeEndedBash}[follows], func() {
+		if follows {
+			claudeHeld(key)
+			stream.mu.Lock()
+			defer stream.mu.Unlock()
+			_, _ = io.WriteString(stdout, claudeHeldNotice)
+			return
+		}
+		left.Store(true)
+		keepReading(stdin)
+		_ = writer.Close()
 	})
-	defer idle.stop()
-	input := io.TeeReader(source, idle)
+	defer func() {
+		stopWatching()
+		if left.Load() {
+			_, _ = io.WriteString(stdout, childWaitNotice)
+		}
+	}()
+	input := io.Reader(source)
 	if !stream.compare {
 		tap := &rerunTap{}
 		err := filterHeld(io.TeeReader(input, tap), stdout, "--terminal-tests", func() bool { return source.code == 0 }, 500*time.Millisecond, time.Second)
@@ -330,49 +347,8 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 		return 143
 	}
 	stream.finish(source.code, base)
-	remember(stream.raw, !stream.gaveBack)
+	remember(stream.raw, !stream.gaveBack || stream.whole)
 	return 0
-}
-
-// claudeIdle notices that a run printed its totals and then nothing more,
-// while the pipe stays open.
-type claudeIdle struct {
-	mu    sync.Mutex
-	tail  []byte
-	timer *time.Timer
-	held  func()
-}
-
-func newClaudeIdle(held func()) *claudeIdle { return &claudeIdle{held: held} }
-
-func (c *claudeIdle) Write(data []byte) (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.timer != nil {
-		c.timer.Stop()
-		c.timer = nil
-	}
-	c.tail = append(c.tail, data...)
-	c.tail = c.tail[max(0, len(c.tail)-2048):]
-	total := false
-	lines := bytes.Split(bytes.TrimSpace(c.tail), []byte("\n"))
-	for _, line := range lines[max(0, len(lines)-4):] {
-		kind, _ := classifyRerun(line, false)
-		total = total || kind == rerunTotal
-	}
-	if total && c.held != nil {
-		c.timer = time.AfterFunc(claudeHeldAfter, c.held)
-	}
-	return len(data), nil
-}
-
-func (c *claudeIdle) stop() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.timer != nil {
-		c.timer.Stop()
-	}
-	c.held = nil
 }
 
 // claudeSource reads the output. In PowerShell the last line is the command's

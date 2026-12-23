@@ -107,6 +107,9 @@ type snapshotEntry struct {
 	Stderr string `json:"stderr"`
 	Exit   int    `json:"exit"`
 	Time   int64  `json:"time"`
+	// A later run began and has not been recorded: it is still running, was
+	// stopped, or could not be written.
+	Open bool `json:"open,omitempty"`
 }
 
 type snapshotIndex map[string]snapshotEntry

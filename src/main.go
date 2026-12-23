@@ -101,6 +101,9 @@ func run(args []string) int {
 			return 2
 		}
 		return agentSetup(args[2], args[1] == "install", os.Stdout, os.Stderr)
+	case "drain":
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		return 0
 	case "claude-view":
 		return runClaudeView(args[1:], os.Stdin, os.Stdout)
 	case "claude":

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,5 +91,69 @@ func TestWritableStore(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Fatal(left)
+	}
+}
+
+// "Same as before" is about the last run, so a run that was stopped, could not
+// be recorded or used the other store must not go unnoticed.
+func TestLastRunIsTheLastRun(t *testing.T) {
+	snapshotTestEnv(t)
+	temporary := t.TempDir()
+	for _, name := range []string{"TMPDIR", "TEMP", "TMP"} {
+		t.Setenv(name, temporary)
+	}
+	sandbox := func(on bool) {
+		mayBeSandboxed, storeUnproven = true, false
+		storeChosen.Clear()
+		storeWritable = func(dir string) bool { return !on }
+	}
+	t.Cleanup(func() {
+		mayBeSandboxed, storeUnproven, storeWritable = false, false, writableStore
+		storeChosen.Clear()
+	})
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RTK_RERUN_TEST_CHILD", "1")
+	run := func(failing string) string {
+		t.Setenv("RTK_RERUN_TEST_FAILING", failing)
+		var out bytes.Buffer
+		runRerun("s1", "", []string{exe, "-test.run=^TestRerunChild$"}, nil, &out, io.Discard)
+		return out.String()
+	}
+	sandbox(false)
+	run("")
+	if view := run(""); !strings.Contains(view, "exit 0, same as before") {
+		t.Fatal(view)
+	}
+	sandbox(true)
+	run("src/module-20.test.js")
+	sandbox(false)
+	if view := run(""); !strings.Contains(view, "exit 0, was 3") {
+		t.Fatalf("missed the run in the sandbox:\n%s", view)
+	}
+	run("")
+	// A run that was stopped leaves its mark only.
+	cmd := exec.Command(exe, "-test.run=^TestRerunChild$")
+	key, _ := snapshotKey("rerun:s1", cmd)
+	pass, _ := snapshotKey("rerun-pass:s1", cmd)
+	if base := rerunLoad(key, pass); base.open || !base.recorded {
+		t.Fatal(base.open, base.recorded)
+	}
+	if view := run(""); strings.Contains(view, "same as before") || !strings.Contains(view, "the last run did not finish") {
+		t.Fatalf("missed the stopped run:\n%s", view)
+	}
+	if view := run(""); !strings.Contains(view, "exit 0, same as before") {
+		t.Fatal(view)
+	}
+	// An index that cannot be replaced must not describe an older run.
+	if err := os.RemoveAll(temporaryStore()); err != nil {
+		t.Fatal(err)
+	}
+	dir, _ := entriesDir()
+	saveIndex(dir, snapshotIndex{strings.Repeat("k", snapshotIndexBytes): {}})
+	if view := run(""); strings.Contains(view, "RTK rerun") {
+		t.Fatal(view)
 	}
 }

@@ -359,28 +359,74 @@ func TestClaudeRunsThatOverlap(t *testing.T) {
 func TestClaudeHeldPipe(t *testing.T) {
 	snapshotTestEnv(t)
 	claudeProgramFiles(t)
-	defer func(p func() string, d time.Duration) {
-		recallProgram, producing, producingRun, claudeHeldAfter = p, savedLabel{}, "", d
-	}(recallProgram, claudeHeldAfter)
-	claudeHeldAfter = 30 * time.Millisecond
+	defer func(p func() string, d time.Duration, b, s func() (bool, bool)) {
+		recallProgram, producing, producingRun, claudeHeldAfter, claudeEndedBash, claudeEndedPwsh = p, savedLabel{}, "", d, b, s
+	}(recallProgram, claudeHeldAfter, claudeEndedBash, claudeEndedPwsh)
+	claudeHeldAfter = 40 * time.Millisecond
 	cwd := t.TempDir()
-	event := claudePreEvent(cwd, "Bash", "auto", "npm test", "")
-	input, _ := claudeAsk(t, event)["updatedInput"].(map[string]any)
-	piped, _ := input["command"].(string)
-	parts := claudePipe.FindStringSubmatch(piped)
-	reader, writer := io.Pipe()
-	go func() {
-		_, _ = writer.Write(jestRun(3, ""))
-		time.Sleep(300 * time.Millisecond) // a server that the tests started
-		_ = writer.Close()
-	}()
-	var out bytes.Buffer
-	runClaudeView(parts[1:3], reader, &out)
-	if !strings.Contains(out.String(), claudeHeldNotice) || !strings.Contains(out.String(), "480 passed") {
-		t.Fatal(out.String())
+	over := func() (bool, bool) { return true, true }
+	running := func() (bool, bool) { return false, true }
+	view := func(tool, command string, gone func() (bool, bool)) (string, time.Duration, bool) {
+		claudeEndedBash, claudeEndedPwsh = gone, gone
+		event := claudePreEvent(cwd, tool, "auto", command, "")
+		input, _ := claudeAsk(t, event)["updatedInput"].(map[string]any)
+		piped, _ := input["command"].(string)
+		parts := claudePipe.FindStringSubmatch(piped)
+		reader, writer := io.Pipe()
+		go func() {
+			_, _ = writer.Write(jestRun(3, ""))
+			time.Sleep(600 * time.Millisecond) // a server that the tests started, or slow tests
+			_, _ = io.WriteString(writer, "late\n")
+			_ = writer.Close()
+		}()
+		var out bytes.Buffer
+		args, start := parts[1:3], time.Now()
+		if tool == "PowerShell" {
+			args = append(args, "--status-follows")
+		}
+		runClaudeView(args, reader, &out)
+		return out.String(), time.Since(start), claudeAsk(t, event) != nil
 	}
-	if claudeAsk(t, event) != nil {
-		t.Fatal("piped a command again that holds the pipe")
+	// Bash waits for this program only: end with the command.
+	text, took, again := view("Bash", "npm test", over)
+	if took > 400*time.Millisecond || !strings.Contains(text, "480 passed") || !strings.Contains(text, childWaitNotice) || strings.Contains(text, "late") || !again {
+		t.Fatal(took, again, text)
+	}
+	// Slow tests are not a helper that was left behind.
+	text, _, again = view("Bash", "npm run test", running)
+	if !strings.Contains(text, "late") || strings.Contains(text, "RTK: the command has ended") || !again {
+		t.Fatal(again, text)
+	}
+	// PowerShell waits for the pipe itself.
+	text, _, again = view("PowerShell", "npm test", over)
+	if !strings.Contains(text, claudeHeldNotice) || !strings.Contains(text, "480 passed") || !strings.Contains(text, "late") || again {
+		t.Fatal(again, text)
+	}
+}
+
+func TestNeighbourGone(t *testing.T) {
+	list := `      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND
+     1201       1    1201      20984  ?         197609 10:01:02 /usr/bin/bash
+S    1310    1201    1201      11111  ?         197609 10:01:03 /c/Program Files/nodejs/node
+     1311    1201    1201      22222  ?         197609 10:01:03 /c/Users/a b/rtk-output/rtk-codex
+     1400       1    1400      33333  ?         197609 10:01:05 /usr/bin/ps
+`
+	rows := parseProcesses(list, true)
+	if gone, known := neighbourGone(rows, 22222); gone || !known {
+		t.Fatal("the command still runs")
+	}
+	if gone, known := neighbourGone(append(rows[:1:1], rows[2:]...), 22222); !gone || !known {
+		t.Fatal("the command is gone")
+	}
+	if _, known := neighbourGone(rows, 5); known {
+		t.Fatal("not listed")
+	}
+	rows[0].name = "/usr/bin/timeout"
+	if _, known := neighbourGone(append(rows[:1:1], rows[2:]...), 22222); known {
+		t.Fatal("only a shell runs a pipeline")
+	}
+	if rows := parseProcesses("    1     0 init\n   20     1 -bash\n", false); len(rows) != 2 || rows[1] != (processRow{20, 1, 20, "-bash"}) {
+		t.Fatal(rows)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -50,7 +49,6 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap) int {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
-	c.WaitDelay = childWait
 	r, w := io.Pipe()
 	measure := receipt != "" && !hookObservationDisabled()
 	feed := newPump(w)
@@ -124,11 +122,7 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		_ = r.CloseWithError(err)
 		done <- err
 	}()
-	err := c.Run()
-	leftRunning := errors.Is(err, exec.ErrWaitDelay)
-	if leftRunning {
-		err = nil
-	}
+	leftRunning, err := runChild(c)
 	ok.Store(err == nil)
 	_ = feed.Close()
 	_ = w.Close()
