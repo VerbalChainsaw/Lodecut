@@ -18,6 +18,9 @@ func hideChildWindow(cmd *exec.Cmd) {}
 // flock is held by the open descriptor and is released by the kernel even
 // after termination. The small owned lock file remains to prevent inode races.
 func acquirePlatformLock(dir, kind string, timeout time.Duration) (func(), error) {
+	if err := validateNativeStatePath(dir); err != nil {
+		return nil, err
+	}
 	path := filepath.Join(dir, ".lodecut-"+strings.ToLower(kind)+".lock")
 	fd, err := syscall.Open(path, syscall.O_CREAT|syscall.O_RDWR|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0600)
 	if err != nil {

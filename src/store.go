@@ -41,6 +41,9 @@ func temporaryStoreOf(name, usual string) string {
 
 func storeDir() string {
 	usual := recallDir()
+	if validateNativeStatePath(usual) != nil {
+		return usual
+	} // fail raw rather than silently use an unsafe shared store
 	if !mayBeSandboxed {
 		return usual
 	}
@@ -86,6 +89,9 @@ func otherStore() string {
 	other := temporaryStore()
 	if storeDir() == other {
 		other = recallDir()
+	}
+	if validateNativeStatePath(other) != nil {
+		return ""
 	}
 	dir := filepath.Join(other, "entries")
 	for _, check := range []string{other, dir} {

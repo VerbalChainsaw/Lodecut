@@ -142,6 +142,9 @@ func retentionPolicy() retention {
 // without a second SQLite library or editing Lodecut's global config.
 func entriesDir() (string, error) {
 	root := storeDir()
+	if err := validateNativeStatePath(root); err != nil {
+		return "", err
+	}
 	dir := filepath.Join(root, "entries")
 	for _, check := range []string{root, dir} {
 		if err := os.MkdirAll(check, 0700); err != nil {
