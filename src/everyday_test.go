@@ -69,7 +69,7 @@ func TestEverydayViews(t *testing.T) {
 		t.Fatal("source code must stay")
 	}
 	// An exact repeat is named once. Whoever asks again gets the text.
-	if got := string(everyday("s", "source", "cat everyday.go", source)); !strings.Contains(got, "Nothing changed") {
+	if got := string(everyday("s", "source", "cat everyday.go", source)); !strings.Contains(got, "the same ") {
 		t.Fatalf("a repeat:\n%.300s", got)
 	}
 	if got := everyday("s", "source", "cat everyday.go", source); string(got) != string(source) {
@@ -193,5 +193,51 @@ func TestAboutAndExcerpt(t *testing.T) {
 	}
 	if oversized("cat my.password.txt", raw) != nil {
 		t.Fatal("a command that names a secret is left alone")
+	}
+}
+
+// What an independent review found.
+func TestEverydayDoesNotMislead(t *testing.T) {
+	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	var jobs, table, variables strings.Builder
+	table.WriteString("date,region,amount,status\n")
+	for i := 0; i < 90; i++ {
+		fmt.Fprintf(&jobs, "2026-12-01 10:%02d:%02d INFO worker heartbeat ok seq %d\n", i/60, i%60, i)
+		if i%20 == 9 {
+			fmt.Fprintf(&jobs, "2026-12-01 10:%02d:%02d INFO job build-%d finished with exit code %d\n", i/60, i%60, i/20, i/89)
+		}
+		fmt.Fprintf(&table, "2026-%02d-11 10:00:00,US,%d.15,ok\n", 1+i*7%12, i*3)
+		fmt.Fprintf(&variables, "NAME_%d                 value%d\n", i, i)
+	}
+	jobs.WriteString("2026-12-01 10:09:00 INFO job build-9 finished with exit code 1\n")
+	for i := 0; i < 5; i++ {
+		jobs.WriteString("2026-12-01 10:10:00 INFO worker heartbeat ok seq 7\n")
+	}
+	if view := string(everydayView("cat jobs.log", []byte(jobs.String()))); !strings.Contains(view, "RTK log view") || !strings.Contains(view, "job build-9 finished with exit code 1\n") {
+		t.Fatalf("which job failed:\n%s", view)
+	}
+	if got := string(everydayView("type sales.csv", []byte(table.String()))); got != table.String() {
+		t.Fatalf("a table is not a log:\n%.500s", got)
+	}
+	if got := logRange([]string{"2026-03-01", "2026-01-01", "2026-02-01"}); got != "<2026-01-01 to 2026-03-01>" {
+		t.Fatal(got)
+	}
+	secret := []byte(variables.String() + "DB_PASSWORD             hunter2-Tr0ub4dor\n")
+	for range 2 {
+		for _, command := range []string{"gci env:", "node dump.js"} {
+			if got := everyday("s", command, command, secret); string(got) != string(secret) {
+				t.Fatalf("%s:\n%.300s", command, got)
+			}
+		}
+	}
+	if saved, err := recallAll(nil, true); err != nil || strings.Contains(string(saved), "91 lines") {
+		t.Fatalf("variables were stored: %s %v", saved, err)
+	}
+	folder := t.TempDir()
+	ask := func(exit int) string {
+		return agentAnswer(t, "opencode", map[string]any{"event": "after", "session": "o", "folder": folder, "command": "make-list", "output": variables.String(), "exit": exit})
+	}
+	if ask(0) != "" || ask(1) != "" || !strings.Contains(ask(1), "the same 90 lines") {
+		t.Fatal("another exit status is not the same result")
 	}
 }

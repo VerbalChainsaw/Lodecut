@@ -231,10 +231,17 @@ func isDocument(buf []byte) bool {
 	return evidenceFormat(buf) != "" && len(indexRerun(buf).pass) == 0
 }
 
+// Text that was checked before and that nothing writes to any more. A hook asks
+// several times about one result, and the scan for secrets reads all of it.
+var knownEligible []byte
+
 // Work on the not-yet-displayed suffix so an earlier progress message cannot
 // force an entire large build back to raw. The recovery hash always covers the
 // complete original stream. Eligibility checks run before any persistent write.
 func eligibleNative(buf []byte) bool {
+	if len(buf) > 0 && len(buf) == len(knownEligible) && &buf[0] == &knownEligible[0] {
+		return true
+	}
 	return len(buf) <= filterLimit && !recallDisabled() && !bytes.ContainsRune(buf, 0) && utf8.Valid(buf) && !hasSecret(buf)
 }
 func recoveryHint(id string) string {

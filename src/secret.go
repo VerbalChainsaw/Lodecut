@@ -39,7 +39,24 @@ func around(text []byte, at, before, after int) []byte {
 	return text[start:end]
 }
 
-func always(text []byte, at, _ int) bool { return secretPattern.Match(around(text, at, 64, 320)) }
+// The shortest run of key characters, hint included, that a pattern accepts.
+// Most hints are parts of ordinary words, and a pattern costs far more than
+// counting.
+var secretLength = map[string]int{"sk-": 19, "npm_": 34, "glpat-": 22, "xox": 15, "aiza": 34, "akia": 20, "asia": 20,
+	"hf_": 33, "eyj": 11, "k_live_": 23, "k_test_": 23, "github_pat_": 27, "gh": 20}
+
+func always(text []byte, at, end int) bool {
+	if least := secretLength[string(text[at:end])]; least > 0 {
+		run := at
+		for run < len(text) && run < at+least && (text[run] >= 'a' && text[run] <= 'z' || text[run] >= '0' && text[run] <= '9' || text[run] == '_' || text[run] == '-') {
+			run++
+		}
+		if run < at+least {
+			return false
+		}
+	}
+	return secretPattern.Match(around(text, at, 64, 320))
+}
 
 func skipSpace(text []byte, at int) int {
 	for at < len(text) && (text[at] == ' ' || text[at] == '\t') {

@@ -82,7 +82,11 @@ func (r agentRun) view() string {
 	recallProgram = agentRecallProgram(r.shell)
 	var view []byte
 	if command == "" || folder == "" {
-		key, err := claudeKey(r.session+r.agent, tool, r.folder, r.command)
+		seen := r.command
+		if r.known {
+			seen += fmt.Sprintf("\n(exit %d)", r.code) // another result is not the same
+		}
+		key, err := claudeKey(r.session+r.agent, tool, r.folder, seen)
 		if err != nil {
 			return ""
 		}
@@ -253,7 +257,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		}
 		run := agentRun{shell: "Bash", session: event.Session, folder: event.Folder, command: event.Command, output: event.Output}
 		if runtime.GOOS == "windows" {
-			run.shell = "PowerShell"
+			run.shell = "cmd" // its default, and the quoted form also works in Bash
 		}
 		if event.Exit != nil {
 			run.code, run.known = *event.Exit, true

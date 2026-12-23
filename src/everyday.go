@@ -20,17 +20,29 @@ const everydayMinimum = 2 * 1024
 var picksLines = regexp.MustCompile(`(?i)(?:^|[\s|;&(])(?:e?grep|rg|ag|findstr|select-string|sls|awk|sed|jq|yq|cut|uniq|sort|wc|git)(?:\.exe)?(?:\s|$)`)
 
 // A command that is likely to print a secret is neither stored nor shortened.
-var everydayPrivate = regexp.MustCompile(`(?i)secret|passwd|password|credential|api[-_]?key|\.env\b|\.pem\b|\btoken|(?:^|[;&|]\s*)(?:env|printenv|set)\b`)
+var everydayPrivate = regexp.MustCompile(`(?i)secret|passwd|password|credential|api[-_]?key|\.env\b|\.pem\b|\btoken|(?:^|[;&|(]\s*)(?:env|printenv|set|export|declare)\b|\benv:|\benvironment\b|GetEnvironmentVariables|process\.env|os\.environ`)
+
+// A list of names and values, as PowerShell prints variables in a table or as
+// JSON. The scan for secrets looks for "name = value".
+var everydayNamed = regexp.MustCompile(`(?im)(?:password|passwd|secret|token|api_?key|credential|connection_?string)[a-z0-9_]*(?:[ \t]{2,}\S|"\s*,\s*"?value"?\s*:)`)
+
+func everydayEligible(command string, raw []byte) bool {
+	if everydayPrivate.MatchString(command) || !eligibleNative(raw) || everydayNamed.Match(raw) {
+		return false
+	}
+	knownEligible = raw
+	return true
+}
 
 // The output of any command that has ended, for an agent that lets RTK replace
 // it. session is empty where another agent may have seen the earlier output.
 func everyday(session, key, command string, raw []byte) []byte {
-	if everydayPrivate.MatchString(command) || strings.HasSuffix(strings.TrimSpace(command), "# raw") {
+	if len(raw) < shownMinimum || strings.HasSuffix(strings.TrimSpace(command), "# raw") || !everydayEligible(command, raw) {
 		return raw
 	}
-	if session != "" && alreadyShown(session, key, raw) {
+	if ago, same := alreadyShown(session, key, raw); same {
 		lines := bytes.Count(bytes.TrimRight(raw, "\n"), []byte("\n")) + 1
-		note := []byte(fmt.Sprintf("[RTK: the same %d lines as this command printed before, see above. Nothing changed.]", lines))
+		note := []byte(fmt.Sprintf("[RTK: the same %d lines as this command printed %s. If they are not above any more, read them below.]", lines, ago))
 		if view := publishIfUseful(raw, 0, note); len(view) < len(raw) {
 			return view
 		}
@@ -45,7 +57,7 @@ const searchHint = "[In place of --full below: --about \"WORDS\" finds the close
 // Output that is too large for the agent, which would show its first lines and
 // a file name. A summary with everything unusual says more in less.
 func oversized(command string, raw []byte) []byte {
-	if everydayPrivate.MatchString(command) || !eligibleNative(raw) {
+	if !everydayEligible(command, raw) {
 		return nil
 	}
 	if view := everydayView(command, raw); len(view) < len(raw) && len(view) <= oversizedView {
@@ -107,6 +119,7 @@ func excerpt(raw []byte) []byte {
 		}
 	}
 	var trouble []int
+	problems := 0
 	if len(files) > 0 && len(files)*3 < len(lines)*2 && len(hits) > 1 {
 		total := 0
 		for _, n := range hits {
@@ -119,9 +132,11 @@ func excerpt(raw []byte) []byte {
 		files = nil
 	}
 	if files == nil {
-		for at := excerptHead; at < len(lines)-excerptTail && len(trouble) < excerptTrouble; at++ {
-			if supplementDiagnostic.MatchString(lines[at]) && len(lines[at]) < 500 {
-				trouble = append(trouble, at)
+		for at := excerptHead; at < len(lines)-excerptTail; at++ {
+			if len(lines[at]) < 500 && supplementDiagnostic.MatchString(lines[at]) {
+				if problems++; len(trouble) < excerptTrouble {
+					trouble = append(trouble, at)
+				}
 			}
 		}
 	}
@@ -129,7 +144,7 @@ func excerpt(raw []byte) []byte {
 	case files != nil:
 		out.WriteString(" and the matches per file.]\n")
 	case len(trouble) > 0:
-		out.WriteString(" and some that mention a problem.]\n")
+		fmt.Fprintf(&out, " and %d of the %d others that mention a problem.]\n", len(trouble), problems)
 	default:
 		out.WriteString(".]\n")
 	}
@@ -191,6 +206,7 @@ type jsonNode struct {
 	array  bool
 	keys   []string // as written, with quotes
 	items  []*jsonNode
+	size   int // of the one-line form
 }
 
 type jsonReader struct {
@@ -226,7 +242,8 @@ func (r *jsonReader) node() *jsonNode {
 	r.space()
 	open := r.data[r.at]
 	if open != '{' && open != '[' {
-		return &jsonNode{text: r.scalar()}
+		text := r.scalar()
+		return &jsonNode{text: text, size: len(text)}
 	}
 	node := &jsonNode{object: open == '{', array: open == '['}
 	r.at++
@@ -235,6 +252,7 @@ func (r *jsonReader) node() *jsonNode {
 		switch r.data[r.at] {
 		case '}', ']':
 			r.at++
+			node.size += 2
 			return node
 		case ',':
 			r.at++
@@ -245,7 +263,11 @@ func (r *jsonReader) node() *jsonNode {
 			r.space()
 			r.at++ // the colon
 		}
-		node.items = append(node.items, r.node())
+		item := r.node()
+		node.items = append(node.items, item)
+		if node.size += item.size + 2; node.object {
+			node.size += len(node.keys[len(node.keys)-1]) + 2
+		}
 	}
 }
 
@@ -301,8 +323,8 @@ func (n *jsonNode) write(out *strings.Builder, indent string) {
 		out.WriteString(n.text)
 		return
 	}
-	if text := n.oneLine(); len(text) <= jsonLineMax {
-		out.WriteString(text)
+	if n.size <= jsonLineMax {
+		n.line(out)
 		return
 	}
 	if n.table(out, indent) {
@@ -488,8 +510,8 @@ const (
 
 // What a document holds: names, sizes and a first example.
 func (n *jsonNode) outline(out *strings.Builder, indent string, depth int) {
-	text := n.oneLine()
-	if len(text) <= outlineText || !n.object && !n.array {
+	if n.size <= outlineText || !n.object && !n.array {
+		text := n.oneLine()
 		if len(text) > outlineText {
 			text = strings.ToValidUTF8(text[:outlineText], "") + fmt.Sprintf("... (%d characters)", len(text))
 		}
@@ -573,6 +595,10 @@ var (
 	// What differs between lines that say the same: times, ids and numbers.
 	logSlot    = regexp.MustCompile(logStamp.String() + `|\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b|\b(?:0x)?[0-9a-fA-F]{6,}\b|\d+(?:\.\d+)?`)
 	logTrouble = regexp.MustCompile(`(?i)warn|error|fail|fatal|panic|exception|traceback|critical|denied|refused|timed? ?out|unable|cannot|can't|not found|killed|abort`)
+	logClock   = regexp.MustCompile(`\d\d:\d\d:\d\d`)
+	logDigits  = regexp.MustCompile(`\d`)
+	// The number after one of these words decides whether something worked.
+	logVerdict = regexp.MustCompile(`(?i)(?:exit\w*|code|status|err\w*|fail\w*|result|return\w*|rc)["']?\W{0,3}$`)
 	logNumber  = regexp.MustCompile(`^\d+(?:\.\d+)?$`)
 )
 
@@ -580,6 +606,7 @@ const (
 	logLinesMin   = 40
 	logPatternMin = 5
 	logValuesMax  = 12 // a field with few values, like a status, is not summed up
+	logTroubleAll = 10
 	logTroubleMax = 3
 )
 
@@ -611,6 +638,11 @@ func distinct(values []string, most int) []string {
 	return found
 }
 
+// Rows of a table with a time in them are data, not a log.
+func tabular(line string) bool {
+	return strings.Count(line, ",") > 2 && !strings.Contains(line, ", ") || strings.Count(line, "\t") > 2 || strings.Count(line, "|") > 2
+}
+
 // How a slot reads when its lines are summed up.
 func logRange(values []string) string {
 	if one := distinct(values, 1); one != nil {
@@ -619,6 +651,15 @@ func logRange(values []string) string {
 	low, high, numbers := values[0], values[0], true
 	for _, value := range values {
 		numbers = numbers && logNumber.MatchString(value)
+	}
+	sameForm := func() bool {
+		form := logDigits.ReplaceAllString(values[0], "0")
+		for _, value := range values {
+			if logDigits.ReplaceAllString(value, "0") != form {
+				return false
+			}
+		}
+		return true
 	}
 	switch {
 	case numbers:
@@ -631,8 +672,10 @@ func logRange(values []string) string {
 				highest, high = n, value
 			}
 		}
+	case logStamp.MatchString(values[0]) && sameForm():
+		low, high = slices.Min(values), slices.Max(values)
 	case logStamp.MatchString(values[0]):
-		high = values[len(values)-1]
+		return "<time>"
 	default:
 		return "<id>"
 	}
@@ -646,7 +689,10 @@ func logView(raw []byte) []byte {
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 	stamped, levels := 0, 0
 	for _, line := range lines {
-		if head := line[:min(len(line), 80)]; logStamp.MatchString(head) {
+		if tabular(line) {
+			continue
+		}
+		if head := line[:min(len(line), 80)]; logClock.MatchString(head) {
 			stamped++
 		} else if logLevel.MatchString(head) {
 			levels++
@@ -679,7 +725,11 @@ func logView(raw []byte) []byte {
 		pattern := patterns[key]
 		var split []int
 		for i, values := range pattern.values {
-			if found := distinct(values, logValuesMax); len(found) > 1 && logNumber.MatchString(found[0]) && len(values) >= 3*len(found) {
+			most := logValuesMax
+			if logVerdict.MatchString(pattern.parts[i]) {
+				most = 10 * logValuesMax
+			}
+			if found := distinct(values, most); len(found) > 1 && logNumber.MatchString(found[0]) && (most > logValuesMax || len(values) >= 3*len(found)) {
 				split = append(split, i)
 			}
 		}
@@ -709,6 +759,8 @@ func logView(raw []byte) []byte {
 		most := 0
 		switch trouble := logTrouble.MatchString(strings.Join(pattern.parts, " ")); {
 		case len(pattern.lines) < logPatternMin:
+			most = len(pattern.lines)
+		case trouble && len(pattern.lines) <= logTroubleAll:
 			most = len(pattern.lines)
 		case trouble:
 			most = logTroubleMax

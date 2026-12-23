@@ -103,7 +103,7 @@ func agentSetup(name string, install bool, out, errOut io.Writer) int {
 func agentSetupIn(user, name string, install bool) (string, error) {
 	agent := agentTargets[name]
 	home := agent.home(user)
-	if info, err := os.Stat(home); err != nil || !info.IsDir() {
+	if info, err := os.Stat(home); install && (err != nil || !info.IsDir()) {
 		return "", fmt.Errorf("%s was not found (no folder %s)", agent.label, home)
 	}
 	folder, path := filepath.Join(user, ".rtk-codex"), filepath.Join(home, filepath.FromSlash(agent.file))

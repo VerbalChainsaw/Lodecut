@@ -536,17 +536,18 @@ const (
 // Whether the model already has exactly this output of this command on
 // screen. The answer is given once: whoever asks again right after being told
 // so wants to see it, and gets it.
-func alreadyShown(session, key string, raw []byte) bool {
+func alreadyShown(session, key string, raw []byte) (ago string, same bool) {
 	dir, err := entriesDir()
-	if err != nil || len(raw) < shownMinimum || !eligibleNative(raw) {
-		return false
+	if err != nil || session == "" || len(raw) < shownMinimum || !eligibleNative(raw) {
+		return "", false
 	}
-	id, now, same := nativeID(raw), time.Now().UnixNano(), false
+	id, now := nativeID(raw), time.Now().UnixNano()
 	if withRecallLock(dir, func() error {
 		editSaved(dir, func(index savedIndex) {
 			before, found := index.Shown[key]
 			same = found && before.ID == id && now >= before.Time && now-before.Time < int64(shownFor)
 			if same {
+				ago = age(time.Duration(now - before.Time))
 				delete(index.Shown, key)
 			} else {
 				index.Shown[key] = savedShow{sessionHash(session), id, now}
@@ -554,9 +555,9 @@ func alreadyShown(session, key string, raw []byte) bool {
 		})
 		return nil
 	}) != nil {
-		return false
+		return "", false
 	}
-	return same
+	return ago, same
 }
 
 func forgetShown(session string) {
