@@ -39,3 +39,5 @@ The new name, Lodecut, is built. [What changed and what was checked](docs/RELEAS
 ## 1.5.0 native Linux and open Core
 
 MIT license for original Core; Windows and native Linux x64 packages, independent Codex/Claude adapters, scoped evidence and research. See [release notes](docs/RELEASE-1.5.0.md), [research](docs/RESEARCH.md) and [handoff](docs/HANDOFFS.md). Broader optional integrations, ARM/macOS and matched live-model task research remain separate.
+
+[Verified 1.5.0 delivery receipt](docs/evidence/1.5.0-delivery.md).

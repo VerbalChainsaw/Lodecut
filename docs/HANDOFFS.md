@@ -29,3 +29,5 @@ RTK-Codex is called Lodecut now. Start with the [release notes](RELEASE-1.4.0.md
 ## 1.5.0 native Linux and MIT Core
 
 Director approved MIT for original Core; vendor Full remains separately licensed. Resume from src/platform_windows.go and src/platform_unix.go (mutex/file lock), src/rewrite_posix.go, src/codex_setup.go and separate Claude setup. Windows smoke and native WSL package checks are recorded in RELEASE-1.5.0.md; historical recording estimates and methodology are in RESEARCH.md. Use DEVELOPMENT.md for builds, package-linux.py and package.ps1. Preserve the existing versions and published 1.4.0 archive. No claim of ARM, macOS, optional Linux live-host or fresh model-session verification. Use the normal platform installer rather than editing host hooks by hand; actual host trust remains separate.
+
+[Exact 1.5.0 distribution, installation and live-site receipt](evidence/1.5.0-delivery.md).
