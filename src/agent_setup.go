@@ -100,7 +100,17 @@ func agentSetup(name string, install bool, out, errOut io.Writer) int {
 	return 0
 }
 
-func agentSetupIn(user, name string, install bool) (string, error) {
+// The agents share one program and one record of who uses it.
+func agentSetupIn(user, name string, install bool) (message string, err error) {
+	err = oneInstall(user, install, func() error {
+		var failed error
+		message, failed = agentSetupAlone(user, name, install)
+		return failed
+	})
+	return message, err
+}
+
+func agentSetupAlone(user, name string, install bool) (string, error) {
 	agent := agentTargets[name]
 	home := agent.home(user)
 	if info, err := os.Stat(home); install && (err != nil || !info.IsDir()) {
@@ -242,7 +252,10 @@ func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([
 	groups := agent.hooks(exe)
 	ours := groups[0].hook.(execHook)
 	events, changed, err := editHooks(events, groups, func(raw json.RawMessage) bool {
-		var hook execHook
+		var hook struct { // the user may have changed the rest
+			Command string
+			Args    []string
+		}
 		return json.Unmarshal(raw, &hook) == nil && hook.Command == ours.Command && slices.Equal(hook.Args, ours.Args)
 	}, install)
 	if err != nil {

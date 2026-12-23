@@ -184,3 +184,78 @@ func TestClaudeSetup(t *testing.T) {
 		t.Fatal("a refused step still changed something")
 	}
 }
+
+// Two installations that run at once, as two terminals or two agents do.
+func TestScanInstallAtOnce(t *testing.T) {
+	t.Setenv("COPILOT_HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	exists := func(path ...string) bool { _, err := os.Stat(filepath.Join(path...)); return err == nil }
+	together := func(actions ...func() error) {
+		t.Helper()
+		start, done := make(chan struct{}), make(chan error, len(actions))
+		for _, action := range actions {
+			go func() { <-start; done <- action() }()
+		}
+		close(start)
+		for range actions {
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	for range 5 {
+		user := t.TempDir()
+		home := filepath.Join(user, ".claude")
+		claude := func() error { _, err := claudeSetupIn(home, true); return err }
+		together(claude, claude)
+		settings, _ := os.ReadFile(filepath.Join(home, "settings.json"))
+		if !exists(home, "rtk-output", "rtk-codex.exe") || bytes.Count(settings, []byte("claude-hook")) != len(claudeEvents) {
+			t.Fatalf("hooks without a program, or twice:\n%s", settings)
+		}
+		agent := func(name string, install bool) func() error {
+			_ = os.MkdirAll(filepath.Join(user, "."+name), 0700)
+			return func() error { _, err := agentSetupIn(user, name, install); return err }
+		}
+		together(agent("gemini", true), agent("qwen", true))
+		if err := agent("qwen", false)(); err != nil || !exists(user, ".rtk-codex", "rtk-codex.exe") {
+			t.Fatal("the program that Gemini still needs is gone", err)
+		}
+		if err := agent("gemini", false)(); err != nil || exists(user, ".rtk-codex") {
+			t.Fatal("left behind", err)
+		}
+	}
+}
+
+func TestScanUninstall(t *testing.T) {
+	// The user deleted the folder first. The rules for our path must go too.
+	home := t.TempDir()
+	if _, err := claudeSetupIn(home, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(home, "rtk-output")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := claudeSetupIn(home, false); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadFile(filepath.Join(home, "settings.json")); bytes.Contains(left, []byte("rtk-output")) {
+		t.Fatalf("left behind:\n%s", left)
+	}
+	// The user wrote the timeout in another way.
+	user := t.TempDir()
+	settings := filepath.Join(user, ".gemini", "settings.json")
+	_ = os.MkdirAll(filepath.Dir(settings), 0700)
+	if _, err := agentSetupIn(user, "gemini", true); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(settings)
+	if err := os.WriteFile(settings, bytes.Replace(raw, []byte("10000"), []byte("10000.0"), 1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := agentSetupIn(user, "gemini", false); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := os.ReadFile(settings); bytes.Contains(left, []byte("agent-hook")) {
+		t.Fatalf("a hook without a program:\n%s", left)
+	}
+}

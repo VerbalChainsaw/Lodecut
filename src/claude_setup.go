@@ -341,11 +341,36 @@ func claudeSetup(install bool, out, errOut io.Writer) int {
 	return 0
 }
 
-func claudeSetupIn(home string, install bool) (string, error) {
-	home, err := filepath.Abs(home)
-	if err != nil {
+func claudeSetupIn(home string, install bool) (message string, err error) {
+	if home, err = filepath.Abs(home); err != nil {
 		return "", err
 	}
+	err = oneInstall(home, install, func() error {
+		var failed error
+		message, failed = claudeSetupAlone(home, install)
+		return failed
+	})
+	return message, err
+}
+
+// Two installations at once would undo parts of each other.
+func oneInstall(folder string, install bool, action func() error) error {
+	if install {
+		if err := os.MkdirAll(folder, 0700); err != nil {
+			return err
+		}
+	} else if _, err := os.Stat(folder); err != nil {
+		return action()
+	}
+	ran := false
+	err := withRecallLock(folder, func() error { ran = true; return action() })
+	if err != nil && !ran {
+		return fmt.Errorf("another installation is running (%w). Try again", err)
+	}
+	return err
+}
+
+func claudeSetupAlone(home string, install bool) (string, error) {
 	folder := filepath.Join(home, "rtk-output")
 	target, record := filepath.Join(folder, "rtk-codex.exe"), filepath.Join(folder, ".rtk-install.json")
 	script := filepath.Join(folder, claudeViewName)
@@ -378,7 +403,14 @@ func claudeSetupIn(home string, install bool) (string, error) {
 	}
 	rules := claudeRules(folder)
 	if !install {
-		rules = owned.Rules
+		// Without the record, which was in the folder, at least the rules that
+		// name our own path go.
+		rules = slices.Clone(owned.Rules)
+		for _, rule := range claudeRules(folder) {
+			if strings.Contains(rule, filepath.ToSlash(folder)) && !slices.Contains(rules, rule) {
+				rules = append(rules, rule)
+			}
+		}
 	}
 	edited, added, err := editClaudeSettings(settings, target, rules, install)
 	if err != nil {

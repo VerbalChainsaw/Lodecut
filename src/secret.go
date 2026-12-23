@@ -192,8 +192,9 @@ func githubToken(text []byte, at, end int) bool {
 // Names such as DB_PASS or MYSQL_PWD. Test runners also print counts and
 // flags under such names, and shells print the working folder as PWD.
 var (
-	passPattern   = regexp.MustCompile(`(?i)(?:[a-z0-9]_(?:pass|pwd)["']?\s*[:=]|\b(?:pass|pwd)=|["'](?:pass|pwd)["']\s*:)\s*["']?([^\s"',;]*)`)
-	yamlPass      = regexp.MustCompile(`(?m)^[ \t>+|-]*(?:pass|pwd|Pwd)[ \t]*:[ \t]+["']?([^\s"']{4,})["']?[ \t]*\r?$`) // not "PASS: test.sh"
+	passPattern = regexp.MustCompile(`(?i)(?:[a-z0-9]_(?:pass|pwd)["']?\s*[:=]|\b(?:pass|pwd)=|["'](?:pass|pwd)["']\s*:)\s*["']?([^\s"',;]*)`)
+	yamlPass    = regexp.MustCompile(`(?m)^[ \t>+|-]*(?:pass|pwd|Pwd)[ \t]*:[ \t]+["']?([^\s"']{4,})["']?[ \t]*\r?$` + // not "PASS: test.sh"
+		`|\s(?:pass|pwd|Pwd)[ \t]*:[ \t]+["']?([^\s"']*(?:[a-zA-Z][^\s"']*\d|\d[^\s"']*[a-zA-Z])[^\s"']*)["']?[ \t]*\r?$`)
 	harmlessPass  = regexp.MustCompile(`(?i)^(?:\d*|true|false|ok|yes|no|none|null|/.*|[a-z]:[\\/].*)$`)
 	parserMessage = regexp.MustCompile(`\b(?:unexpected|invalid|missing|expected) token`)
 )
@@ -204,7 +205,7 @@ func hasSecret(raw []byte) bool {
 	}
 	if bytes.Contains(raw, []byte("pass:")) || bytes.Contains(raw, []byte("wd:")) || bytes.Contains(raw, []byte("pass :")) {
 		for _, match := range yamlPass.FindAllSubmatch(raw, -1) {
-			if !harmlessPass.Match(match[1]) {
+			if value := bytes.Join(match[1:], nil); !harmlessPass.Match(value) {
 				return true
 			}
 		}

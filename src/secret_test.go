@@ -12,7 +12,7 @@ func TestScanSecretShapes(t *testing.T) {
 	join := func(parts ...string) string { return strings.Join(parts, "") }
 	for _, secret := range []string{
 		"SECRET_KEY=django-insecure-" + long, "  secret_key_base: " + long, "secretKey: '" + long + "'", "  passphrase: correct-horse-91",
-		"<username>deploy</username><password>" + pass + "</password>", "  user: mailer\n  pass: " + pass, `{"user":"sa","pwd":"` + pass + `"}`,
+		"<username>deploy</username><password>" + pass + "</password>", "DEBUG smtp pass: " + pass + "  ", "  user: mailer\n  pass: " + pass, `{"user":"sa","pwd":"` + pass + `"}`,
 		"+ curl -u admin:" + pass + " https://internal.example/api", "+ curl --user admin:" + pass + " https://x", "+ mysql -u root -p" + pass + " -h db app",
 		"+ docker login -u ci -p " + pass + " registry.example", "+ sshpass -p " + pass + " ssh host", "+ redis-cli -h db -a " + pass + " ping",
 		"DATABASE_URL=postgres://app:Xk9/mP2vL7qRt@db.internal:5432/app", "https://" + long + "@github.com/o/r.git",
@@ -31,7 +31,7 @@ func TestScanSecretShapes(t *testing.T) {
 		}
 	}
 	for _, plain := range []string{
-		"PASS: test-secrets.sh", "pass: 12", "  pass: true", "Pass: all good", "pwd: /home/u/app", "docker run --name mysql -p 3306:3306 mysql:8", "docker run -u 1000:1000 app",
+		"PASS: test-secrets.sh", "pass: 12", "  pass: true", "suite 3 pass: 12", "expected pass: ok", "Pass: all good", "pwd: /home/u/app", "docker run --name mysql -p 3306:3306 mysql:8", "docker run -u 1000:1000 app",
 		"mysql -p", "mkdir -p mysql/data", "http://localhost:3000/a/b@2", "https://medium.com/@someone/a-very-long-title-of-a-post", "ssh://git@github.com/o/r", "git@github.com:o/r.git",
 		"cache_key=user_list", "key: value", "primary_key: true", "foreign_key=orders.customer_id_v2_index", "monkey: 3f9a8b7c", "auth: enabled", "✓ auth-key is refused", "| password reset | done |",
 		"passwords are hashed", "<label>password</label>", "SGML.parse.test", "npx jest -u", "test auth::key::parses ... ok", "sort -u names:list", "KEY  VALUE", "12:aa:bb:cc",
