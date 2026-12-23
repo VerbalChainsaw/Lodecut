@@ -23,7 +23,7 @@ def cut(text):
         return text
     return text[:5000] + f"\n\n... [{len(text)-10000} characters truncated] ...\n\n" + text[-5000:]
 
-def captures(corpus, binary, output):
+def captures(corpus, binary, output, program_name=None):
     files = sorted(corpus.glob("*.json"))
     records = [json.loads(p.read_text(encoding="utf-8")) for p in files]
     index = {(r["cmd"], r["state"]): r for r in records}
@@ -36,7 +36,7 @@ def captures(corpus, binary, output):
         manifest.update(hashlib.sha256(f.read_bytes()).digest())
     with tempfile.TemporaryDirectory(prefix="lodecut-replay-") as temp:
         d = Path(temp)
-        exe = d / ("lodecut.exe" if os.name == "nt" else "lodecut")
+        exe = d / (program_name or ("lodecut.exe" if os.name == "nt" else "lodecut"))
         shutil.copyfile(binary, exe); exe.chmod(0o700)
         project, home, state = (d / name for name in ("project", "home", "state"))
         for path in (project, home, state):
@@ -112,8 +112,8 @@ def score(capture, output):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="mode",required=True)
-    cap=sub.add_parser("capture");cap.add_argument("corpus",type=Path);cap.add_argument("binary",type=Path);cap.add_argument("output",type=Path)
+    cap=sub.add_parser("capture");cap.add_argument("corpus",type=Path);cap.add_argument("binary",type=Path);cap.add_argument("output",type=Path);cap.add_argument("--program-name",choices=("lodecut","lodecut.exe"))
     sc=sub.add_parser("score");sc.add_argument("capture",type=Path);sc.add_argument("output",type=Path)
     args=p.parse_args()
-    if args.mode=="capture": captures(args.corpus,args.binary,args.output)
+    if args.mode=="capture": captures(args.corpus,args.binary,args.output,args.program_name)
     else: score(args.capture,args.output)
