@@ -40,6 +40,8 @@ func everyday(session, key, command string, raw []byte) []byte {
 
 const oversizedView = 10000
 
+const searchHint = "[In place of --full below: --about \"WORDS\" finds the closest lines, --grep REGEX --context 2 the exact ones.]\n"
+
 // Output that is too large for the agent, which would show its first lines and
 // a file name. A summary with everything unusual says more in less.
 func oversized(command string, raw []byte) []byte {
@@ -51,16 +53,113 @@ func oversized(command string, raw []byte) []byte {
 	}
 	root := jsonParse(raw)
 	if root == nil {
+		if short := excerpt(raw); short != nil {
+			if view := publishIfUseful(raw, 0, append(short, searchHint...)); len(view) <= oversizedView {
+				return view
+			}
+		}
 		return nil
 	}
 	var out strings.Builder
 	fmt.Fprintf(&out, "[RTK: an outline of %d bytes of JSON, too large to show]\n", len(raw))
 	root.outline(&out, "", 3)
-	out.WriteByte('\n')
+	out.WriteString("\n" + searchHint)
 	if view := publishIfUseful(raw, 0, []byte(out.String())); len(view) <= oversizedView {
 		return view
 	}
 	return nil
+}
+
+const (
+	excerptHead    = 6
+	excerptTail    = 4
+	excerptTrouble = 8
+	excerptLine    = 140
+	excerptFiles   = 25
+)
+
+// Any other text that is too large to show: where it begins and ends, the
+// lines that mention a problem, and for a search which files it found.
+func excerpt(raw []byte) []byte {
+	text := strings.TrimRight(string(ansiCode.ReplaceAll(raw, nil)), "\r\n")
+	lines := strings.Split(text, "\n")
+	if len(lines) < 2*(excerptHead+excerptTail) {
+		return nil
+	}
+	var out strings.Builder
+	fmt.Fprintf(&out, "[RTK: %d lines, too large to show. Here are the first and last lines", len(lines))
+	put := func(at int) {
+		line := strings.TrimRight(lines[at], " \t\r")
+		if len(line) > excerptLine {
+			line = strings.ToValidUTF8(line[:excerptLine], "") + "..."
+		}
+		fmt.Fprintf(&out, "%d: %s\n", at+1, line)
+	}
+	var files []string
+	hits := map[string]int{}
+	for _, line := range lines {
+		row := pathMatch.FindStringSubmatch(line)
+		if row == nil {
+			continue
+		}
+		if hits[row[1]]++; hits[row[1]] == 1 {
+			files = append(files, row[1])
+		}
+	}
+	var trouble []int
+	if len(files) > 0 && len(files)*3 < len(lines)*2 && len(hits) > 1 {
+		total := 0
+		for _, n := range hits {
+			total += n
+		}
+		if total*10 < len(lines)*9 {
+			files = nil
+		}
+	} else {
+		files = nil
+	}
+	if files == nil {
+		for at := excerptHead; at < len(lines)-excerptTail && len(trouble) < excerptTrouble; at++ {
+			if supplementDiagnostic.MatchString(lines[at]) && len(lines[at]) < 500 {
+				trouble = append(trouble, at)
+			}
+		}
+	}
+	switch {
+	case files != nil:
+		out.WriteString(" and the matches per file.]\n")
+	case len(trouble) > 0:
+		out.WriteString(" and some that mention a problem.]\n")
+	default:
+		out.WriteString(".]\n")
+	}
+	for at := 0; at < excerptHead; at++ {
+		put(at)
+	}
+	out.WriteString("...\n")
+	for _, at := range trouble {
+		put(at)
+	}
+	if len(trouble) > 0 {
+		out.WriteString("...\n")
+	}
+	for at := len(lines) - excerptTail; at < len(lines); at++ {
+		put(at)
+	}
+	for i, file := range files {
+		if i == excerptFiles {
+			fmt.Fprintf(&out, " and %d more files", len(files)-i)
+			break
+		}
+		if i > 0 {
+			out.WriteString(", ")
+		}
+		fmt.Fprintf(&out, "%s %d", file, hits[file])
+	}
+	if files != nil {
+		out.WriteByte('\n')
+	}
+	return []byte(out.String())
 }
 
 func everydayView(command string, raw []byte) []byte {
@@ -210,33 +309,34 @@ func (n *jsonNode) write(out *strings.Builder, indent string) {
 		return
 	}
 	inner := indent + " "
+	plain := func(i int) bool { return !n.items[i].object && !n.items[i].array }
+	open, end := "[", "]"
 	if n.object {
-		out.WriteString("{\n")
-		for i, item := range n.items {
-			out.WriteString(inner + jsonKey(n.keys[i]) + ": ")
-			item.write(out, inner)
-			out.WriteByte('\n')
-		}
-		out.WriteString(indent + "}")
-		return
+		open, end = "{", "}"
 	}
-	out.WriteString("[\n")
+	out.WriteString(open)
 	width := 0
 	for i, item := range n.items {
-		if !item.object && !item.array && i > 0 && width < jsonLineMax && !n.items[i-1].object && !n.items[i-1].array {
-			// Plain values share lines.
-			out.WriteString(", " + item.text)
-			width += 2 + len(item.text)
-			continue
+		key := ""
+		if n.object {
+			key = jsonKey(n.keys[i]) + ": "
 		}
-		if i > 0 {
-			out.WriteByte('\n')
+		if width > 0 && width < jsonLineMax && plain(i) {
+			out.WriteString(", ") // short values share a line
+		} else {
+			out.WriteString("\n" + inner)
+			width = 0
 		}
-		width = len(item.text)
-		out.WriteString(inner)
-		item.write(out, inner)
+		out.WriteString(key)
+		if plain(i) {
+			out.WriteString(item.text)
+			width += len(key) + len(item.text) + 2
+		} else {
+			item.write(out, inner)
+			width = 0
+		}
 	}
-	out.WriteString("\n" + indent + "]")
+	out.WriteString("\n" + indent + end)
 }
 
 // A string without quotes, unless it could then be read as something else.

@@ -282,6 +282,14 @@ func nativeRecall(path string, args []string) ([]byte, error) {
 	if len(args) >= 3 && (args[2] == "--table-page" || args[2] == "--table-dict-page") {
 		return tablePageRecall(raw, id, path, args)
 	}
+	if len(args) >= 3 && args[2] == "--about" {
+		if len(args) != 4 || len(args[3]) > 256 {
+			return nil, fmt.Errorf("use recall HASH --about \"WORDS\"")
+		}
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+		return aboutLines(raw, args[3]), nil
+	}
 	if len(args) >= 3 && args[2] == "--find" {
 		if len(args) != 4 || args[3] == "" || len(args[3]) > 256 {
 			return nil, fmt.Errorf("use recall HASH --find TEXT (1 to 256 UTF-8 bytes)")

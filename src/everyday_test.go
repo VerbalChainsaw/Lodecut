@@ -161,3 +161,37 @@ func TestOtherAgentKeepsItsCommand(t *testing.T) {
 		t.Fatal("Cursor runs Claude Code's hooks too")
 	}
 }
+
+func TestAboutAndExcerpt(t *testing.T) {
+	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	var text strings.Builder
+	for i := 0; i < 900; i++ {
+		switch i {
+		case 400:
+			text.WriteString("the checkoutError handler retries an order twice\n")
+		case 500:
+			text.WriteString("warning: disk almost full\n")
+		default:
+			fmt.Fprintf(&text, "entry %d of that list, where nothing in particular happens\n", i)
+		}
+	}
+	raw := []byte(text.String())
+	if got := string(aboutLines(raw, "where are errors in the checkouts of orders")); !strings.Contains(got, "401: the checkoutError handler") || strings.Count(got, "\n") != 4 {
+		t.Fatalf("closest lines:\n%s", got)
+	}
+	if got := string(aboutLines(raw, "the zebra")); got != "(no line has any of these words)\n" {
+		t.Fatal(got)
+	}
+	view := string(oversized("make-report", raw))
+	for _, want := range []string{"900 lines", "\n1: entry 0", "\n900: entry 899", "501: warning: disk almost full", "--about", "recall "} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("excerpt lacks %q:\n%s", want, view)
+		}
+	}
+	if len(view) > 2500 {
+		t.Fatalf("excerpt has %d bytes", len(view))
+	}
+	if oversized("cat my.password.txt", raw) != nil {
+		t.Fatal("a command that names a secret is left alone")
+	}
+}
