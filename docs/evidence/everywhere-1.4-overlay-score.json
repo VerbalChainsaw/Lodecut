@@ -1,0 +1,300 @@
+{
+  "binary_sha256": "c5c66ae9a20c0cf5ded15e1fe394a41548cb058a5418d079ccf372a8f50d424c",
+  "corpus_manifest_sha256": "3e73cc906a98046af666c89fc098c2d40d136a127d6e0c0c26ef5316ea19be63",
+  "runs": 376,
+  "piped": 344,
+  "recall_handles": 170,
+  "recall_mismatches": [],
+  "groups": {
+    "all": {
+      "original": 267095,
+      "presented": 113567,
+      "all_full_recall_cost": 184695
+    },
+    "passing": {
+      "original": 105182,
+      "presented": 35854,
+      "all_full_recall_cost": 91296
+    },
+    "p1": {
+      "original": 29305,
+      "presented": 19525,
+      "all_full_recall_cost": 19945
+    },
+    "bun test": {
+      "original": 7429,
+      "presented": 2410,
+      "all_full_recall_cost": 7120
+    },
+    "p2": {
+      "original": 28133,
+      "presented": 5400,
+      "all_full_recall_cost": 23973
+    },
+    "failing": {
+      "original": 161913,
+      "presented": 77713,
+      "all_full_recall_cost": 93399
+    },
+    "f1": {
+      "original": 34749,
+      "presented": 14391,
+      "all_full_recall_cost": 26911
+    },
+    "f2": {
+      "original": 34864,
+      "presented": 14094,
+      "all_full_recall_cost": 27002
+    },
+    "g": {
+      "original": 38359,
+      "presented": 17472,
+      "all_full_recall_cost": 29923
+    },
+    "x": {
+      "original": 28849,
+      "presented": 7463,
+      "all_full_recall_cost": 24091
+    },
+    "c": {
+      "original": 44758,
+      "presented": 27074,
+      "all_full_recall_cost": 9512
+    },
+    "p3": {
+      "original": 28078,
+      "presented": 8148,
+      "all_full_recall_cost": 23338
+    },
+    "cargo build": {
+      "original": 2450,
+      "presented": 1436,
+      "all_full_recall_cost": 2155
+    },
+    "cargo check": {
+      "original": 2568,
+      "presented": 1537,
+      "all_full_recall_cost": 2256
+    },
+    "cargo clippy": {
+      "original": 2596,
+      "presented": 1636,
+      "all_full_recall_cost": 2280
+    },
+    "cargo test": {
+      "original": 10333,
+      "presented": 3530,
+      "all_full_recall_cost": 10333
+    },
+    "cargo test cart::": {
+      "original": 3802,
+      "presented": 2538,
+      "all_full_recall_cost": 3363
+    },
+    "cmake --build bc": {
+      "original": 926,
+      "presented": 926,
+      "all_full_recall_cost": 0
+    },
+    "ctest --test-dir bc": {
+      "original": 3390,
+      "presented": 1243,
+      "all_full_recall_cost": 3390
+    },
+    "dotnet build": {
+      "original": 829,
+      "presented": 829,
+      "all_full_recall_cost": 0
+    },
+    "dotnet test": {
+      "original": 2903,
+      "presented": 2305,
+      "all_full_recall_cost": 939
+    },
+    "go build ./...": {
+      "original": 33,
+      "presented": 33,
+      "all_full_recall_cost": 0
+    },
+    "go test -v ./...": {
+      "original": 13744,
+      "presented": 1567,
+      "all_full_recall_cost": 13571
+    },
+    "go test ./...": {
+      "original": 1378,
+      "presented": 1064,
+      "all_full_recall_cost": 831
+    },
+    "go test ./cart -run TestRounds -v": {
+      "original": 348,
+      "presented": 348,
+      "all_full_recall_cost": 0
+    },
+    "go vet ./...": {
+      "original": 33,
+      "presented": 33,
+      "all_full_recall_cost": 0
+    },
+    "gradle build": {
+      "original": 3683,
+      "presented": 3683,
+      "all_full_recall_cost": 0
+    },
+    "gradle test": {
+      "original": 4278,
+      "presented": 4113,
+      "all_full_recall_cost": 883
+    },
+    "make": {
+      "original": 868,
+      "presented": 868,
+      "all_full_recall_cost": 0
+    },
+    "make test": {
+      "original": 500,
+      "presented": 500,
+      "all_full_recall_cost": 0
+    },
+    "mvn test": {
+      "original": 9392,
+      "presented": 3938,
+      "all_full_recall_cost": 9392
+    },
+    "mypy typed": {
+      "original": 1108,
+      "presented": 1108,
+      "all_full_recall_cost": 0
+    },
+    "ninja": {
+      "original": 869,
+      "presented": 869,
+      "all_full_recall_cost": 0
+    },
+    "node --test nodet/": {
+      "original": 25904,
+      "presented": 5066,
+      "all_full_recall_cost": 25244
+    },
+    "npm run build": {
+      "original": 298,
+      "presented": 298,
+      "all_full_recall_cost": 0
+    },
+    "npm run check": {
+      "original": 3002,
+      "presented": 1202,
+      "all_full_recall_cost": 2067
+    },
+    "npm run lint": {
+      "original": 5702,
+      "presented": 2332,
+      "all_full_recall_cost": 5019
+    },
+    "npm run test:unit": {
+      "original": 5251,
+      "presented": 1914,
+      "all_full_recall_cost": 4689
+    },
+    "npm test": {
+      "original": 8095,
+      "presented": 3818,
+      "all_full_recall_cost": 5676
+    },
+    "npx eslint src": {
+      "original": 5590,
+      "presented": 2258,
+      "all_full_recall_cost": 4921
+    },
+    "npx jest --verbose": {
+      "original": 12371,
+      "presented": 5201,
+      "all_full_recall_cost": 8665
+    },
+    "npx jest jest/cart.test.cjs": {
+      "original": 1959,
+      "presented": 1966,
+      "all_full_recall_cost": 125
+    },
+    "npx mocha mocha/cart.test.cjs mocha/email.test.cjs": {
+      "original": 1598,
+      "presented": 1527,
+      "all_full_recall_cost": 0
+    },
+    "npx playwright test": {
+      "original": 14340,
+      "presented": 3007,
+      "all_full_recall_cost": 13140
+    },
+    "npx tsc --noEmit": {
+      "original": 162,
+      "presented": 162,
+      "all_full_recall_cost": 0
+    },
+    "npx vitest run": {
+      "original": 16327,
+      "presented": 4377,
+      "all_full_recall_cost": 13850
+    },
+    "pnpm test": {
+      "original": 8195,
+      "presented": 3977,
+      "all_full_recall_cost": 5073
+    },
+    "pyright typed": {
+      "original": 2566,
+      "presented": 2566,
+      "all_full_recall_cost": 0
+    },
+    "pytest": {
+      "original": 5885,
+      "presented": 3296,
+      "all_full_recall_cost": 2871
+    },
+    "pytest -q": {
+      "original": 4450,
+      "presented": 2655,
+      "all_full_recall_cost": 603
+    },
+    "pytest -v": {
+      "original": 15157,
+      "presented": 4012,
+      "all_full_recall_cost": 12548
+    },
+    "pytest tests/test_cart.py": {
+      "original": 1407,
+      "presented": 1407,
+      "all_full_recall_cost": 0
+    },
+    "python3 -m unittest discover -s unit": {
+      "original": 2651,
+      "presented": 1719,
+      "all_full_recall_cost": 2131
+    },
+    "python3 -m unittest discover -v -s unit": {
+      "original": 13929,
+      "presented": 3254,
+      "all_full_recall_cost": 11618
+    },
+    "rspec": {
+      "original": 3601,
+      "presented": 1613,
+      "all_full_recall_cost": 3021
+    },
+    "ruff check lint": {
+      "original": 25916,
+      "presented": 13167,
+      "all_full_recall_cost": 3219
+    },
+    "vendor/bin/phpunit tests": {
+      "original": 1062,
+      "presented": 1062,
+      "all_full_recall_cost": 0
+    },
+    "yarn test": {
+      "original": 8217,
+      "presented": 5197,
+      "all_full_recall_cost": 3702
+    }
+  }
+}

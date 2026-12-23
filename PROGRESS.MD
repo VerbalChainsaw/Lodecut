@@ -45,3 +45,5 @@ MIT license for original Core; Windows and native Linux x64 packages, independen
 ## Everywhere candidate
 
 Implementations and verification scoped to codex/lodecut-everywhere; see the native coverage matrix and portable metrics evidence. Publication and actual user-profile installation are held.
+
+[Executed verification receipt with package hashes and 376-record replay](docs/evidence/everywhere-verification.md).
