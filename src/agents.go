@@ -179,6 +179,9 @@ func agentShell(name string) string {
 }
 
 func handleAgentHook(name string, in io.Reader, out io.Writer) {
+	if os.Getenv("LODECUT_DISABLE") == "1" {
+		return
+	}
 	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
 	if err != nil || len(data) > 2*filterLimit {
 		return
@@ -190,6 +193,8 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		_ = encoder.Encode(value)
 	}
 	switch name {
+	case "pi", "omp":
+		piFinished(name, data, out)
 	case "gemini", "qwen":
 		var event struct {
 			claudeEventInput
