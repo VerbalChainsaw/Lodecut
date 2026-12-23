@@ -172,9 +172,13 @@ func setupHosts(user string) ([]setupHost, error) {
 // Reuse the existing PowerShell installer's exact 1.4 migration and ownership
 // contract rather than introducing a second writer for Windows Codex.
 func windowsCodexSetup(home string, install, preview bool) (string, error) {
+	const usage = "Windows Codex setup needs the complete extracted Core package; open its folder and run .\\src\\lodecut.exe setup (preview), then setup install/remove as needed"
+	if !strings.EqualFold(filepath.Base(appDir()), "src") {
+		return "", fmt.Errorf("%s", usage)
+	}
 	path := filepath.Join(filepath.Dir(appDir()), "scripts", "install.ps1")
 	if _, err := os.Stat(path); err != nil {
-		return "", fmt.Errorf("Windows Codex setup uses the complete extracted Core package (%w)", err)
+		return "", fmt.Errorf("%s: %w", usage, err)
 	}
 	args := []string{"-NoProfile", "-NonInteractive", "-File", path, "-CodexHome", home}
 	if !install {
