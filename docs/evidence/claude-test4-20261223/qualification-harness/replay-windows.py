@@ -5,6 +5,7 @@ M=pathlib.Path(sys.argv[1]); candidate=pathlib.Path(sys.argv[2]); output=pathlib
 ORDER=['p1','p2','f1','f2','g','x','c','p3']; tool='PowerShell'
 with tempfile.TemporaryDirectory(prefix='rtk-matched-') as tmp:
     d=pathlib.Path(tmp); X=str(d/'rtk-codex.exe'); shutil.copyfile(candidate,X)
+    shutil.copyfile(candidate.parent/'view.ps1',d/'view.ps1')
     (d/'claude').mkdir(); (d/'cwd').mkdir()
     env=dict(os.environ,CODEX_RTK_STATE_DIR=str(d/'state'),CLAUDE_CONFIG_DIR=str(d/'claude'))
     for k in ['CODEX_RTK_DISABLE','CODEX_RTK_RECALL_DISABLE','CODEX_RTK_RERUN_DISABLE','LODESTAR_DB']:
@@ -20,11 +21,13 @@ with tempfile.TemporaryDirectory(prefix='rtk-matched-') as tmp:
     norm=lambda l:re.sub(r'[\d.:]+ ?m?s\b|\d+|\s+','#',l)
     T={}; seen={}; problems=[]; hidden=[]; piped=0; k=0
     files=[json.loads(f.read_text(encoding='utf8')) for f in sorted((M/'corpus').glob('*.json'))]
+    records={(r['cmd'],r['state']):r for r in files}
+    assert len(records)==len(files)==376
     commands=sorted({r['cmd'] for r in files})
     for cmd in commands:
         for state in ORDER:
             k+=1
-            rec=json.loads((M/'corpus'/(cmd.replace('/','_').replace(' ','~')+'@'+state+'.json')).read_text(encoding='utf8'))
+            rec=records[(cmd,state)]
             rb=b''.join(base64.b64decode(ch[1]) for ch in rec['chunks']); raw=rb.decode('utf8','replace').rstrip('\n'); code=rec['exit']
             base={'tool_name':tool,'session_id':'s-1','cwd':str(d/'cwd'),'permission_mode':'auto','tool_use_id':f't{k}','tool_input':{'command':cmd}}
             c=hook(dict(base,hook_event_name='PreToolUse')).get('updatedInput',{}).get('command'); view=raw
@@ -52,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix='rtk-matched-') as tmp:
             for g in ('all','failing' if code else 'passing',state,cmd):
                 t=T.setdefault(g,[0,0]);t[0]+=n1;t[1]+=n2
         if k%40==0: print('completed',k,flush=True)
+    if piped==0: raise RuntimeError('PowerShell pipe not exercised; verify adapter payload')
     report=dict(executable=str(candidate),total_runs=k,piped=piped,groups=T,recall_problems=problems,hidden_failure_line_candidates=hidden)
     output.write_text(json.dumps(report,indent=2),encoding='utf8')
     print(json.dumps({g:T[g] for g in ('all','passing','failing')}), 'piped',piped,'recall problems',len(problems),'failure line candidates',len(hidden),flush=True)
