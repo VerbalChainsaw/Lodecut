@@ -31,6 +31,7 @@ import (
 const (
 	rerunStreamMinimum = 200 // tokens; a smaller output cannot repay the footer
 	rerunBlockTokens   = 16  // below this a marker costs as much as the lines
+	rerunFirstTokens   = 130 // the first marker also brings the footer
 	rerunContext       = 3
 	rerunQuiet         = 2 * time.Second
 	rerunSteady        = 10 * time.Second
@@ -581,7 +582,7 @@ func (s *rerunStream) flushBlock(keep int) {
 	cut := len(block) - keep
 	tokens := count(block[:cut])
 	// The first marker also brings the footer, so it must hide more.
-	if tokens < rerunBlockTokens || !s.markers && tokens < 3*rerunBlockTokens {
+	if tokens < rerunBlockTokens || !s.markers && tokens < rerunFirstTokens {
 		cut = 0
 	}
 	if header != nil {

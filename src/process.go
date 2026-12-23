@@ -86,11 +86,31 @@ func pipelineEnded() (gone, known bool) {
 		cmd = exec.CommandContext(ctx, "ps", "-eo", "pid=,ppid=,comm=")
 	}
 	hideWindow(cmd)
-	list, err := cmd.Output()
-	if err != nil {
-		return false, false
+	if list, err := cmd.Output(); err == nil {
+		if gone, known = neighbourGone(parseProcesses(string(list), onWindows), os.Getpid()); known {
+			return gone, known
+		}
 	}
-	return neighbourGone(parseProcesses(string(list), onWindows), os.Getpid())
+	rows := nativeProcesses()
+	return neighbourGone(rows, startedBy(rows, os.Getpid()))
+}
+
+// startedBy returns the member of the shell's pipeline that "own" stands for.
+// Git Bash starts a Windows program through a copy of itself, which waits.
+func startedBy(rows []processRow, own int) int {
+	find := func(id int) processRow {
+		for _, row := range rows {
+			if row.id == id {
+				return row
+			}
+		}
+		return processRow{}
+	}
+	above := find(find(own).parent)
+	if shellName.MatchString(above.name) && above.name == find(above.parent).name {
+		return above.id
+	}
+	return own
 }
 
 // keepReading lets a helper that still writes to our input go on: without a

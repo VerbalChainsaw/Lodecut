@@ -425,6 +425,19 @@ S    1310    1201    1201      11111  ?         197609 10:01:03 /c/Program Files
 	if _, known := neighbourGone(append(rows[:1:1], rows[2:]...), 22222); known {
 		t.Fatal("only a shell runs a pipeline")
 	}
+	// The list of Windows: Git Bash starts a program through a copy of itself.
+	native := []processRow{{10, 1, 10, "claude.exe"}, {20, 10, 20, "bash.exe"}, {30, 20, 30, "bash.exe"}, {31, 30, 31, "node.exe"}, {40, 20, 40, "bash.exe"}, {41, 40, 41, "rtk-codex.exe"}}
+	if gone, known := neighbourGone(native, startedBy(native, 41)); gone || !known {
+		t.Fatal("the command still runs")
+	}
+	native = append(native[:2:2], native[4:]...)
+	if gone, known := neighbourGone(native, startedBy(native, 41)); !gone || !known {
+		t.Fatal("the command is gone")
+	}
+	native = append(native[:2:2], processRow{41, 20, 41, "rtk-codex.exe"})
+	if gone, known := neighbourGone(native, startedBy(native, 41)); !gone || !known {
+		t.Fatal("started directly, and the command is gone")
+	}
 	if rows := parseProcesses("    1     0 init\n   20     1 -bash\n", false); len(rows) != 2 || rows[1] != (processRow{20, 1, 20, "-bash"}) {
 		t.Fatal(rows)
 	}

@@ -110,7 +110,7 @@ func claudeView(command, key, passKey string, raw []byte, code int) []byte {
 		_, _ = stream.Write(raw)
 		stream.finish(code, base)
 		rerunRemember(key, passKey, base.found, raw, code, !stream.gaveBack)
-		if bytes.Contains(out.Bytes(), []byte("[full output: ")) {
+		if bytes.Contains(out.Bytes(), []byte("[full output: ")) && estimatedTokens(out.Bytes()) < estimatedTokens(raw) {
 			return out.Bytes()
 		}
 		// Nothing was hidden. A first run can still have repeats to fold.

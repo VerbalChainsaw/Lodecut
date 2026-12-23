@@ -941,3 +941,28 @@ func TestLongRerunIsQuick(t *testing.T) {
 		t.Fatal(took, len(s.hidden))
 	}
 }
+
+// A loop of fixing one test in a small file must not cost more than without.
+func TestSmallRerunCostsNothing(t *testing.T) {
+	snapshotTestEnv(t)
+	run := func(failing bool) []byte {
+		out := "PASS cart.test.js\n"
+		for i := 0; i < 8; i++ {
+			mark := "\u2713"
+			if failing && i == 4 {
+				mark = "\u2715"
+			}
+			out += fmt.Sprintf("  %s keeps the order of item %d (%d ms)\n", mark, i, i)
+		}
+		return []byte(out + fmt.Sprintf("\nTests: %d failed, %d passed, 8 total\n", map[bool]int{true: 1}[failing], map[bool]int{true: 7, false: 8}[failing]))
+	}
+	for _, now := range []bool{true, false} {
+		var out bytes.Buffer
+		s := newRerunStream(&out, run(!now), run(false))
+		_, _ = s.Write(run(now))
+		s.finish(map[bool]int{true: 1}[now], rerunBaseline{found: true, recorded: true})
+		if out.Len() > len(run(now)) {
+			t.Fatal(out.String())
+		}
+	}
+}
