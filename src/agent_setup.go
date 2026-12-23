@@ -5,10 +5,8 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -177,8 +175,9 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 		if len(owned.Agents) > 0 {
 			return "RTK-Codex removed from " + agent.label + ".", write()
 		}
+		sweepOldPrograms(folder)
 		for _, file := range []string{target, record} {
-			if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := removeProgram(file); err != nil {
 				return "", fmt.Errorf("the hook is removed, but %w. Run uninstall from the downloaded copy", err)
 			}
 		}
@@ -199,6 +198,7 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	if info, err := os.Lstat(folder); err != nil || !info.IsDir() {
 		return "", fmt.Errorf("%s is not a regular folder", folder)
 	}
+	sweepOldPrograms(folder)
 	owned.Version, owned.SHA256, owned.Before = 1, digest(program), ""
 	if current != nil {
 		owned.Before = digest(current)
@@ -210,7 +210,7 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 		return "", err
 	}
 	if !bytes.Equal(current, program) {
-		if err := replaceFile(target, program, 0700); err != nil {
+		if err := replaceProgram(target, program); err != nil {
 			return "", err
 		}
 	}

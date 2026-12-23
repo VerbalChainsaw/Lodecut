@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -261,5 +264,58 @@ func TestScanUninstall(t *testing.T) {
 	}
 	if left, _ := os.ReadFile(settings); bytes.Contains(left, []byte("agent-hook")) {
 		t.Fatalf("a hook without a program:\n%s", left)
+	}
+}
+
+// Windows refuses to delete or overwrite a program that runs.
+func TestSetupWhileTheInstalledProgramRuns(t *testing.T) {
+	home, temp := t.TempDir(), t.TempDir()
+	t.Setenv("TMPDIR", temp)
+	t.Setenv("TMP", temp)
+	folder := filepath.Join(home, "rtk-output")
+	target := filepath.Join(folder, "rtk-codex.exe")
+	running := map[string]bool{}
+	deleteFile = func(path string) error {
+		if running[filepath.Dir(path)] && filepath.Ext(path) == ".exe" {
+			return fs.ErrPermission
+		}
+		return os.Remove(path)
+	}
+	renameFile = func(from, to string) error {
+		if _, err := os.Stat(to); err == nil && running[filepath.Dir(to)] && filepath.Ext(to) == ".exe" {
+			return fs.ErrPermission
+		}
+		return os.Rename(from, to)
+	}
+	defer func() { deleteFile, renameFile = os.Remove, os.Rename }()
+	aside := func() int {
+		found, _ := filepath.Glob(filepath.Join(temp, oldProgram+"*"))
+		return len(found)
+	}
+	if _, err := claudeSetupIn(home, true); err != nil {
+		t.Fatal(err)
+	}
+	// An upgrade: another program, which this installer put there.
+	record := filepath.Join(folder, ".rtk-install.json")
+	old := []byte("old version")
+	if err := errors.Join(os.WriteFile(target, old, 0700), os.WriteFile(record, []byte(fmt.Sprintf(`{"version":1,"sha256":"%x"}`, sha256.Sum256(old))), 0600)); err != nil {
+		t.Fatal(err)
+	}
+	running[folder], running[temp] = true, true
+	if _, err := claudeSetupIn(home, true); err != nil {
+		t.Fatal("upgrade:", err)
+	}
+	if now, _ := os.ReadFile(target); len(now) < 1000 || aside() != 1 {
+		t.Fatalf("the new program is not in place: %d bytes, %d aside", len(now), aside())
+	}
+	if _, err := claudeSetupIn(home, false); err != nil {
+		t.Fatal("uninstall:", err)
+	}
+	if _, err := os.Stat(folder); !errors.Is(err, fs.ErrNotExist) || aside() != 2 {
+		t.Fatalf("left behind: %v, %d aside", err, aside())
+	}
+	delete(running, temp)
+	if _, err := claudeSetupIn(home, true); err != nil || aside() != 0 {
+		t.Fatalf("the old programs stay: %v, %d", err, aside())
 	}
 }

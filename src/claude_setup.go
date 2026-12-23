@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Install for Claude Code: a folder of its own with the executable and its
@@ -319,7 +320,51 @@ func replaceFile(path string, data []byte, mode os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), path)
+	return renameFile(temp.Name(), path)
+}
+
+// Windows neither deletes nor overwrites a program that runs, and a hook or the
+// helper of a server that a test left running may still run the installed one.
+// It can be renamed, so it goes to the folder for temporary files, and a later
+// installation deletes it there.
+const oldProgram = "rtk-codex-old-"
+
+var deleteFile, renameFile = os.Remove, os.Rename
+
+func moveAside(path string) error {
+	name := fmt.Sprintf("%s%d-%d.exe", oldProgram, os.Getpid(), time.Now().UnixNano())
+	if err := renameFile(path, filepath.Join(os.TempDir(), name)); err == nil {
+		return nil
+	}
+	return renameFile(path, filepath.Join(filepath.Dir(path), name)) // another drive
+}
+
+func sweepOldPrograms(folder string) {
+	for _, place := range []string{os.TempDir(), folder} {
+		found, _ := filepath.Glob(filepath.Join(place, oldProgram+"*.exe"))
+		for _, path := range found {
+			_ = deleteFile(path) // fails while it still runs
+		}
+	}
+}
+
+func removeProgram(path string) error {
+	err := deleteFile(path)
+	if err == nil || errors.Is(err, fs.ErrNotExist) || moveAside(path) == nil {
+		return nil
+	}
+	return err
+}
+
+func replaceProgram(path string, data []byte) error {
+	err := replaceFile(path, data, 0700)
+	if err == nil {
+		return nil
+	}
+	if _, missing := os.Lstat(path); missing != nil || moveAside(path) != nil {
+		return err
+	}
+	return replaceFile(path, data, 0700)
 }
 
 func claudeSetup(install bool, out, errOut io.Writer) int {
@@ -444,8 +489,9 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 		if current == nil && edited == nil {
 			return "RTK-Codex is not installed for Claude Code.", nil
 		}
+		sweepOldPrograms(folder)
 		for _, path := range []string{target, script, record} {
-			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := removeProgram(path); err != nil {
 				return "", fmt.Errorf("the hook is removed, but %w. Run uninstall from the downloaded copy", err)
 			}
 		}
@@ -466,6 +512,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 	if info, err := os.Lstat(folder); err != nil || !info.IsDir() {
 		return "", fmt.Errorf("%s is not a regular folder", folder)
 	}
+	sweepOldPrograms(folder)
 	owned.Version, owned.SHA256, owned.Before, owned.Script = 1, digest(program), "", digest(claudeViewScript)
 	if current != nil {
 		owned.Before = digest(current)
@@ -484,7 +531,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 		return "", err
 	}
 	if !bytes.Equal(current, program) {
-		if err := replaceFile(target, program, 0700); err != nil {
+		if err := replaceProgram(target, program); err != nil {
 			return "", err
 		}
 	}

@@ -268,11 +268,33 @@ function Save-Original([string]$Path) {
         $rollback[$Path] = if (Test-Path -LiteralPath $Path) { ,[IO.File]::ReadAllBytes($Path) } else { $null }
     }
 }
+# Windows neither deletes nor overwrites a program that runs, but it renames
+# one. A later installation deletes it from the folder for temporary files.
+function Move-RunningProgram([string]$Path) {
+    if (![IO.File]::Exists($Path) -or [IO.Path]::GetExtension($Path) -ne '.exe') { return $false }
+    $name = "rtk-codex-old-$([guid]::NewGuid().ToString('N')).exe"
+    foreach ($folder in [IO.Path]::GetTempPath(), $target) {
+        try {
+            # Not File.Move to another drive: that copies and then cannot delete.
+            if ([IO.Path]::GetPathRoot($folder) -ne [IO.Path]::GetPathRoot($Path)) { continue }
+            [IO.File]::Move($Path, [IO.Path]::Combine($folder, $name)); return $true
+        } catch {}
+    }
+    return $false
+}
+function Remove-Installed([string]$Path) {
+    try { [IO.File]::Delete($Path) } catch { if (!(Move-RunningProgram $Path)) { throw } }
+}
+foreach ($folder in [IO.Path]::GetTempPath(), $target) {
+    if (![IO.Directory]::Exists($folder)) { continue }
+    foreach ($old in [IO.Directory]::GetFiles($folder, 'rtk-codex-old-*.exe')) { try { [IO.File]::Delete($old) } catch {} }
+}
 function Write-Atomic([string]$Path,[byte[]]$Bytes) {
     $temporary = "$Path.new-$([guid]::NewGuid().ToString('N'))"
     $tempFiles.Add($temporary)
     [IO.File]::WriteAllBytes($temporary,$Bytes)
-    [IO.File]::Move($temporary,$Path,$true)
+    try { [IO.File]::Move($temporary,$Path,$true) }
+    catch { if (!(Move-RunningProgram $Path)) { throw }; [IO.File]::Move($temporary,$Path,$true) }
     $written[$Path] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))
 }
 function Assert-HooksUnchanged {
@@ -308,7 +330,7 @@ try {
             $file = Join-Path $target $name
             if (Test-Path -LiteralPath $file) {
                 Save-Original $file
-                [IO.File]::Delete($file)
+                Remove-Installed $file
                 $written[$file] = $null
                 $changedPaths.Add($file)
             }
@@ -364,7 +386,7 @@ try {
                 Write-Warning "Kept a newer edit to $file during rollback."
                 continue
             }
-            if ($null -eq $rollback[$file]) { [IO.File]::Delete($file) }
+            if ($null -eq $rollback[$file]) { Remove-Installed $file }
             else { Write-Atomic $file $rollback[$file] }
         } catch { Write-Warning "Could not restore $file. $($_.Exception.Message)" }
     }
