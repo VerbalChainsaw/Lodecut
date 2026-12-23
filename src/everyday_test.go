@@ -61,10 +61,7 @@ func TestEverydayViews(t *testing.T) {
 		t.Fatalf("search view:\n%.600s", view)
 	}
 
-	source, err := os.ReadFile("everyday.go")
-	if err != nil {
-		t.Fatal(err)
-	}
+	source := []byte("package shop\n\n// Total adds tax.\n" + strings.Repeat("func total(a, b int) int {\n\tif a < b {\n\t\treturn b\n\t}\n\treturn a + b\n}\n\n", 20))
 	if got := everyday("s", "source", "cat everyday.go", source); string(got) != string(source) {
 		t.Fatal("source code must stay")
 	}
