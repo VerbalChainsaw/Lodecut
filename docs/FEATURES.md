@@ -50,8 +50,9 @@ A bare test, build, lint or type-check command is compared with earlier runs of 
 - Any other line is hidden if the last passing run printed it, at least as many times. For builds and linters, lines that mention an error are never hidden this way.
 - When a failure repeats, only empty lines, rulers and stack frames of a runtime or an installed package may be hidden, and the first frame of a stack stays. Everything else about the failure shows again.
 - Failure lines, totals and new lines are always shown, as soon as they are printed. The view does not rely on the earlier output still being in context.
-- The last line says whether the result is the same as before, how many lines were hidden, how many of those mention warnings and how many earlier failure lines are gone. It says "same as before" only when nothing but times differs.
-- Tests that passed last time and neither pass nor fail now are listed.
+- The last line says whether the result is the same as before, how many lines were hidden, how many of those mention warnings and how many earlier failure lines are gone. It says "same as before" only when nothing but times differs. When the run before was stopped or could not be recorded, it says that and names the older run it compared with.
+- A line counts as unchanged only in the same place: after the same test or section and the same line before it. The same text under another test shows.
+- Tests that passed last time and neither pass nor fail now are listed. So are tests that failed last time and did not report now.
 - If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
 
 A complete copy of each result is kept for this. `recall --all` lists the copies. Results under about 200 tokens are not kept. `# raw` bypasses one command and keeps nothing. Inside Codex's sandbox, where a command can only write to the project and the temporary folder, the copies go to the temporary folder; `recall` looks in both places.
@@ -62,7 +63,7 @@ Commands that run some of the tests are covered too, for example `npm test -- sr
 
 Output is held back only briefly so that repeats can be folded. After 2 seconds without new output, or 10 seconds of steady output, everything so far is shown. A command that hangs or is stopped has therefore shown what it printed, except for the last few seconds of steady output.
 
-A plain command returns normal and error output as one stream in the original order. The explicit modes `# rtk-evidence`, `# rtk-stderr`, `# rtk-pages` and `# rtk-repeat`, verbose unittest and search still keep the two apart. Two seconds after a command ends, output from processes it left running is no longer waited for, and the result says so.
+A plain command returns normal and error output as one stream in the original order. The explicit modes `# rtk-evidence`, `# rtk-stderr`, `# rtk-pages` and `# rtk-repeat`, verbose unittest and search still keep the two apart. Two seconds after a command ends, output from processes it left running is no longer waited for, and the result says so. Those processes go on.
 
 ## Claude Code
 
@@ -81,7 +82,7 @@ An MCP tool that runs commands would not do: Claude Code checks such a tool by i
 
 Limits:
 
-- A test that leaves a server running holds the pipe, and the shell waits for it. RTK says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
+- A test that leaves a server running keeps the pipe open. In Bash, RTK notices that the command itself has ended, finishes a few seconds later and lets the server run. In PowerShell the shell itself waits for the pipe, so RTK says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
 - In PowerShell the folder of the installation must have no spaces, and lines from stderr can move a little relative to stdout.
 - Cursor and Grok Build load Claude Code's hooks by themselves. RTK does not change commands there.
 - `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are left alone, since their exit status may not be that of the tests.
@@ -94,12 +95,12 @@ After a command has ended, its result is shortened by what it contains, not by t
 |---|---|
 | JSON or one JSON object per line | The same values in a shorter layout. Objects with the same fields become rows, and a field with one value in every row is named once |
 | Search results | Each file name once, with its lines below |
-| A log: most lines have a time or a level | One line per pattern with its count and ranges. Lines that fit no pattern, problems and the last two lines are shown with their number. A number after a word like `exit`, `code`, `status` or `failed` is never summed up into a range |
+| A log: most lines have a time or a level | One line per pattern with its count and ranges. Lines that fit no pattern, problems and the last two lines are shown with their number. An exit status, an HTTP status or a number after a word like `code` or `failed` is never summed up into a range, and neither is a number that is the same in nearly every line |
 | Exactly the result this command printed up to 30 minutes ago | One note. Whoever runs the command once more gets the text. The memory of what was shown ends when the conversation is compacted. Not used for subagents or Gemini CLI |
 | Too large for the agent, which would show a preview | A log view, an outline of the JSON, or the first and last lines with the ones that mention a problem and the matches per file |
-| Source code, diffs, tables and all other text | Unchanged |
+| Source code, SQL, diffs, tables, CSV, directory listings and all other text | Unchanged |
 
-A result is left alone when it is under 2,000 characters, when the shorter form saves less than 15%, when the command already picks lines (`grep`, `jq`, `awk` and similar, for logs), after `# raw`, and when the command or the result looks like it holds a secret.
+A result is left alone when it is under 2,000 characters, when the shorter form saves less than 15%, when the command already picks lines (`grep`, `jq`, `awk` and similar, for logs), after `# raw`, and when the command or the result looks like it holds a secret: a password, key or token by its name, by its form or in an address, or a password typed in a command. This is a list of known shapes, so it cannot find every secret.
 
 `recall ID --about "WORDS"` finds the lines closest to a few words, for when the exact text is not known. Rare words count more than common ones, `checkoutError` also matches `checkout error`, and simple endings are ignored.
 
