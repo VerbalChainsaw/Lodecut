@@ -23,3 +23,7 @@ Keep 1.2.1-rc.1 a local Core candidate until the owner chooses a live/public cut
 ## 1.5.0 native Linux and open Core
 
 MIT license for original Core; Windows and native Linux x64 packages, independent Codex/Claude adapters, scoped evidence and research. See [release notes](docs/RELEASE-1.5.0.md), [research](docs/RESEARCH.md) and [handoff](docs/HANDOFFS.md). Broader optional integrations, ARM/macOS and matched live-model task research remain separate.
+
+## Everywhere review branch
+
+Preserve public main and all releases. Build native platform distributions, safe setup, host parity with supported hook contracts, diagnostics/recall-inclusive savings, ranked project lookup, exact old replay provenance and candidate corpus measurement. Bundle codex/lodecut-everywhere with exact commit and review report; Director alone decides release after Claude review.

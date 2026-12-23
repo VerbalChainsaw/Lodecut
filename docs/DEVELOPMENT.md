@@ -6,6 +6,10 @@ Use Go 1.26.12+ targeting Windows amd64 and PowerShell 7.2+. Source-only checks 
 
 Verify the ZIP's SHA-256. Use scripts/smoke-core.ps1 -Zip ZIP on the extracted Core, and the installer suite on extracted Full. Test fresh Codex commands against the actual installed version. Download published assets and compare checksums and runtime hashes. To roll back to v1.1 uninstall the current release, install the previous ZIP, and reverify the hook. Existing data remains.
 
+## Everywhere review candidate
+
+Cross-build Go with CGO_ENABLED=0 on windows/amd64, linux/amd64, linux/arm64, darwin/amd64 and darwin/arm64. The package-linux.py script accepts --platform linux|macos and --arch x64|arm64; it checks architecture/magic and executable digest and preserves executable mode in the tar.gz. This branch is for review, not an authorization to tag, publish or install into a real profile. Verify host capability using disposable homes; macOS remains build-only without a native Mac. Use `scripts/workload-audit/replay-claude.py capture` with the recovered historical 376-record corpus, and `score` with tiktoken o200k_base to compare recorded output. The exact original 1.4 benchmark binary is not available, so retain distinct reconstruction/candidate results.
+
 ## Native Linux Core
 
 Build with Go 1.26.12+ and `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o outputs/builds/lodecut-linux-amd64 ./src`. Use `python scripts/package-linux.py outputs/builds/lodecut-linux-amd64 SHA256` to package the qualified ELF; the tar carries executable mode and a checksum. Exercise the extracted binary on Linux, its installed Codex and Claude Bash hooks with a noisy real test producer, repeated runs, full recall, failure status, raw bypass, reinstall and uninstall. Verify unrelated hooks and rules remain unchanged. Windows continues to use the existing package smoke.

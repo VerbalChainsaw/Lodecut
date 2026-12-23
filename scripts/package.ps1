@@ -14,7 +14,7 @@ if ($IncludeEngine) {
     $names=@($names | Where-Object {$_ -notin @('src/lodecut.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')}) + @('src/lodecut.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')
 } else {
     $names = @('LICENSE','README.md','THIRD_PARTY.md','docs/INDEX.md','docs/RUNBOOK.md','docs/FEATURES.md',
-        'docs/RELEASE-1.5.0.md','docs/INSTALLATION.md','docs/EVIDENCE.md','docs/RESEARCH.md',
+        'docs/RELEASE-1.5.0.md','docs/INSTALLATION.md','docs/EVIDENCE.md','docs/RESEARCH.md','docs/DECISIONS-EVERYWHERE.md','docs/evidence/everywhere-apps.md','docs/evidence/portable-metrics.md',
         'notices/GO-LICENSE','notices/GO-PATENTS','scripts/install.ps1','src/SKILL.md','src/lodecut.exe',
         'src/pre.cjs','src/lodecut.cjs','src/pipeline.toml','src/auto.ps1','src/view.ps1','src/opencode.js',
         'scripts/usage-monitor/README.md','scripts/workload-audit/search-activation.py',

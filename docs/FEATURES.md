@@ -116,13 +116,21 @@ A result is left alone when it is under 2,000 characters, when the shorter form 
 | Qwen Code | Passing runs; a hook cannot replace a failing result | Eligible successful commands. |
 | GitHub Copilot CLI | Passing and failing runs | Eligible post-command results. VS Code and app coverage are not established. |
 | OpenCode | Passing and failing runs | Eligible post-command results. |
+| Pi | Successful complete Bash or supported PowerShell results | Candidate native tool_result extension; failing, truncated or nested programmatic results remain raw. |
+| Oh My Pi | Successful complete Bash results | Candidate extension; actual OMP host not yet verified. |
+| Kiro / ZCode | No safe automatic output replacement | Candidate supports explicit manual CLI use only; observational hooks cannot replace output without changing native permission semantics. |
 | Cursor / Grok Build | No independent rewriting route | Unsupported as separate Lodecut adapters. |
 
 These are host adapter capabilities, not a claim that every model, host version or command produces savings. Check [installation](INSTALLATION.md) for each adapter and [measurement scope](EVIDENCE.md) for the output-token comparison.
 
+## Candidate local diagnostics and accounting
+
+`doctor` reports local native profile/storage, registration markers, installed hash receipt and bounded log status, without editing or triggering a model. `savings` groups measured adapter-boundary bytes per app and hashed project, including measured recall output/argument bytes. Tokens are approximate bytes/4, not model-token counts or billing. `savings --project` selects the current project. Unknown streams are not treated as zero. [Accounting details and limitations](evidence/portable-metrics.md).
+
 ## Search and the note after compaction
 
 - `recall --all` lists the kept outputs of the current folder with their command, age, exit status and size. `recall --all --grep REGEX [--context N]` and `--find TEXT` search them, the newest first, and show a repeated line once.
+- Candidate `recall --all --about "WORDS"` ranks lexical matches across retained output of the current project and returns exact recall IDs and line numbers; no new index or model.
 - `recall-everywhere` does the same for all folders. It is a separate command, so that an allow rule for `recall` does not open the outputs of other projects.
 - After a compaction, a SessionStart hook in Codex and Claude Code names up to 8 outputs of this session and how to read them. Nothing is added when there is nothing to name.
 - Labels are kept in `entries/saved-outputs-v1.json`. A command that looks like it holds a secret is not written there.

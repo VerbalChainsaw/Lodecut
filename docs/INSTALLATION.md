@@ -1,5 +1,25 @@
 # Installation and upgrade
 
+## Everywhere review candidate (unreleased)
+
+The unified setup command reads installed app profiles and executable discovery and previews changes without writing. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. The candidate may be built/package-tested on x64 and arm64; see the review report for platforms actually run.
+
+```text
+lodecut setup
+lodecut setup plan remove
+lodecut setup install codex claude
+lodecut setup remove codex claude
+lodecut doctor
+lodecut savings
+lodecut savings --project
+```
+
+Omit host names to operate on detected apps, or select a single host. Optional names: gemini, qwen, copilot (also modern VS Code Copilot shared harness), opencode, pi, omp. Setup validates all selected configurations before applying, preserves other configuration and permission rules, and keeps one exact displaced config copy under each profile's .lodecut-backups. If a file cannot be parsed, the preview/apply refuses the affected action before changing it. The operation applies per host, not as one cross-app transaction. If another app changes its configuration between preflight and commit, retry with the preserved configuration. A repeated install does not rewrite a byte-identical configuration. Host hook trust remains a native host decision.
+
+Use independent native Linux/WSL and Windows agent profiles; the project itself may be on a mounted drive. Never share config/state on Windows-mounted or network filesystems. Lodecut refuses those storage locations to avoid incompatible cross-OS locking. Uninstall keeps eligible evidence.
+
+Windows needs PowerShell 7.2+ and the complete candidate package; a binary copied out of that package is not a substitute for the existing PowerShell installer. Pi and OMP support successful complete native shell output via local extension; Kiro/ZCode do not have safe automatic post-result replacement within this design. [Exact host limits and primary references](evidence/everywhere-apps.md).
+
 ## Select the correct package
 
 Lodecut Core offers Windows x64 and native Linux x64 packages. The Windows package contains a Go executable and PowerShell installer. Normal use needs

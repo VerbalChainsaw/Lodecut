@@ -14,6 +14,12 @@ Current Windows and Linux x64 Core: [1.5.0 download and SHA-256](https://github.
 - [Optional Windows usage monitor](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor) — independent local accounting; no requirement to install it.
 - [Third-party terms](../THIRD_PARTY.md) — what Core contains and the distinct Full engine terms.
 
+## Everywhere review candidate (unreleased)
+
+- [CodePlan2 / reverse decision on native state](DECISIONS-EVERYWHERE.md)
+- [Native agent compatibility matrix](evidence/everywhere-apps.md)
+- [Portable diagnostics, logging and savings](evidence/portable-metrics.md)
+
 ## Maintainer and historical reference
 
 [Development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md) · [Project architecture](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DESIGN.md) · [Plan](https://github.com/VerbalChainsaw/Lodecut/blob/main/PLAN.MD) · [Progress](https://github.com/VerbalChainsaw/Lodecut/blob/main/PROGRESS.MD) · [Defects](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEFECTS.md) · [Decisions](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DECISIONS.md) · [Handoffs](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HANDOFFS.md) · [Release and research archive](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HISTORY.md)

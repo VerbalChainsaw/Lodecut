@@ -30,6 +30,7 @@ archive = args.output / f"Lodecut-v1.5.0-core-{args.platform}-{args.arch}.tar.gz
 names = ["LICENSE", "README.md", "THIRD_PARTY.md", "docs/INDEX.md",
          "docs/INSTALLATION.md", "docs/FEATURES.md", "docs/RUNBOOK.md",
          "docs/EVIDENCE.md", "docs/RESEARCH.md", "docs/RELEASE-1.5.0.md",
+         "docs/DECISIONS-EVERYWHERE.md", "docs/evidence/everywhere-apps.md", "docs/evidence/portable-metrics.md",
          "notices/GO-LICENSE", "notices/GO-PATENTS"]
 def mode(info):
     info.uid = info.gid = 0

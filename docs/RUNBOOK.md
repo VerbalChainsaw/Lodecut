@@ -32,6 +32,14 @@ For Claude Code the store is `~/.claude/lodecut-output/.lodecut-output-state`. `
 Use `# raw` for sensitive material and machine consumers. It skips Lodecut and its retained copy, not the calling agent’s terminal visibility. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
 
 
+## Everywhere candidate configuration and accounting
+
+`setup` is a read-only preview; `setup install` and `setup remove` operate on detected or named hosts. Existing settings and permissions remain separate from Lodecut's own hooks. A changed configuration keeps its last exact displaced copy under the profile's .lodecut-backups directory, outside hook discovery. To recover from a configuration mistake, preserve the current config, compare with the backup, and restore the intended prior file while the host is not actively editing it. Use ordinary remove/reinstall for the runtime files and receipts rather than deleting unrelated profile contents.
+
+Native Linux (including WSL), Windows and macOS have distinct state/profile paths; network and foreign-mounted filesystem locations are refused. Do not set LODECUT_STATE_DIR to shared Windows/WSL data. Use a native location and access old outputs through their original host. Projects may reside on other volumes.
+
+`doctor` performs read-only local checks, including installed executable receipt match (not proof a running model loaded it). `savings` reads capped local observation files grouped by app/project with retrieval cost. Native receipt logs and supplemental observations each cap at 2 MiB per UTC day, retain up to 30 days with opportunistic pruning, do not record raw command, output or query text, and can be disabled by LODECUT_OBSERVE_DISABLE. No scheduled task or service is needed. Existing optional Windows monitor remains compatible.
+
 ## Troubleshooting
 
 Re-run the matching package installer for upgrades or remove it via the host-specific uninstall command in [installation](INSTALLATION.md). Keep the install manifest for troubleshooting conflicts. If a result has no recall reference, use the original command or its saved output; unsupported and small output may be raw. For developer operations, see [development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md).
