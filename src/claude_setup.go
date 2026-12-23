@@ -132,6 +132,66 @@ func claudeRules(folder string) []string {
 	return rules
 }
 
+// One group of hooks of ours for one event.
+type hookGroup struct {
+	event, matcher string
+	hook           any
+}
+
+// Add or remove our groups. Everyone else's hooks stay where they are, also
+// when they share a group with one of ours.
+func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessage) bool, install bool) ([]jsonMember, bool, error) {
+	changed := false
+	for _, add := range ours {
+		var groups, kept []json.RawMessage
+		if value := getMember(events, add.event); value != nil {
+			if err := json.Unmarshal(value, &groups); err != nil {
+				return nil, false, fmt.Errorf("%s: %w", add.event, err)
+			}
+		}
+		present := false
+		for _, group := range groups {
+			members, err := readMembers(group)
+			if err != nil {
+				return nil, false, fmt.Errorf("%s: %w", add.event, err)
+			}
+			var hooks, others []json.RawMessage
+			if err := json.Unmarshal(getMember(members, "hooks"), &hooks); err != nil {
+				return nil, false, fmt.Errorf("%s: %w", add.event, err)
+			}
+			for _, hook := range hooks {
+				if !isOurs(hook) {
+					others = append(others, hook)
+				}
+			}
+			if len(others) == len(hooks) {
+				kept = append(kept, group)
+				continue
+			}
+			present = true
+			if len(others) > 0 {
+				kept = append(kept, writeMembers(setMember(members, "hooks", encodeRaw(others))))
+			}
+		}
+		if install == present {
+			continue
+		}
+		changed = true
+		if install {
+			kept = append(groups, encodeRaw(struct {
+				Matcher string `json:"matcher,omitempty"`
+				Hooks   []any  `json:"hooks"`
+			}{add.matcher, []any{add.hook}}))
+		}
+		if len(kept) > 0 {
+			events = setMember(events, add.event, encodeRaw(kept))
+		} else {
+			events = setMember(events, add.event, nil)
+		}
+	}
+	return events, changed, nil
+}
+
 // Return settings.json with this adapter's hooks and rules added or removed.
 // Everything else stays, and settings with an unexpected structure are refused.
 // The caller names the rules to add or remove and gets those that changed: a
@@ -151,58 +211,18 @@ func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([
 			return nil, nil, fmt.Errorf("settings.json hooks: %w", err)
 		}
 	}
-	changed := false
-	for _, ours := range claudeEvents {
-		var groups, kept []json.RawMessage
-		if value := getMember(events, ours.event); value != nil {
-			if err := json.Unmarshal(value, &groups); err != nil {
-				return nil, nil, fmt.Errorf("settings.json %s: %w", ours.event, err)
-			}
-		}
-		present := false
-		for _, group := range groups {
-			members, err := readMembers(group)
-			if err != nil {
-				return nil, nil, fmt.Errorf("settings.json %s: %w", ours.event, err)
-			}
-			var hooks, others []json.RawMessage
-			if err := json.Unmarshal(getMember(members, "hooks"), &hooks); err != nil {
-				return nil, nil, fmt.Errorf("settings.json %s: %w", ours.event, err)
-			}
-			for _, hook := range hooks {
-				if !isClaudeHook(hook, exe) {
-					others = append(others, hook)
-				}
-			}
-			if len(others) == len(hooks) {
-				kept = append(kept, group)
-				continue
-			}
-			present = true
-			if len(others) > 0 {
-				kept = append(kept, writeMembers(setMember(members, "hooks", encodeRaw(others))))
-			}
-		}
-		if install == present {
-			continue
-		}
-		changed = true
-		if install {
-			kept = append(groups, encodeRaw(struct {
-				Matcher string `json:"matcher"`
-				Hooks   []any  `json:"hooks"`
-			}{ours.matcher, []any{struct {
-				Type    string   `json:"type"`
-				Command string   `json:"command"`
-				Args    []string `json:"args"`
-				Timeout int      `json:"timeout"`
-			}{"command", exe, []string{"claude-hook"}, 10}}}))
-		}
-		if len(kept) > 0 {
-			events = setMember(events, ours.event, encodeRaw(kept))
-		} else {
-			events = setMember(events, ours.event, nil)
-		}
+	groups := make([]hookGroup, len(claudeEvents))
+	for i, ours := range claudeEvents {
+		groups[i] = hookGroup{ours.event, ours.matcher, struct {
+			Type    string   `json:"type"`
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+			Timeout int      `json:"timeout"`
+		}{"command", exe, []string{"claude-hook"}, 10}}
+	}
+	events, changed, err := editHooks(events, groups, func(hook json.RawMessage) bool { return isClaudeHook(hook, exe) }, install)
+	if err != nil {
+		return nil, nil, fmt.Errorf("settings.json %w", err)
 	}
 	var permissions []jsonMember
 	if value := getMember(settings, "permissions"); value != nil {

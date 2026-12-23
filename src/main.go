@@ -91,6 +91,12 @@ func run(args []string) int {
 		}
 		handleAgentHook(args[1], os.Stdin, os.Stdout)
 		return 0
+	case "agent":
+		if len(args) != 3 || args[1] != "install" && args[1] != "uninstall" || agentTargets[args[2]] == nil {
+			fmt.Fprintln(os.Stderr, "usage: agent install|uninstall gemini|qwen|copilot|opencode")
+			return 2
+		}
+		return agentSetup(args[2], args[1] == "install", os.Stdout, os.Stderr)
 	case "claude-view":
 		return runClaudeView(args[1:], os.Stdin, os.Stdout)
 	case "claude":
@@ -211,7 +217,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], claude install|uninstall, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

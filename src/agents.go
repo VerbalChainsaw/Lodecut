@@ -20,6 +20,10 @@ import (
 // saw. Each agent only differs in how it words a result.
 
 type agentRun struct {
+	// The agent does not say when it drops earlier results from the
+	// conversation. Gemini CLI announces that before every single request.
+	forgets bool
+
 	shell   string // "Bash", "PowerShell" or "cmd", for the recall command
 	session string
 	agent   string // set for a subagent
@@ -83,7 +87,7 @@ func (r agentRun) view() string {
 			return ""
 		}
 		session := r.session
-		if r.agent != "" {
+		if r.agent != "" || r.forgets {
 			session = ""
 		}
 		producing = labelFor(r.session, r.shell, r.folder, r.command)
@@ -164,11 +168,9 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			return
 		}
 		switch event.Event {
-		case "PreCompress", "PreCompact", "SessionStart":
-			if event.Event == "SessionStart" && event.Source == "compact" {
+		case "SessionStart":
+			if event.Source == "compact" {
 				remindSaved(event.Session, out)
-			} else if event.Event != "SessionStart" {
-				forgetShown(event.Session)
 			}
 			return
 		case "AfterTool", "PostToolUse", "PostToolUseFailure":
@@ -194,7 +196,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 				}
 			}
 		}
-		view := agentRun{agentShell(name), event.Session, event.Agent, folder, event.command(), output, code, true}.view()
+		view := agentRun{name == "gemini", agentShell(name), event.Session, event.Agent, folder, event.command(), output, code, true}.view()
 		switch {
 		case view == "" || event.Event == "PostToolUseFailure": // only recorded for the next run
 		case name == "gemini":
@@ -229,7 +231,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			return // still running, or another form
 		}
 		code, _ := strconv.Atoi(parts[3])
-		if view := (agentRun{shell, event.Session, "", event.Cwd, command, parts[1], code, true}).view(); view != "" {
+		if view := (agentRun{false, shell, event.Session, "", event.Cwd, command, parts[1], code, true}).view(); view != "" {
 			event.Result["textResultForLlm"] = encodeRaw(strings.TrimRight(view, "\n") + "\n" + strings.TrimLeft(parts[2], "\n"))
 			answer(map[string]any{"modifiedResult": event.Result})
 		}

@@ -109,20 +109,28 @@ for ($groupIndex=0; $groupIndex -lt $groups.Count; $groupIndex++) {
 }
 if ($rtkHooks.Count -gt 1) { throw 'Multiple RTK hooks found. Resolve duplicate entries before installation.' }
 
-# A second hook names the kept outputs after Codex compacted a conversation.
-if (!$hookConfig.hooks.Contains('SessionStart')) { $startGroups = @() }
-else {
-    if ($hookConfig.hooks.SessionStart -isnot [array]) { throw 'SessionStart must be an array.' }
-    $startGroups = @($hookConfig.hooks.SessionStart)
+# Two more hooks: one shortens results of commands that were not wrapped, one
+# names the kept outputs after Codex compacted a conversation.
+$addedHooks = @(
+    @{ Event='PostToolUse'; Matcher='^Bash$'; Timeout=10 },
+    @{ Event='SessionStart'; Matcher='compact'; Timeout=5 }
+)
+foreach ($added in $addedHooks) {
+    $hookEvent = $added.Event
+    $added.Present = 0
+    $added.Groups = @()
+    if ($hookConfig.hooks.Contains($hookEvent)) {
+        if ($hookConfig.hooks[$hookEvent] -isnot [array]) { throw "$hookEvent must be an array." }
+        $added.Groups = @($hookConfig.hooks[$hookEvent])
+    }
+    $added.Others = @(foreach ($group in $added.Groups) {
+        if ($group -isnot [System.Collections.IDictionary] -or $group.hooks -isnot [array]) { throw "Unexpected $hookEvent group in hooks.json." }
+        $others = @($group.hooks | Where-Object { ([string]$_['command']).Replace('\','/') -ne $nativeCommand.Replace('\','/') })
+        $added.Present += $group.hooks.Count - $others.Count
+        if ($others.Count -eq $group.hooks.Count) { $group }
+        elseif ($others.Count -gt 0) { $copy = [ordered]@{}; foreach ($key in $group.Keys) { $copy[$key] = $group[$key] }; $copy.hooks = $others; $copy }
+    })
 }
-$rtkStartHooks = 0
-$otherStartGroups = @(foreach ($group in $startGroups) {
-    if ($group -isnot [System.Collections.IDictionary] -or $group.hooks -isnot [array]) { throw 'Unexpected SessionStart group in hooks.json.' }
-    $others = @($group.hooks | Where-Object { ([string]$_['command']).Replace('\','/') -ne $nativeCommand.Replace('\','/') })
-    $rtkStartHooks += $group.hooks.Count - $others.Count
-    if ($others.Count -eq $group.hooks.Count) { $group }
-    elseif ($others.Count -gt 0) { $copy = [ordered]@{}; foreach ($key in $group.Keys) { $copy[$key] = $group[$key] }; $copy.hooks = $others; $copy }
-})
 
 # Installed-file hashes establish ownership for subsequent upgrades and uninstall.
 $manifest = if (Test-Path -LiteralPath $manifestPath) { Read-JsonObject $manifestPath } else { $null }
@@ -173,9 +181,10 @@ if ($Uninstall) {
         else { $hookConfig.hooks.PreToolUse = $groups }
         $hookChanged = $true
     }
-    if ($rtkStartHooks -gt 0) {
-        if ($otherStartGroups.Count -eq 0) { $hookConfig.hooks.Remove('SessionStart') }
-        else { $hookConfig.hooks.SessionStart = $otherStartGroups }
+    foreach ($added in $addedHooks) {
+        if ($added.Present -eq 0) { continue }
+        if ($added.Others.Count -eq 0) { $hookConfig.hooks.Remove($added.Event) }
+        else { $hookConfig.hooks[$added.Event] = $added.Others }
         $hookChanged = $true
     }
 }
@@ -196,8 +205,9 @@ else {
         $groups[$rtkHooks[0].Group].hooks[$rtkHooks[0].Hook].command = $nativeCommand
         $hookChanged = $true
     }
-    if ($rtkStartHooks -eq 0) {
-        $hookConfig.hooks.SessionStart = @($startGroups + [ordered]@{ matcher='compact'; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=5}) })
+    foreach ($added in $addedHooks) {
+        if ($added.Present -gt 0) { continue }
+        $hookConfig.hooks[$added.Event] = @($added.Groups + [ordered]@{ matcher=$added.Matcher; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=$added.Timeout}) })
         $hookChanged = $true
     }
 }
@@ -328,7 +338,7 @@ if ($Uninstall) {
     Write-Output 'RTK-Codex removed. Other hook configuration and recall data were preserved.'
 } else {
     Write-Output "RTK-Codex installed in $target"
-    if ($hookChanged) { Write-Output 'Review and trust the RTK hooks (PreToolUse and SessionStart) in Codex Settings > Hooks, then start a fresh session.' }
+    if ($hookChanged) { Write-Output 'Review and trust the RTK hooks (PreToolUse, PostToolUse and SessionStart) in Codex Settings > Hooks, then start a fresh session.' }
     else { Write-Output 'Existing RTK hook definition preserved. Check its trust status in Codex Settings > Hooks.' }
 }
 
