@@ -21,12 +21,13 @@ State of the branch `repeated-test-savings` on December 23, 2026. It starts at 2
 
 | Check | Program | Result |
 |---|---|---|
-| 376 recorded test, build and lint runs, Claude Code form, o200k tokens | current | 267,095 to 111,871, 58% less, passing runs 67%, failing runs 52% |
+| 376 recorded test, build and lint runs, Claude Code form, o200k tokens | before the two fixes after test 4 | 267,095 to 111,871, 58% less, passing runs 67%, failing runs 52% |
 | The same runs with context-mode 2.2.24 | | 217,055, 19% less |
 | Windows test 3 on a Windows PC | before the scan's fixes | 129 passed, 0 failed |
 | Codex 0.163 on Windows with a stand-in model | before the scan's fixes | 28 passed, 0 failed |
 | Windows test 4 on a Windows PC, run twice | commit 9ecb2d2 | 162 passed, the same 3 failed; live Codex all passed |
-| Codex 0.180 on Linux with a stand-in model | current | 26 passed, 0 failed |
+| Windows test 5 on the same PC: those 3 again, and what the fixes touch | commit f890813, the current program | 11 passed, 0 failed |
+| Codex 0.180 on Linux with a stand-in model | before the two fixes after test 4 | 26 passed, 0 failed |
 | Named Go tests for each change, Linux | current | pass |
 
 No real model has worked with this version yet. Gemini CLI, Qwen Code, Copilot CLI and OpenCode were checked with the real programs on Linux only, before the scan's fixes.
@@ -62,14 +63,43 @@ Five independent agents tried to break RTK and reported about 30 problems. None 
 - Qwen Code cannot replace the result of a failing command. Codex does not tell a hook the exit status.
 - Uninstalling restores the content of a settings file, not its indentation.
 
+## Found by Windows test 4
+
+- Uninstalling or upgrading failed while the installed program still ran, for example as the helper of a server that a
+  test left running. Windows does not delete or overwrite a running program. It is now renamed into the folder for
+  temporary files, and the next installation deletes it. This holds for Codex, Claude Code and the four other agents.
+- With two compile errors, fixing the first moved the second one up. RTK then took the second for a new error and did not
+  say that one was gone. Fixed errors are now counted by their text.
+- Two expectations were out of date, one in a Go test and one in the kit: names that count up are shown as one range,
+  `case-{1..49}`. Nothing was lost.
+
+## Small findings left as they are
+
+| Finding | Why it stays |
+|---|---|
+| Exit status 5 of a test tool stays 5, where `pwsh -Command` gives 1 | It is the true status |
+| Copilot CLI and OpenCode: an event that arrives twice gets the note for a repeat | They send no number for a call, so it cannot be told from a second call |
+| An uninstall changes the indentation of a settings file | The content is the same |
+| Claude Code in PowerShell waits for a server that a test leaves running | The shell itself waits. RTK says so and does not pipe that command again |
+| A secret in an unknown form is kept | There is no complete list of forms |
+| A line can be split when output passes 8 MiB | No byte is lost |
+| A renamed old program stays in the temporary folder until the next installation | It may still run |
+| The live Codex check leaves its scratch folder next to the test | It can be deleted by hand |
+
 ## Open
 
-1. Windows test 5 for the current program, then daily use with a real model in Codex and Claude Code. Test 4 failed three
-   checks. Two of them found faults, now fixed: an uninstall or upgrade failed while the installed program still ran, and
-   a compile error that was fixed went unmentioned when another one remained. The other expectations were out of date:
-   names that count up are shown as one range.
+1. Install in the Director's real Codex and Claude Code. He approved it on the condition that every check passes, and
+   test 5 met that. The Codex installer then refused, because the description line of the installed
+   `skills/rtk-output/SKILL.md` was edited on December 23. Nothing was changed. He was asked whether to keep that line and
+   go on. The line should also go into `src/SKILL.md`, so that the next upgrade does not lose it:
+   `description: "Recover omitted exact terminal output or compressed log evidence with RTK handles; use lossless views for repetitive search, build and test logs. Applies to native Windows Codex with the installed RTK adapter."`
+   After that, daily use with a real model.
 2. A release needs a new version number in `src/main.go`, `scripts/build.ps1`, `scripts/package.ps1` and `scripts/smoke-core.ps1`, updated release documents and a qualified hash.
 3. `scripts/package.ps1` names the files of the Core package. This document is not in that list yet.
+4. On the Director's PC, `Development\RTK-Codex\outputs\builds\claude-test4-corrected-20261223` holds a corrected
+   test 4 by another agent. Nobody has compared it with this branch yet. Do that before a release.
+5. Not built: a Cursor adapter, and shorter first looks into source code and prose. A link with Lodestar waits for the
+   Director's word.
 
 ## Test
 
