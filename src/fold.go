@@ -81,7 +81,7 @@ func hasFoldMarkers(raw []byte) bool {
 	if bytes.Contains(raw, []byte("[x")) && repeatMarker.Match(raw) {
 		return true
 	}
-	for _, marker := range []string{"[same ", " passing, each as: ", strings.TrimSpace(suiteNote), "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
+	for _, marker := range []string{"[same ", " passing, each as: ", strings.TrimSpace(suiteNote), "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[Lodecut ", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
 		if bytes.Contains(raw, []byte(marker)) {
 			return true
 		}
@@ -215,7 +215,7 @@ func publishNative(raw []byte, id string) error {
 		return err
 	}
 	if storeUnproven {
-		return errors.New("the RTK recall store is new and may not last")
+		return errors.New("the Lodecut recall store is new and may not last")
 	}
 	return nil
 }

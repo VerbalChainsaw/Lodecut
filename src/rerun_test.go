@@ -75,7 +75,7 @@ func TestRerunSequence(t *testing.T) {
 					t.Fatalf("view is missing %q:\n%s", want, view)
 				}
 			}
-			if footer := strings.Index(view, "[RTK rerun:"); footer < 0 || footer > step.limit {
+			if footer := strings.Index(view, "[Lodecut rerun:"); footer < 0 || footer > step.limit {
 				t.Fatalf("view is not short: %d bytes before the footer\n%s", footer, view)
 			}
 			restored, err := runRecall([]string{"recall", nativeHintID(t, view), "--full"})
@@ -137,7 +137,7 @@ func TestRerunAccountsForEveryLine(t *testing.T) {
 		raw, last, green := make1(), make1(), make1()
 		s, view := rerunView(t, raw, last, green, 1, 1)
 		counts := map[string]int{}
-		view, _, _ = strings.Cut(view, "[RTK rerun:")
+		view, _, _ = strings.Cut(view, "[Lodecut rerun:")
 		previous := ""
 		for _, line := range strings.Split(strings.TrimSuffix(view, "\n"), "\n") {
 			if match := marker.FindStringSubmatch(line); match != nil {
@@ -418,7 +418,7 @@ func TestRerunGivesLinesBack(t *testing.T) {
 				if err := os.WriteFile(path, nil, 0600); err != nil {
 					t.Fatal(err)
 				}
-				t.Setenv("CODEX_RTK_STATE_DIR", path)
+				t.Setenv("LODECUT_STATE_DIR", path)
 			}
 			raw := append(jestRun(7, ""), tail...)
 			var out bytes.Buffer
@@ -535,7 +535,7 @@ func TestRerunProcesses(t *testing.T) {
 		if code != step.code || stderr.Len() != 0 || !strings.HasPrefix(view, "banner\n") && !step.short || !strings.Contains(view, "480 total") {
 			t.Fatalf("step %d: exit %d, stderr %q, stdout:\n%s", i, code, stderr.String(), view)
 		}
-		if !step.short && !strings.Contains(view, "[RTK rerun: output kept") && !strings.Contains(view, "[full output: ") {
+		if !step.short && !strings.Contains(view, "[Lodecut rerun: output kept") && !strings.Contains(view, "[full output: ") {
 			t.Fatalf("step %d: kept output without saying so:\n%s", i, view)
 		}
 		if short := strings.Contains(view, "unchanged lines]") && len(view) < 1200; short != step.short {
@@ -634,7 +634,7 @@ func TestTargetedCommands(t *testing.T) {
 }
 
 func TestSentencesAreNotCSV(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	for _, tail := range []string{
 		"Test Suites: 1 failed, 40 passed, 41 total\nTests:       3 failed, 317 passed, 320 total\n",
 		"?   \texample.com/a\t[no test files]\n?   \texample.com/b\t[no test files]\n",

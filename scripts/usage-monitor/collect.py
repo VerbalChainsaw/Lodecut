@@ -225,7 +225,7 @@ def available_records(db, since: dt.datetime):
 
 def recall_coverage(home, db, cutoff):
     """Inventory recovery entries without reading content or changing timestamps."""
-    folder=home/"rtk-output-state"/"entries"
+    folder=home/"lodecut-output-state"/"entries"
     if not folder.is_dir():
         return {"native_entries":0,"legacy_entries":0,"entries_with_measured_view":0,"entries_without_measured_view":0}
     ids=set()
@@ -356,7 +356,7 @@ def main():
     p.add_argument("--max-mib",type=int,default=192)
     args=p.parse_args()
     home=args.codex_home.resolve()
-    state=(args.state_dir or home/"rtk-output-state"/"usage-monitor").resolve()
+    state=(args.state_dir or home/"lodecut-output-state"/"usage-monitor").resolve()
     report_dir=(args.report_dir or state/"reports").resolve()
     try:
         if not home.joinpath("sessions").is_dir():

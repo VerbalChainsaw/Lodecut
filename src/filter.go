@@ -27,7 +27,7 @@ var (
 	filterHold  = 10 * time.Second // steady output, oldest held line this old
 )
 
-// RTK may normalize CRLF to LF. A preview already displayed the original
+// Lodecut may normalize CRLF to LF. A preview already displayed the original
 // newline, so compare complete line text and consume the equivalent newline
 // without redisplaying a line.
 func previewSuffix(output, prefix []byte) ([]byte, bool) {
@@ -249,7 +249,7 @@ func recoveryHint(id string) string {
 }
 
 // How the agent's shell starts this executable. Codex runs PowerShell.
-var recallProgram = func() string { return "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) }
+var recallProgram = func() string { return "& " + quote(filepath.Join(appDir(), "lodecut.exe")) }
 
 func compactLive(buf []byte, previewed int) []byte {
 	return compactGuarded(buf, previewed, structuredOutput)
@@ -467,7 +467,7 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 		if len(folded) == 0 {
 			return nil
 		}
-		if err := write([]byte("\n[RTK: the full output could not be stored. The folded parts follow in full.]\n")); err != nil {
+		if err := write([]byte("\n[Lodecut: the full output could not be stored. The folded parts follow in full.]\n")); err != nil {
 			return err
 		}
 		for _, part := range folded {
@@ -476,7 +476,7 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 			}
 		}
 		folded = nil
-		return write([]byte("[RTK: end of folded parts]\n"))
+		return write([]byte("[Lodecut: end of folded parts]\n"))
 	}
 
 	for {

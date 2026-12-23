@@ -1,16 +1,16 @@
 # Codex day-to-day usage monitor
 
-The usage monitor is a local, read-only observer of Codex rollout transcripts and RTK recovery metadata. It runs outside the shell-hook hot path and uses no model calls. Version 1.2.1 also records bounded, metadata-only native hook observations. The observer is independently installed and optional.
+The usage monitor is a local, read-only observer of Codex rollout transcripts and Lodecut recovery metadata. It runs outside the shell-hook hot path and uses no model calls. Version 1.2.1 also records bounded, metadata-only native hook observations. The observer is independently installed and optional.
 
 ## Install and run
 
-Use Windows PowerShell 7.2+ and the existing local Python 3.11+ environment with tiktoken and the locally available o200k_base encoding. Run the installer with an optional report mirror. The default is the profile's rtk-output-state/usage-monitor/reports directory. The following example uses the canonical repository's ignored output directory.
+Use Windows PowerShell 7.2+ and the existing local Python 3.11+ environment with tiktoken and the locally available o200k_base encoding. Run the installer with an optional report mirror. The default is the profile's lodecut-output-state/usage-monitor/reports directory. The following example uses the canonical repository's ignored output directory.
 
 ~~~powershell
 ./scripts/usage-monitor/install.ps1 -ReportDir "$PWD/outputs/reports/usage"
 ~~~
 
-The dedicated per-user Task Scheduler entry RTK-Codex Usage Monitor runs every 15 minutes while signed in, without a visible console, with overlapping runs ignored. It backfills available recent rollout files in bounded batches, incrementally reads complete appended records, and atomically replaces latest.md, latest.json and last-run.json. Use the same installer to update. Use -Uninstall to remove scheduling while preserving the derived metrics. No runtime binary, hook trust, login setting, session or recall content is modified.
+The dedicated per-user Task Scheduler entry Lodecut Usage Monitor runs every 15 minutes while signed in, without a visible console, with overlapping runs ignored. It backfills available recent rollout files in bounded batches, incrementally reads complete appended records, and atomically replaces latest.md, latest.json and last-run.json. Use the same installer to update. Use -Uninstall to remove scheduling while preserving the derived metrics. No runtime binary, hook trust, login setting, session or recall content is modified.
 
 Manual collection for troubleshooting:
 
@@ -26,7 +26,7 @@ Initial coverage depends on available session records and scan budget; missing d
 - For an actual eligible literal producer with a single unambiguous native full-output hint, verify the retained gzip original and SHA-256 prefix and compare that full original's tokens to the recorded view text. Whole result envelopes are conservatively included. A hypothetical uncompressed Codex result could itself have been clipped, so the difference is a full-original comparison, not a measured change in billed input. Complete legacy SQLite records have separate integrity and confidence handling.
 - For confirmed literal recovery commands record both tool argument and output text tokens. Subtract observed recovery costs, including failed and unmatched recoveries; mark unknown costs. An absent comparison is unknown. A valid measured zero or negative savings is reported explicitly.
 - For usage counters, bind each physical rollout UUID, skip inherited parent history in forked streams until the child's own settings boundary, and validate cumulative increments against last_usage. Duplicate and unverifiable increments are not counted. Aggregate input includes context reprocessing and cached input; billing depends on actual pricing and cache behavior.
-- Real day-to-day work and explicitly recognized RTK development/validation sessions are reported separately. The parser conservatively identifies literal calls and known code-mode envelopes. Grouped, computed and ambiguous calls are not guessed. Current recovery entries with no matched view are counted separately and never converted into speculative savings.
+- Real day-to-day work and explicitly recognized Lodecut development/validation sessions are reported separately. The parser conservatively identifies literal calls and known code-mode envelopes. Grouped, computed and ambiguous calls are not guessed. Current recovery entries with no matched view are counted separately and never converted into speculative savings.
 - Only derived metrics are retained: counts, timestamps, local categorical labels, hashed call/output fingerprints, cursor metadata and recovery IDs. Raw commands, tool output, source, credentials and transcript copies are not written by this monitor. Original content stays in Codex and its existing recall store. A local SQLite database retains 90 days of derived event records. The report window is seven local calendar days.
 
 ## Deployment cohort
@@ -43,7 +43,7 @@ Use the day-to-day deployment cohort and its coverage counts when discussing rea
 
 Each supported PreToolUse shell event may write a coarse decision (family, mode, rewrite or bypass, reason and local opaque event ID). Native Search, View and Pages count stdout only, preserving inherited stderr. Store and Rerun merge both streams into stdout and count that. Stderr and Repeat can count both streams. Git and legacy paths have decision coverage. Completion records carry byte counts and status. The optional observer joins them by ID and reports missing or incomplete observations and stream deltas separately from transcript token comparisons.
 
-The ledger stores local session identifiers and opaque event IDs, categorical metadata, times and lengths. It stores no original command, output, path or environment values. Daily files under rtk-output-state/hook-observations are limited to 2 MiB, read over a bounded 30-day window and pruned by the optional observer. The native write fails open under contention or unavailable storage. Set CODEX_RTK_OBSERVE_DISABLE=1 to disable these receipts. CODEX_RTK_DISABLE=1 disables the hook itself. Ordinary shell pipelines, compound or machine-directed input continue through the original shell.
+The ledger stores local session identifiers and opaque event IDs, categorical metadata, times and lengths. It stores no original command, output, path or environment values. Daily files under lodecut-output-state/hook-observations are limited to 2 MiB, read over a bounded 30-day window and pruned by the optional observer. The native write fails open under contention or unavailable storage. Set LODECUT_OBSERVE_DISABLE=1 to disable these receipts. LODECUT_DISABLE=1 disables the hook itself. Ordinary shell pipelines, compound or machine-directed input continue through the original shell.
 
 ## Representative waste investigations
 

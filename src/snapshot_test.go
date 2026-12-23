@@ -23,14 +23,14 @@ func snapshotFixture(stream string) []byte {
 
 func snapshotTestEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "")
-	t.Setenv("CODEX_RTK_DISABLE", "")
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_RECALL_DISABLE", "")
+	t.Setenv("LODECUT_DISABLE", "")
 	t.Setenv("RTK_RECALL", "")
 	t.Setenv("RTK_TEE", "")
-	t.Setenv("CODEX_RTK_RECALL_MAX_ENTRIES", "200")
-	t.Setenv("CODEX_RTK_RECALL_MAX_MB", "256")
-	t.Setenv("CODEX_RTK_RECALL_MAX_DAYS", "30")
+	t.Setenv("LODECUT_RECALL_MAX_ENTRIES", "200")
+	t.Setenv("LODECUT_RECALL_MAX_MB", "256")
+	t.Setenv("LODECUT_RECALL_MAX_DAYS", "30")
 }
 
 func snapshotMustChanged(t *testing.T, view, original []byte) {
@@ -43,15 +43,15 @@ func snapshotMustChanged(t *testing.T, view, original []byte) {
 		}
 		body = bytes.TrimSuffix(view, footer)
 	}
-	if !bytes.HasSuffix(body, original) || !bytes.Contains(view, []byte("RTK snapshot retained")) ||
-		bytes.Contains(view, []byte("RTK snapshot UNCHANGED")) {
+	if !bytes.HasSuffix(body, original) || !bytes.Contains(view, []byte("Lodecut snapshot retained")) ||
+		bytes.Contains(view, []byte("Lodecut snapshot UNCHANGED")) {
 		t.Fatalf("expected retained complete original, got %.220s", view)
 	}
 }
 
 func snapshotMustUnchanged(t *testing.T, view, original []byte) {
 	t.Helper()
-	if !bytes.Contains(view, []byte("RTK snapshot UNCHANGED")) ||
+	if !bytes.Contains(view, []byte("Lodecut snapshot UNCHANGED")) ||
 		!bytes.Contains(view, []byte(snapshotID(original))) ||
 		len(view) >= len(original) {
 		t.Fatalf("expected bounded exact reference, got %.220s", view)
@@ -193,7 +193,7 @@ func TestSnapshotScopeAndConcurrentObservations(t *testing.T) {
 		go func(key string) {
 			defer wg.Done()
 			view, _ := snapshotPresent(key, original, nil, 0)
-			if !bytes.Contains(view, []byte("RTK snapshot UNCHANGED")) {
+			if !bytes.Contains(view, []byte("Lodecut snapshot UNCHANGED")) {
 				t.Errorf("concurrent observation lost exact scope: %.100s", view)
 			}
 		}(key)
@@ -213,14 +213,14 @@ func TestSnapshotFailOpen(t *testing.T) {
 		{"invalid-utf8", append(bytes.Clone(original), 0xff), false},
 		{"binary", append(bytes.Clone(original), 0), false},
 		{"ansi", append(bytes.Clone(original), []byte("\x1b[31m")...), false},
-		{"existing-evidence-marker", append(bytes.Clone(original), []byte("\n@RTK-UNITTEST-1 existing presentation\n")...), false},
+		{"existing-evidence-marker", append(bytes.Clone(original), []byte("\n@LDC-UNITTEST-1 existing presentation\n")...), false},
 		{"disabled", original, true},
 		{"oversize", bytes.Repeat([]byte("data"), filterLimit/4+1), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			snapshotTestEnv(t)
 			if tc.disabled {
-				t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+				t.Setenv("LODECUT_RECALL_DISABLE", "1")
 			}
 			out, errs := snapshotPresent(strings.Repeat("c", 64), tc.body, nil, 1)
 			if !bytes.Equal(out, tc.body) || len(errs) != 0 {
@@ -234,7 +234,7 @@ func TestSnapshotFailOpen(t *testing.T) {
 
 	t.Run("insufficient-retention", func(t *testing.T) {
 		snapshotTestEnv(t)
-		t.Setenv("CODEX_RTK_RECALL_MAX_ENTRIES", "1")
+		t.Setenv("LODECUT_RECALL_MAX_ENTRIES", "1")
 		errBody := snapshotFixture("stderr")
 		out, errs := snapshotPresent(strings.Repeat("d", 64), original, errBody, 1)
 		if !bytes.Equal(out, original) || !bytes.Equal(errs, errBody) {
@@ -286,7 +286,7 @@ func TestSnapshotCombinedCaptureOverflow(t *testing.T) {
 
 func TestSnapshotIndexBound(t *testing.T) {
 	snapshotTestEnv(t)
-	t.Setenv("CODEX_RTK_RECALL_MAX_ENTRIES", "10000")
+	t.Setenv("LODECUT_RECALL_MAX_ENTRIES", "10000")
 	index := make(snapshotIndex)
 	now := time.Now()
 	for i := 0; i < snapshotIndexMax+20; i++ {

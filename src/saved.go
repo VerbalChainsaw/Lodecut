@@ -574,7 +574,7 @@ func savedReminder(session string) string {
 		fmt.Fprintf(&list, "- %d more commands\n", listed-savedReminded)
 	}
 	program := recallProgram()
-	return "RTK still has complete outputs from before this conversation was compacted (the newest of each command):\n" + list.String() +
+	return "Lodecut still has complete outputs from before this conversation was compacted (the newest of each command):\n" + list.String() +
 		"To see one again, do not rerun the command. Use: " + program + " recall ID --grep REGEX --context 2\n" +
 		"Search all of them: " + program + " recall --all --grep REGEX\n" +
 		"They show the state at that time. Rerun a command to check later changes."

@@ -23,7 +23,7 @@ const structuredEvidenceMinimum = 8 << 10
 // pipe open. Stop waiting for it this long after the command itself ended.
 const childWait = 2 * time.Second
 
-const childWaitNotice = "\n[RTK: the command has ended, but a process it started is still running. Anything that process prints from now on is not shown.]\n"
+const childWaitNotice = "\n[Lodecut: the command has ended, but a process it started is still running. Anything that process prints from now on is not shown.]\n"
 
 // Native commands inherit the terminal streams separately. Close stdout to the
 // filter only after Wait has delivered the producer status, so a failed
@@ -269,7 +269,7 @@ func structuredEvidence(raw []byte, previewed int, mode string, producerOK func(
 	if publishNative(raw, id) != nil {
 		return raw
 	}
-	cmd := "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) + " recall " + id
+	cmd := "& " + quote(filepath.Join(appDir(), "lodecut.exe")) + " recall " + id
 	h := "[Find bounded text: replace --full with --find 'TEXT'.]\n[full output: " + cmd + " --full]\n"
 	if producerOK != nil && !producerOK() {
 		var hdr bytes.Buffer

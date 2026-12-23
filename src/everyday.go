@@ -34,7 +34,7 @@ func everydayEligible(command string, raw []byte) bool {
 	return true
 }
 
-// The output of any command that has ended, for an agent that lets RTK replace
+// The output of any command that has ended, for an agent that lets Lodecut replace
 // it. session is empty where another agent may have seen the earlier output.
 func everyday(session, key, command string, raw []byte) []byte {
 	if len(raw) < shownMinimum || strings.HasSuffix(strings.TrimSpace(command), "# raw") || !everydayEligible(command, raw) || deliveredBefore() {
@@ -42,7 +42,7 @@ func everyday(session, key, command string, raw []byte) []byte {
 	}
 	if ago, same := alreadyShown(session, key, raw); same {
 		lines := bytes.Count(bytes.TrimRight(raw, "\n"), []byte("\n")) + 1
-		note := []byte(fmt.Sprintf("[RTK: the same %d lines as this command printed %s. If its result is not above any more, read it below.]", lines, ago))
+		note := []byte(fmt.Sprintf("[Lodecut: the same %d lines as this command printed %s. If its result is not above any more, read it below.]", lines, ago))
 		if view := publishIfUseful(raw, 0, note); len(view) < len(raw) {
 			return view
 		}
@@ -73,7 +73,7 @@ func oversized(command string, raw []byte) []byte {
 		return nil
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "[RTK: an outline of %d bytes of JSON, too large to show]\n", len(raw))
+	fmt.Fprintf(&out, "[Lodecut: an outline of %d bytes of JSON, too large to show]\n", len(raw))
 	root.outline(&out, "", 3)
 	out.WriteString("\n" + searchHint)
 	if view := publishIfUseful(raw, 0, []byte(out.String())); len(view) <= oversizedView {
@@ -99,7 +99,7 @@ func excerpt(raw []byte) []byte {
 		return nil
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "[RTK: %d lines, too large to show. Here are the first and last lines", len(lines))
+	fmt.Fprintf(&out, "[Lodecut: %d lines, too large to show. Here are the first and last lines", len(lines))
 	put := func(at int) {
 		line := strings.TrimRight(lines[at], " \t\r")
 		if len(line) > excerptLine {
@@ -478,7 +478,7 @@ func jsonView(raw []byte) []byte {
 		return nil
 	}
 	var out strings.Builder
-	out.WriteString("[RTK: the same JSON, laid out shorter]\n")
+	out.WriteString("[Lodecut: the same JSON, laid out shorter]\n")
 	root.write(&out, "")
 	out.WriteByte('\n')
 	return []byte(out.String())
@@ -595,7 +595,7 @@ func pathView(raw []byte) []byte {
 	if rows < 8 || groups*3 > rows*2 {
 		return nil
 	}
-	return append([]byte("[RTK: search results by file; - marks a context line]\n"), out.Bytes()...)
+	return append([]byte("[Lodecut: search results by file; - marks a context line]\n"), out.Bytes()...)
 }
 
 // Logs
@@ -847,7 +847,7 @@ func logView(raw []byte) []byte {
 		show[at] = true // where the log stands
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "[RTK log view: %d lines. %d of them follow the patterns below; <> marks what varies. Unusual lines, problems and the last two lines are shown with their number.]\n", len(lines), summed)
+	fmt.Fprintf(&out, "[Lodecut log view: %d lines. %d of them follow the patterns below; <> marks what varies. Unusual lines, problems and the last two lines are shown with their number.]\n", len(lines), summed)
 	slices.SortStableFunc(common, func(a, b *logPattern) int { return len(b.lines) - len(a.lines) })
 	for _, pattern := range common {
 		fmt.Fprintf(&out, "%dx, lines %d to %d: ", len(pattern.lines), pattern.first+1, pattern.last+1)

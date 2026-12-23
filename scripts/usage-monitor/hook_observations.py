@@ -299,7 +299,7 @@ def hook_report(home: Path, now: datetime, since: datetime, deployment=None, *, 
     retention_start = datetime.combine(retention_day, datetime.min.time(), tzinfo=timezone.utc)
     # The scheduled observer monitors the actual Codex home's native store;
     # private or disposable processes may override their own store location.
-    directory = Path(home) / "rtk-output-state" / "hook-observations"
+    directory = Path(home) / "lodecut-output-state" / "hook-observations"
     records, conflicts, days_read, saturated, coverage = _read(directory, now, retention_day, prune)
     coverage.update({
         "retention_days": DAYS,

@@ -15,9 +15,9 @@ const observationTestSession = "B72A85EB-9C26-4636-9A21-4AA00C114BCD"
 
 func setupHookObservation(t testing.TB) {
 	t.Helper()
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
-	t.Setenv("CODEX_RTK_OBSERVE_DISABLE", "")
-	t.Setenv("CODEX_RTK_DISABLE", "")
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_OBSERVE_DISABLE", "")
+	t.Setenv("LODECUT_DISABLE", "")
 }
 
 func observationFile() string {
@@ -91,14 +91,14 @@ func TestHookObservationClassification(t *testing.T) {
 	}{
 		{"rg -n -H example .", "& 'adapter\\auto.ps1' -Structured Search -Command { rg -n -H example . }", observationTestSession, "search", "Search", "rewritten"},
 		{"Get-Content file.txt", "", observationTestSession, "read", "raw", "unsupported"},
-		{"git status", "& 'adapter\\rtk-codex.exe' git status; exit $LASTEXITCODE", observationTestSession, "git", "Git", "rewritten"},
-		{"git status # rtk-repeat", "& 'adapter\\auto.ps1' -Structured Repeat -SnapshotSession 'abc' -Command { git status }", observationTestSession, "git", "Repeat", "rewritten"},
+		{"git status", "& 'adapter\\lodecut.exe' git status; exit $LASTEXITCODE", observationTestSession, "git", "Git", "rewritten"},
+		{"git status # lodecut-repeat", "& 'adapter\\auto.ps1' -Structured Repeat -SnapshotSession 'abc' -Command { git status }", observationTestSession, "git", "Repeat", "rewritten"},
 		{"go test ./...", "& 'adapter\\auto.ps1' -Structured Store -Command { go test ./... }", observationTestSession, "build-test", "Store", "rewritten"},
 		{"npm test | Tee-Object -FilePath trace.txt", "& 'adapter\\auto.ps1' -Command { npm test | Tee-Object -FilePath trace.txt }", observationTestSession, "build-test", "Legacy", "rewritten"},
 		{"npm test # raw", "", observationTestSession, "private", "raw", "raw_optout"},
 		{"Get-Content credential-file", "", observationTestSession, "private", "raw", "other"},
 		{"rg -n foo . | Select-Object -First 10", "", observationTestSession, "search", "raw", "compound"},
-		{"git status # rtk-repeat", "", "", "git", "raw", "missing_scope"},
+		{"git status # lodecut-repeat", "", "", "git", "raw", "missing_scope"},
 	}
 	for _, tt := range tests {
 		if got := hookObservationFamily(tt.command); got != tt.family {
@@ -130,13 +130,13 @@ func TestHookObservationInvalidIdentityAndDisable(t *testing.T) {
 	observeCompletion(id2, "private-mode-string", 0, 1, 0, 1, 0, true)
 	observeCompletion(id2, "Store", 0, -1, 0, 1, 0, true)
 	observeCompletion(id2, "Store", 7, 0, 0, 0, 0, false)
-	t.Setenv("CODEX_RTK_OBSERVE_DISABLE", "1")
+	t.Setenv("LODECUT_OBSERVE_DISABLE", "1")
 	if got := observeHook(observationTestSession, "", "disabled", cwd, "git status", "abc"); got != "" {
 		t.Fatal("disabled hook wrote telemetry")
 	}
 	observeCompletion(id2, "Store", 0, 1, 0, 1, 0, true)
-	t.Setenv("CODEX_RTK_OBSERVE_DISABLE", "")
-	t.Setenv("CODEX_RTK_DISABLE", "1")
+	t.Setenv("LODECUT_OBSERVE_DISABLE", "")
+	t.Setenv("LODECUT_DISABLE", "1")
 	if got := observeHook(observationTestSession, "", "disabled2", cwd, "git status", "abc"); got != "" {
 		t.Fatal("disabled adapter wrote telemetry")
 	}
@@ -172,7 +172,7 @@ func TestHookObservationBoundAndFailedState(t *testing.T) {
 	if err != nil || info.Size() != hookObservationMaxBytes-10 {
 		t.Fatalf("capped file changed: %v %v", info, err)
 	}
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	if err := os.WriteFile(recallDir(), []byte("foreign state"), 0600); err != nil {
 		t.Fatal(err)
 	}

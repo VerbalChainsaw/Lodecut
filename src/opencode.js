@@ -1,8 +1,8 @@
-// Added by RTK-Codex. After a shell command has ended, RTK gets its text and
+// Added by Lodecut. After a shell command has ended, Lodecut gets its text and
 // may answer with a shorter one. On any problem the text stays as it is.
 import { spawn } from "node:child_process"
 
-const program = __RTK__
+const program = __LODECUT__
 
 const ask = (message) =>
   new Promise((resolve) => {
@@ -25,7 +25,7 @@ const ask = (message) =>
     child.stdin.end(JSON.stringify(message))
   })
 
-export const RtkCodex = async ({ directory }) => ({
+export const Lodecut = async ({ directory }) => ({
   "tool.execute.after": async (input, output) => {
     if (input.tool !== "bash" || typeof output?.output !== "string" || output.output.length < 400) return
     const answer = await ask({

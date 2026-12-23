@@ -109,7 +109,7 @@ func renderTablePage(t *schemaRows, id string, start, end int, dictionary bool) 
 		if dictionary {
 			option = "--table-dict-page"
 		}
-		fmt.Fprintf(&b, "[next rows: & %s recall %s %s %d]\n", quote(filepath.Join(appDir(), "rtk-codex.exe")), id, option, end+1)
+		fmt.Fprintf(&b, "[next rows: & %s recall %s %s %d]\n", quote(filepath.Join(appDir(), "lodecut.exe")), id, option, end+1)
 	}
 	return b.Bytes()
 }
@@ -152,7 +152,7 @@ type tablePagePlan struct {
 }
 
 func pageCommand(id, option string, row int) string {
-	return fmt.Sprintf("& %s recall %s %s %d", quote(filepath.Join(appDir(), "rtk-codex.exe")), id, option, row)
+	return fmt.Sprintf("& %s recall %s %s %d", quote(filepath.Join(appDir(), "lodecut.exe")), id, option, row)
 }
 
 func planTablePages(t *schemaRows, id string, dictionary bool) tablePagePlan {
@@ -183,7 +183,7 @@ func pageInitialCost() int {
 	// Charge the separate filter invocation (including path), even when the
 	// caller pipes a live producer rather than filtering a captured file.
 	return estimatedTokens([]byte("python -c \"import sys;sys.stdout.buffer.write(open('captured.json','rb').read())\" | & " +
-		quote(filepath.Join(appDir(), "rtk-codex.exe")) + " filter --table-pages; exit $LASTEXITCODE"))
+		quote(filepath.Join(appDir(), "lodecut.exe")) + " filter --table-pages; exit $LASTEXITCODE"))
 }
 
 func nativeTableCost(t *schemaRows) int {

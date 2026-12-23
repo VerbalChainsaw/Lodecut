@@ -37,7 +37,7 @@ func handleHook(in io.Reader, out io.Writer) {
 			Command string `json:"command"`
 		} `json:"tool_input"`
 	}
-	if os.Getenv("CODEX_RTK_DISABLE") == "1" {
+	if os.Getenv("LODECUT_DISABLE") == "1" {
 		return
 	}
 	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
@@ -175,7 +175,17 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("RTK-Codex 1.3.0")
+		fmt.Println("Lodecut 1.4.0")
+		return 0
+	case "adopt":
+		// The Codex installer asks for this after it replaced RTK-Codex.
+		if len(args) != 1 {
+			return 2
+		}
+		if err := adoptOutputs(appDir()); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 		return 0
 	case "recall-dir":
 		fmt.Println(storeDir())
@@ -237,4 +247,7 @@ func status(err error) int {
 	fmt.Fprintln(os.Stderr, err)
 	return 127
 }
-func main() { os.Exit(run(os.Args[1:])) }
+func main() {
+	adoptEnvironment()
+	os.Exit(run(os.Args[1:]))
+}

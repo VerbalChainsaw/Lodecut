@@ -21,3 +21,7 @@ Resume from [the verified architecture, measurements and reproduction commands](
 ## 1.3.0
 
 Start with [changes, results, limits and open work](CHANGES-SINCE-1.2.1.md), then [features](FEATURES.md).
+
+## 1.4.0
+
+RTK-Codex is called Lodecut now. Start with the [release notes](RELEASE-1.4.0.md). `src/takeover.go` and `Convert-OldHooks` in `scripts/install.ps1` replace an installed RTK-Codex.

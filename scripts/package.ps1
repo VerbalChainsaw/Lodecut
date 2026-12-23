@@ -5,19 +5,19 @@ $root=Split-Path $PSScriptRoot
 $out=if($OutputDir){[IO.Path]::GetFullPath($OutputDir)}else{Join-Path $root outputs/builds}
 [void](New-Item -ItemType Directory -Force $out)
 $edition = if ($IncludeEngine) {'full'} else {'core'}
-$zip=Join-Path $out "RTK-Codex-v1.3.0-$edition-win-x64.zip"
+$zip=Join-Path $out "Lodecut-v1.4.0-$edition-win-x64.zip"
 if ($IncludeEngine) {
     # Locally-built Full follows the source tree so new native and accounting
     # modules are never omitted. Public downloads use the independent Core.
     $names=@(& git -C $root ls-files -- .gitattributes .gitignore AGENTS.md README.md PLAN.MD PROGRESS.MD THIRD_PARTY.md go.mod assets docs notices scripts src tests)
     if($LASTEXITCODE -ne 0 -or !($names -contains 'src/search.go')){throw 'Package Full from the verified source checkout.'}
-    $names=@($names | Where-Object {$_ -notin @('src/rtk-codex.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')}) + @('src/rtk-codex.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')
+    $names=@($names | Where-Object {$_ -notin @('src/lodecut.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')}) + @('src/lodecut.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')
 } else {
     $names = @('README.md','THIRD_PARTY.md','docs/RUNBOOK.md','docs/FEATURES.md',
-        'docs/RELEASE-1.3.0.md','docs/CHANGES-SINCE-1.2.1.md','docs/INSTALLATION-1.3.0.md','docs/LONG-INVESTIGATIONS.md','docs/TERMINAL-SAVINGS-RC2.md','docs/TERMINAL-EVIDENCE-RC.md',
+        'docs/RELEASE-1.4.0.md','docs/RELEASE-1.3.0.md','docs/CHANGES-SINCE-1.2.1.md','docs/INSTALLATION.md','docs/LONG-INVESTIGATIONS.md','docs/TERMINAL-SAVINGS-RC2.md','docs/TERMINAL-EVIDENCE-RC.md',
         'docs/evidence/rc2-local-deployment.json','docs/evidence/rc2-savings.json','docs/evidence/terminal-gold.json','notices/GO-LICENSE','notices/GO-PATENTS',
-        'scripts/install.ps1','src/SKILL.md','src/rtk-codex.exe','src/pre.cjs',
-        'src/rtk.cjs','src/pipeline.toml','src/auto.ps1','src/view.ps1','src/opencode.js',
+        'scripts/install.ps1','src/SKILL.md','src/lodecut.exe','src/pre.cjs',
+        'src/lodecut.cjs','src/pipeline.toml','src/auto.ps1','src/view.ps1','src/opencode.js',
         'docs/TERMINAL-1.2.1.md','docs/evidence/v121-validation.json','scripts/usage-monitor/README.md',
         'scripts/workload-audit/search-activation.py',
         'scripts/usage-monitor/install.ps1','scripts/usage-monitor/collect.py','scripts/usage-monitor/scan.py',
@@ -26,8 +26,8 @@ if ($IncludeEngine) {
 
 if ($IncludeEngine -and (Get-FileHash "$root/src/rtk.exe").Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Run prepare.ps1 for the pinned engine.' }
 foreach ($name in $names) { if (!(Test-Path -LiteralPath "$root/$name" -PathType Leaf)) {throw "Missing $name"} }
-if ((& "$root/src/rtk-codex.exe" version) -ne 'RTK-Codex 1.3.0') {throw 'Run build.ps1 before packaging'}
-if ((Get-FileHash -LiteralPath "$root/src/rtk-codex.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
+if ((& "$root/src/lodecut.exe" version) -ne 'Lodecut 1.4.0') {throw 'Run build.ps1 before packaging'}
+if ((Get-FileHash -LiteralPath "$root/src/lodecut.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
 $staged = "$zip.new-$([guid]::NewGuid().ToString('N'))"
 try {
     $archive=[IO.Compression.ZipFile]::Open($staged,'Create')
@@ -38,7 +38,7 @@ try {
     } finally { $archive.Dispose() }
     $verify=[IO.Compression.ZipFile]::OpenRead($staged)
     try {
-        $entry=$verify.GetEntry('src/rtk-codex.exe')
+        $entry=$verify.GetEntry('src/lodecut.exe')
         if (!$entry) { throw 'Packaged executable missing.' }
         $stream=$entry.Open()
         try { $actual=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) }

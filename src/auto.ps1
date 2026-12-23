@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View","Stderr","Pages","Repeat","Rerun","Search","Git")][string]$Structured, [string]$SnapshotSession, [string]$ReceiptId)
-$rtkResult = @{Code=1}
+$lodecutResult = @{Code=1}
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $global:LASTEXITCODE = 0
 if ($Structured) {
@@ -30,23 +30,23 @@ if ($Structured) {
         $receiptArgs = @()
         if ($ReceiptId -match '^[a-f0-9]{32}$') { $receiptArgs = @('--receipt',$ReceiptId) }
         if ($Structured -eq 'Git') {
-            & "$PSScriptRoot/rtk-codex.exe" git-resolved $exe -- @nativeArgs
+            & "$PSScriptRoot/lodecut.exe" git-resolved $exe -- @nativeArgs
         } elseif ($Structured -eq 'Repeat') {
-            & "$PSScriptRoot/rtk-codex.exe" snapshot $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
+            & "$PSScriptRoot/lodecut.exe" snapshot $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
         } elseif ($Structured -eq 'Rerun') {
-            & "$PSScriptRoot/rtk-codex.exe" rerun $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
+            & "$PSScriptRoot/lodecut.exe" rerun $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
         } else {
-            & "$PSScriptRoot/rtk-codex.exe" terminal $Structured @receiptArgs -- $exe @prefix @nativeArgs
+            & "$PSScriptRoot/lodecut.exe" terminal $Structured @receiptArgs -- $exe @prefix @nativeArgs
         }
         exit $LASTEXITCODE
     }
     # Preserve in-session aliases, functions and unrecognized wrappers.
     & $Command
-    exit $rtkResult.Code
+    exit $lodecutResult.Code
 }
 & {
     try { & $Command 2>&1 }
-    catch { $rtkResult.Code = 1; $_.ToString() }
-} | & "$PSScriptRoot/rtk-codex.exe" filter --automatic
-if ($LASTEXITCODE -ne 0 -and $rtkResult.Code -eq 0) { $rtkResult.Code=$LASTEXITCODE }
-exit $rtkResult.Code
+    catch { $lodecutResult.Code = 1; $_.ToString() }
+} | & "$PSScriptRoot/lodecut.exe" filter --automatic
+if ($LASTEXITCODE -ne 0 -and $lodecutResult.Code -eq 0) { $lodecutResult.Code=$LASTEXITCODE }
+exit $lodecutResult.Code

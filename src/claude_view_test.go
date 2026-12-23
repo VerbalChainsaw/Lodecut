@@ -86,7 +86,7 @@ func TestClaudePipe(t *testing.T) {
 		"other tool":      claudePreEvent(cwd, "Monitor", "auto", "npm test", ""),
 		"exact rules":     claudePreEvent(cwd, "PowerShell", "default", "npm test", ""),
 		"only allowed":    claudePreEvent(cwd, "PowerShell", "dontAsk", "npm test", ""),
-		"own script text": claudePreEvent(cwd, "Bash", "auto", "npm test 2>&1 | '/x/rtk-codex.exe' claude-view k0123456789abcdef r01234567", ""),
+		"own script text": claudePreEvent(cwd, "Bash", "auto", "npm test 2>&1 | '/x/lodecut.exe' claude-view k0123456789abcdef r01234567", ""),
 	} {
 		if reply := claudeAsk(t, event); reply != nil {
 			t.Errorf("%s: %v", name, reply)
@@ -107,7 +107,7 @@ func claudePipeRun(t *testing.T, cwd, tool, command string, raw []byte, code int
 	}
 	args := parts[1:3]
 	if tool == "PowerShell" {
-		raw = append(append([]byte(nil), raw...), fmt.Sprintf("[RTK status %s %d]\r\n", parts[2], code)...)
+		raw = append(append([]byte(nil), raw...), fmt.Sprintf("[Lodecut status %s %d]\r\n", parts[2], code)...)
 		args = append(args, "--status-follows")
 	}
 	var out bytes.Buffer
@@ -131,7 +131,7 @@ func TestClaudeView(t *testing.T) {
 		claudeProgramFiles(t)
 		cwd := t.TempDir()
 		footer := func(view string) string {
-			_, rest, _ := strings.Cut(view, "[RTK rerun: ")
+			_, rest, _ := strings.Cut(view, "[Lodecut rerun: ")
 			line, _, _ := strings.Cut(rest, ";")
 			return line
 		}
@@ -147,7 +147,7 @@ func TestClaudeView(t *testing.T) {
 			{jestRun(7, ""), 0, map[string]string{"Bash": "same output as the last run (exit 0)", "PowerShell": "exit 0, same as before"}},
 		} {
 			view := claudePipeRun(t, cwd, tool, "npm test", step.raw, step.code)
-			if footer(view) != step.want[tool] || strings.Contains(view, "RTK status") || i > 0 && len(view) > 900 {
+			if footer(view) != step.want[tool] || strings.Contains(view, "Lodecut status") || i > 0 && len(view) > 900 {
 				t.Errorf("%s step %d: footer %q in\n%s", tool, i, footer(view), view)
 			}
 			if step.code != 0 && (!strings.Contains(view, "FAIL "+bad) || !strings.Contains(view, "Received: -1") || !strings.Contains(view, "src/total.js:14:9")) {
@@ -167,16 +167,16 @@ func TestClaudeStatusLine(t *testing.T) {
 		in, out string
 		code    int
 	}{
-		{"a\nb\n[RTK status r01234567 7]\r\n", "a\nb\n", 7},
-		{"\ufeffa\n[RTK status r01234567 0]\n", "a\n", 0},
-		{"[RTK status r01234567 2]", "", 2},
+		{"a\nb\n[Lodecut status r01234567 7]\r\n", "a\nb\n", 7},
+		{"\ufeffa\n[Lodecut status r01234567 0]\n", "a\n", 0},
+		{"[Lodecut status r01234567 2]", "", 2},
 		{"a\n", "a\n", exitUnknown}, // the shell was stopped
-		{"a\n[RTK status r01234567 0]\nb\n", "a\n[RTK status r01234567 0]\nb\n", exitUnknown},
-		{"a [RTK status r01234567 0]\n", "a [RTK status r01234567 0]\n", exitUnknown},
-		{"a\n[RTK status r99999999 0]\n", "a\n[RTK status r99999999 0]\n", exitUnknown},
-		{"[RTK", "[RTK", exitUnknown},
+		{"a\n[Lodecut status r01234567 0]\nb\n", "a\n[Lodecut status r01234567 0]\nb\n", exitUnknown},
+		{"a [Lodecut status r01234567 0]\n", "a [Lodecut status r01234567 0]\n", exitUnknown},
+		{"a\n[Lodecut status r99999999 0]\n", "a\n[Lodecut status r99999999 0]\n", exitUnknown},
+		{"[Lodecut", "[Lodecut", exitUnknown},
 	} {
-		source := &claudeSource{in: iotest.OneByteReader(strings.NewReader(test.in)), code: exitUnknown, status: []byte("[RTK status r01234567 ")}
+		source := &claudeSource{in: iotest.OneByteReader(strings.NewReader(test.in)), code: exitUnknown, status: []byte("[Lodecut status r01234567 ")}
 		var out bytes.Buffer
 		if _, err := out.ReadFrom(source); err != nil || out.String() != test.out || source.code != test.code {
 			t.Errorf("%q: %q %d %v", test.in, out.String(), source.code, err)
@@ -394,7 +394,7 @@ func TestClaudeHeldPipe(t *testing.T) {
 	}
 	// Slow tests are not a helper that was left behind.
 	text, _, again = view("Bash", "npm run test", running)
-	if !strings.Contains(text, "late") || strings.Contains(text, "RTK: the command has ended") || !again {
+	if !strings.Contains(text, "late") || strings.Contains(text, "Lodecut: the command has ended") || !again {
 		t.Fatal(again, text)
 	}
 	// PowerShell waits for the pipe itself.
@@ -408,7 +408,7 @@ func TestNeighbourGone(t *testing.T) {
 	list := `      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND
      1201       1    1201      20984  ?         197609 10:01:02 /usr/bin/bash
 S    1310    1201    1201      11111  ?         197609 10:01:03 /c/Program Files/nodejs/node
-     1311    1201    1201      22222  ?         197609 10:01:03 /c/Users/a b/rtk-output/rtk-codex
+     1311    1201    1201      22222  ?         197609 10:01:03 /c/Users/a b/lodecut-output/lodecut
      1400       1    1400      33333  ?         197609 10:01:05 /usr/bin/ps
 `
 	rows := parseProcesses(list, true)
@@ -426,7 +426,7 @@ S    1310    1201    1201      11111  ?         197609 10:01:03 /c/Program Files
 		t.Fatal("only a shell runs a pipeline")
 	}
 	// The list of Windows: Git Bash starts a program through a copy of itself.
-	native := []processRow{{10, 1, 10, "claude.exe"}, {20, 10, 20, "bash.exe"}, {30, 20, 30, "bash.exe"}, {31, 30, 31, "node.exe"}, {40, 20, 40, "bash.exe"}, {41, 40, 41, "rtk-codex.exe"}}
+	native := []processRow{{10, 1, 10, "claude.exe"}, {20, 10, 20, "bash.exe"}, {30, 20, 30, "bash.exe"}, {31, 30, 31, "node.exe"}, {40, 20, 40, "bash.exe"}, {41, 40, 41, "lodecut.exe"}}
 	if gone, known := neighbourGone(native, startedBy(native, 41)); gone || !known {
 		t.Fatal("the command still runs")
 	}
@@ -434,7 +434,7 @@ S    1310    1201    1201      11111  ?         197609 10:01:03 /c/Program Files
 	if gone, known := neighbourGone(native, startedBy(native, 41)); !gone || !known {
 		t.Fatal("the command is gone")
 	}
-	native = append(native[:2:2], processRow{41, 20, 41, "rtk-codex.exe"})
+	native = append(native[:2:2], processRow{41, 20, 41, "lodecut.exe"})
 	if gone, known := neighbourGone(native, startedBy(native, 41)); !gone || !known {
 		t.Fatal("started directly, and the command is gone")
 	}

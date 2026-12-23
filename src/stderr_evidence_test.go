@@ -31,8 +31,8 @@ func unittestFixture() []byte {
 
 func neutralStderrEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "")
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_RECALL_DISABLE", "")
 	t.Setenv("RTK_RECALL", "")
 	t.Setenv("RTK_TEE", "")
 }
@@ -67,10 +67,10 @@ func TestStderrUnittestExactView(t *testing.T) {
 	view := compactStderr(raw, preview)
 	checkStderrView(t, raw, view, preview)
 	for _, required := range []string{
-		"@RTK-OK test.test_argparse.TestHelpUsageWithLongOptions 39 CRLF",
-		"@RTK-OK test.test_argparse.TestHelpUsageWithLongOptions 40 LF",
-		"@RTK-PATH 1 ",
-		"@RTK-FILE 1 line 172, in test_specific_failure\r\n",
+		"@LDC-OK test.test_argparse.TestHelpUsageWithLongOptions 39 CRLF",
+		"@LDC-OK test.test_argparse.TestHelpUsageWithLongOptions 40 LF",
+		"@LDC-PATH 1 ",
+		"@LDC-FILE 1 line 172, in test_specific_failure\r\n",
 		"test_specific_failure (test.test_argparse.TestFailure.test_specific_failure) ... FAIL\r\n",
 		"AssertionError: 2 != 20\r\n",
 		"FAIL: test_specific_failure (test.test_argparse.TestFailure.test_specific_failure)\r\n",
@@ -93,7 +93,7 @@ func TestStderrUnittestFailOpen(t *testing.T) {
 		"small":            []byte("Ran 1 test in 0.001s\nOK\n"),
 		"unknown":          []byte(strings.Repeat("ordinary message\n", 100)),
 		"missing footer":   bytes.ReplaceAll(raw, []byte("Ran 81 tests in 0.123s"), []byte("total 81")),
-		"marker collision": append(bytes.Clone(raw), []byte("\n@RTK-PATH 2 \"existing\"\n")...),
+		"marker collision": append(bytes.Clone(raw), []byte("\n@LDC-PATH 2 \"existing\"\n")...),
 		"binary":           append(bytes.Clone(raw), 0),
 		"invalid utf8":     append(bytes.Clone(raw), 0xff),
 		"ANSI":             append(bytes.Clone(raw), []byte("\x1b[31mred")...),
@@ -116,7 +116,7 @@ func TestStderrUnittestFailOpen(t *testing.T) {
 	}
 	t.Run("disabled", func(t *testing.T) {
 		neutralStderrEnv(t)
-		t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+		t.Setenv("LODECUT_RECALL_DISABLE", "1")
 		if !bytes.Equal(compactStderr(raw, 0), raw) {
 			t.Fatal("recall-disabled stderr changed")
 		}
@@ -127,7 +127,7 @@ func TestStderrUnittestFailOpen(t *testing.T) {
 		if err := os.WriteFile(file, []byte("cannot create state beneath this"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("CODEX_RTK_STATE_DIR", file)
+		t.Setenv("LODECUT_STATE_DIR", file)
 		if !bytes.Equal(compactStderr(raw, 0), raw) {
 			t.Fatal("stderr changed without a recoverable original")
 		}
@@ -136,13 +136,13 @@ func TestStderrUnittestFailOpen(t *testing.T) {
 
 func TestStderrUnittestDecoderRejectsInvalid(t *testing.T) {
 	for _, malformed := range []string{
-		"@RTK-OK class 3 CRLF\none\ntwo\n",
-		"@RTK-OK class 2 OTHER\none\ntwo\n",
-		"@RTK-OK class -2 LF\none\ntwo\n",
-		"@RTK-OK class 2 LF\none\n@RTK-INVALID\n",
-		"@RTK-FILE 2 line 3, in test\n",
-		"@RTK-PATH 1 \"one\"\n@RTK-PATH 1 \"two\"\n",
-		"@RTK-CUSTOM old\n",
+		"@LDC-OK class 3 CRLF\none\ntwo\n",
+		"@LDC-OK class 2 OTHER\none\ntwo\n",
+		"@LDC-OK class -2 LF\none\ntwo\n",
+		"@LDC-OK class 2 LF\none\n@LDC-INVALID\n",
+		"@LDC-FILE 2 line 3, in test\n",
+		"@LDC-PATH 1 \"one\"\n@LDC-PATH 1 \"two\"\n",
+		"@LDC-CUSTOM old\n",
 	} {
 		if _, ok := decodeUnittest([]byte(malformed)); ok {
 			t.Fatalf("invalid view decoded: %q", malformed)
@@ -233,7 +233,7 @@ func TestStderrSeparateTerminal(t *testing.T) {
 				expected = 7
 			}
 			if tc.disabled {
-				t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+				t.Setenv("LODECUT_RECALL_DISABLE", "1")
 			}
 			var stdout, stderr bytes.Buffer
 			code := runTerminalStreams(tc.mode, []string{exe, "-test.run=^TestStderrProducer$"}, nil, &stdout, &stderr)

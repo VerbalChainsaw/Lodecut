@@ -229,16 +229,16 @@ func TestCompactPagesCostGateAndPassThrough(t *testing.T) {
 	if len(paths) > 0 {
 		t.Fatalf("fallback stored data: %v", paths)
 	}
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+	t.Setenv("LODECUT_RECALL_DISABLE", "1")
 	if !bytes.Equal(compactPagedTable(raw, 0), raw) {
 		t.Fatal("recall-disabled emitted transformed view")
 	}
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "")
+	t.Setenv("LODECUT_RECALL_DISABLE", "")
 	broken := filepath.Join(t.TempDir(), "not-directory")
 	if err := os.WriteFile(broken, []byte("x"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CODEX_RTK_STATE_DIR", broken)
+	t.Setenv("LODECUT_STATE_DIR", broken)
 	if !bytes.Equal(compactPagedTable(raw, 0), raw) {
 		t.Fatal("transformed without successful retention")
 	}

@@ -37,13 +37,17 @@ func rewrite(input, session string) string {
 	input = strings.TrimRight(input, " ")
 	explicitMode := ""
 	for _, choice := range []struct{ marker, mode string }{
-		{" # rtk-evidence", "View"},
-		{" # rtk-stderr", "Stderr"},
-		{" # rtk-pages", "Pages"},
-		{" # rtk-repeat", "Repeat"},
+		{" # lodecut-evidence", "View"},
+		{" # lodecut-stderr", "Stderr"},
+		{" # lodecut-pages", "Pages"},
+		{" # lodecut-repeat", "Repeat"},
 	} {
-		if strings.HasSuffix(input, choice.marker) {
-			input = strings.TrimSuffix(input, choice.marker)
+		rest, chosen := strings.CutSuffix(input, choice.marker)
+		if !chosen { // the marker as it was before 1.4.0
+			rest, chosen = strings.CutSuffix(input, strings.Replace(choice.marker, "lodecut", "rtk", 1))
+		}
+		if chosen {
+			input = rest
 			explicitMode = choice.mode
 			break
 		}
@@ -114,7 +118,7 @@ func rewrite(input, session string) string {
 			}
 		}
 	}
-	required := []string{"auto.ps1", "rtk-codex.exe"}
+	required := []string{"auto.ps1", "lodecut.exe"}
 	for _, name := range required {
 		if st, err := os.Stat(filepath.Join(dir, name)); err != nil || !st.Mode().IsRegular() {
 			return ""
@@ -125,7 +129,7 @@ func rewrite(input, session string) string {
 		return ""
 	}
 	if git && explicitMode != "Repeat" {
-		return "& " + quote(filepath.Join(dir, "auto.ps1")) + " -Structured Git -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
+		return "& " + quote(filepath.Join(dir, "auto.ps1")) + " -Structured Git -Command { " + c + "; $lodecutResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
 	}
 	mode := ""
 	if bare {
@@ -134,7 +138,7 @@ func rewrite(input, session string) string {
 			mode = " -Structured " + explicitMode
 		} else if search {
 			mode = " -Structured Search"
-		} else if !search && validSnapshotSession(session) && os.Getenv("CODEX_RTK_RERUN_DISABLE") != "1" {
+		} else if !search && validSnapshotSession(session) && os.Getenv("LODECUT_RERUN_DISABLE") != "1" {
 			mode = " -Structured Rerun"
 		} else if verboseUnittest(c) {
 			mode = " -Structured Stderr"
@@ -149,7 +153,7 @@ func rewrite(input, session string) string {
 	if merge {
 		c += " 2>&1"
 	}
-	return "& " + quote(filepath.Join(dir, "auto.ps1")) + mode + " -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
+	return "& " + quote(filepath.Join(dir, "auto.ps1")) + mode + " -Command { " + c + "; $lodecutResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
 }
 
 func verboseUnittest(c string) bool {

@@ -76,7 +76,7 @@ func TestNumericUnsupportedAndShort(t *testing.T) {
 }
 
 func TestSupplementPreservesBytesAndDirectRecall(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	var raw bytes.Buffer
 	for i := 0; i < 1500; i++ {
 		if i == 750 {
@@ -92,7 +92,7 @@ func TestSupplementPreservesBytesAndDirectRecall(t *testing.T) {
 	}
 	id := nativeID(original)
 	header := expanded[prefix : len(expanded)-len(original[prefix:])]
-	if !bytes.Contains(header, []byte("WARNING: unique marker 27")) || !bytes.Contains(header, []byte("rtk-codex.exe")) || !bytes.Contains(header, []byte(id)) {
+	if !bytes.Contains(header, []byte("WARNING: unique marker 27")) || !bytes.Contains(header, []byte("lodecut.exe")) || !bytes.Contains(header, []byte(id)) {
 		t.Fatal("recovery and diagnostics missing")
 	}
 	recalled, err := engine([]string{"recall", id, "--full"}, nil)
@@ -101,7 +101,7 @@ func TestSupplementPreservesBytesAndDirectRecall(t *testing.T) {
 	}
 }
 func TestFrontloadRecoveryMovesHintOnceAndKeepsPreview(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	var raw bytes.Buffer
 	for i := 0; i < 3000; i++ {
 		fmt.Fprintf(&raw, "different unique item %04d with independent text\n", i)

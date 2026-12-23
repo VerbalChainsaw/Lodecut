@@ -61,7 +61,7 @@ func TestSandboxedStore(t *testing.T) {
 	if _, err := os.Lstat(usual); err == nil {
 		t.Fatal("wrote to the usual store")
 	}
-	if entries, _ := filepath.Glob(filepath.Join(temporary, "rtk-output-state-*", "entries", "*.gz")); len(entries) != 2 {
+	if entries, _ := filepath.Glob(filepath.Join(temporary, "lodecut-output-state-*", "entries", "*.gz")); len(entries) != 2 {
 		t.Fatal(entries)
 	}
 	// Outside the sandbox both are readable, and a new run uses the usual one.
@@ -153,7 +153,7 @@ func TestLastRunIsTheLastRun(t *testing.T) {
 	}
 	dir, _ := entriesDir()
 	saveIndex(dir, snapshotIndex{strings.Repeat("k", snapshotIndexBytes): {}})
-	if view := run(""); strings.Contains(view, "RTK rerun") {
+	if view := run(""); strings.Contains(view, "Lodecut rerun") {
 		t.Fatal(view)
 	}
 }

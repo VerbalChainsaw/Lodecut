@@ -21,7 +21,7 @@ import tiktoken
 
 ENCODER = tiktoken.get_encoding("o200k_base")
 MAX_RECALL = 8 * 1024 * 1024
-AUDIT_COMPONENTS = frozenset(("rtk-codex", "go-ex", "session-audit", "session-stress",
+AUDIT_COMPONENTS = frozenset(("lodecut", "rtk-codex", "go-ex", "session-audit", "session-stress",
                               "v12-final-live", "rc2-worktree", "rc2-runtime", "rc2-validation",
                               "rtk-performance", "architecture-audit", "live-acceptance"))
 
@@ -34,31 +34,42 @@ def audit_workdir(cwd):
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,140}$")
 SAFE_LABEL = re.compile(r"^[A-Za-z0-9_. -]{1,80}$")
-NATIVE_HANDLE = r"& '(?:[^'\r\n]|'')+[/\\]rtk-codex\.exe' recall ([a-f0-9]{32})"
+# Transcripts from before version 1.4.0 hold the old name, RTK-Codex.
+
+
+def either_name(text):
+    return re.escape(text).replace(re.escape("@LDC-"), "@(?:LDC|RTK)-")
+
+
+def has_marker(body, *markers):
+    return any(m in body or m.replace("@LDC-", "@RTK-").replace("[Lodecut ", "[RTK ") in body for m in markers)
+
+
+NATIVE_HANDLE = r"& '(?:[^'\r\n]|'')+[/\\](?:lodecut|rtk-codex)\.exe' recall ([a-f0-9]{32})"
 NATIVE_INLINE = r"\[full output: " + NATIVE_HANDLE + r" --full\]"
 NATIVE_HINT = re.compile(r"^" + NATIVE_INLINE + r"[^\S\r\n]*\r?$", re.M | re.I)
-STDERR_HEADER_TEXT = ("@RTK-UNITTEST-1 Exact Python unittest stderr. @RTK-OK lists passing method names in order: "
-                      "NAME (CLASS.NAME) ... ok, with declared newline. @RTK-FILE keeps exact path and frame details. "
+STDERR_HEADER_TEXT = ("@LDC-UNITTEST-1 Exact Python unittest stderr. @LDC-OK lists passing method names in order: "
+                      "NAME (CLASS.NAME) ... ok, with declared newline. @LDC-FILE keeps exact path and frame details. "
                       "Use --find 'TEXT' or --grep REGEX for original lines. ")
-STDERR_HEADER = re.compile(r"^" + re.escape(STDERR_HEADER_TEXT) + NATIVE_INLINE + r"\r?$", re.M)
-STDERR_FOOTER = re.compile(r"^@RTK-END stderr " + NATIVE_INLINE + r"\r?$", re.M)
+STDERR_HEADER = re.compile(r"^" + either_name(STDERR_HEADER_TEXT) + NATIVE_INLINE + r"\r?$", re.M)
+STDERR_FOOTER = re.compile(r"^@(?:LDC|RTK)-END stderr " + NATIVE_INLINE + r"\r?$", re.M)
 SNAPSHOT_HEADER = re.compile(
-    r"^\[RTK snapshot (retained|UNCHANGED against prior verified snapshot \(stdout, stderr and exit match\)); "
+    r"^\[(?:Lodecut|RTK) snapshot (retained|UNCHANGED against prior verified snapshot \(stdout, stderr and exit match\)); "
     r"(stdout|stderr); exit (-?\d+)\]\r?\n" + NATIVE_INLINE +
     r"\r?\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery\.\r?$",
     re.M,
 )
-SNAPSHOT_FOOTER = re.compile(r"^\[RTK snapshot stderr recovery\] " + NATIVE_INLINE + r"\r?$", re.M)
+SNAPSHOT_FOOTER = re.compile(r"^\[(?:Lodecut|RTK) snapshot stderr recovery\] " + NATIVE_INLINE + r"\r?$", re.M)
 PAGE_HEADER = re.compile(r"^Paged records ([0-9]{1,4})-([0-9]{1,4}) of ([0-9]{1,4}); keys \[.*\]; '-' unquoted = missing\r?$", re.M)
 TABLE_HEADER = re.compile(r"^(?:JSON array|NDJSON): ([0-9]{1,4}) rows; keys \[.*\]; '-' unquoted = missing\r?$", re.M)
 PAGE_NEXT = re.compile(r"^\[next rows: " + NATIVE_HANDLE + r" --table-(?:dict-)?page ([0-9]{1,4})\]\r?$", re.M | re.I)
 GENERAL_VIEW = re.compile(r"\[x[0-9]+\]|\[previous [0-9]+ lines x[0-9]+ total\]|"
                           r"\[(?:Go package|Cargo) PASS:| ordered progress records; template|"
                           r"\[Large terminal output: exact original retained for narrow recovery\]")
-SEARCH_HEADER_TEXT = ("@RTK-RG-1 Exact rg rows; each @RTK-FILE JSON path prefixes following original "
-                      "line numbers and text until the next @RTK-FILE.")
-SEARCH_HEADER = re.compile(r"^" + re.escape(SEARCH_HEADER_TEXT) + r"\r?$", re.M)
-SEARCH_FILE = re.compile(r"^@RTK-FILE ", re.M)
+SEARCH_HEADER_TEXT = ("@LDC-RG-1 Exact rg rows; each @LDC-FILE JSON path prefixes following original "
+                      "line numbers and text until the next @LDC-FILE.")
+SEARCH_HEADER = re.compile(r"^" + either_name(SEARCH_HEADER_TEXT) + r"\r?$", re.M)
+SEARCH_FILE = re.compile(r"^@(?:LDC|RTK)-FILE ", re.M)
 SEARCH_ARG = re.compile(r"""(?:--color=never|[a-zA-Z0-9_.:/\\\-]+|'[^'\r\n`]+'|"[^"\r\n$`]+")""")
 SEARCH_FLAG = {"-n", "--line-number", "-nH", "-Hn", "-H", "--with-filename", "--no-heading",
                "--color=never", "-F", "--fixed-strings", "-i", "--ignore-case",
@@ -67,14 +78,14 @@ SEARCH_VALUE_FLAG = {"-g", "--glob", "-t", "--type", "-m", "--max-count", "--max
 LEGACY_HINT = re.compile(r"^\[full output: rtk recall ([a-f0-9]{16})\]\s*$", re.M | re.I)
 ANY_HINT = re.compile(r"\[full output:[^\r\n]*?\brecall\s+([a-f0-9]{16,32})\b", re.I)
 RECALL_CMD = re.compile(
-    r"""(?:^|[;\n|])\s*(?:&\s+)?(?:(?:['"][^'"\r\n]*rtk-codex\.exe['"])|(?:[^\s;|]*rtk-codex(?:\.exe)?)|rtk(?:\.exe)?|\$rtk)\s+recall\s+['"]?([a-f0-9]{16,32})\b""",
+    r"""(?:^|[;\n|])\s*(?:&\s+)?(?:(?:['"][^'"\r\n]*(?:lodecut|rtk-codex)\.exe['"])|(?:[^\s;|]*(?:lodecut|rtk-codex)(?:\.exe)?)|rtk(?:\.exe)?|\$rtk)\s+recall\s+['"]?([a-f0-9]{16,32})\b""",
     re.I,
 )
 TRUNCATED = re.compile(
     r"(?im)^(?:Warning: truncated output|Output truncated|\[.*?output (?:truncated|clipped)\]|Original token count:).*|…\s*\d+ tokens truncated|\.\.\.\s*\d+ tokens truncated"
 )
 FAILED_RECALL = re.compile(
-    r"(?im)RTK recall: (?:missing|invalid|ambiguous)|(?:rtk(?:-codex)?(?:\.exe)?)[^\r\n]{0,100}(?:not recognized|not found)|(?:Process exited with code|exit code:)\s*[1-9]\d*|[\"']exit_code[\"']\s*:\s*[1-9]\d*|^No exact literal match\.?$|^table page row out of range|^invalid native recall entry"
+    r"(?im)(?:Lodecut|RTK) recall: (?:missing|invalid|ambiguous)|(?:lodecut|rtk(?:-codex)?)(?:\.exe)?[^\r\n]{0,100}(?:not recognized|not found)|(?:Process exited with code|exit code:)\s*[1-9]\d*|[\"']exit_code[\"']\s*:\s*[1-9]\d*|^No exact literal match\.?$|^table page row out of range|^invalid native recall entry"
 )
 JS_SHELL = re.compile(r"\btools\.(?:exec_command|shell_command)\s*\(")
 JS_TOOL = re.compile(r"\btools\.[A-Za-z0-9_]+\s*\(")
@@ -272,7 +283,7 @@ def producer_mode(command):
     if search_producer(s):
         return "search"
     mode = "general"
-    explicit = re.search(r" # rtk-(stderr|pages|repeat|evidence)$", s)
+    explicit = re.search(r" # (?:lodecut|rtk)-(stderr|pages|repeat|evidence)$", s)
     if explicit:
         mode = {"repeat": "snapshot", "evidence": "general"}.get(explicit[1], explicit[1])
         s = s[:explicit.start()]
@@ -299,7 +310,7 @@ def producer_mode(command):
             return "stderr"
         return "general"
     # Explicit native filter/run command (not a recall or diagnostic mention).
-    native = re.match(r"""(?:&\s+)?(?:['"][^'"\r\n]*rtk-codex\.exe['"]|\S*rtk-codex\.exe)\s+(.+)$""", s, re.I)
+    native = re.match(r"""(?:&\s+)?(?:['"][^'"\r\n]*(?:lodecut|rtk-codex)\.exe['"]|\S*(?:lodecut|rtk-codex)\.exe)\s+(.+)$""", s, re.I)
     if not native:
         return None
     args = native[1]
@@ -371,7 +382,7 @@ def represented_originals(mode, body):
             return ids, len(ids) != 2
         # Recognized stdout-only compression remains a valid lower bound.
         if (len(stand) == len(all_ids) == 1 and not legacy and GENERAL_VIEW.search(body)
-                and "@RTK-UNITTEST-1" not in body and "@RTK-END stderr" not in body):
+                and not has_marker(body, "@LDC-UNITTEST-1", "@LDC-END stderr")):
             return stand, True
         return None
     if mode == "snapshot":
@@ -410,11 +421,11 @@ def represented_originals(mode, body):
         group = SEARCH_FILE.search(body)
         if (header and len(SEARCH_HEADER.findall(body)) == 1 and hint and group and
                 header.start() < hint.start() < group.start() and len(stand) == len(all_ids) == 1
-                and not legacy and not any(marker in body for marker in ("@RTK-UNITTEST-1", "@RTK-END stderr", "[RTK snapshot ", "Paged records "))):
+                and not legacy and not has_marker(body, "@LDC-UNITTEST-1", "@LDC-END stderr", "[Lodecut snapshot ", "Paged records ")):
             # rg's stdout is exact; any separate stderr companion is unknown.
             return stand, True
         return None
-    if any(marker in body for marker in ("@RTK-UNITTEST-1", "@RTK-END stderr", "[RTK snapshot ", "Paged records ", "@RTK-RG-1")):
+    if has_marker(body, "@LDC-UNITTEST-1", "@LDC-END stderr", "[Lodecut snapshot ", "Paged records ", "@LDC-RG-1"):
         return None
     strict = stand + legacy
     return (strict, False) if len(strict) == len(all_ids) == 1 else None
@@ -452,7 +463,7 @@ def original_tokens(home: Path, hash_id: str):
     the stored row and complete byte count, and gzip verifies its CRC, but do
     not assert SHA identity. No adapter recall call or timestamp update.
     """
-    store = home / "rtk-output-state" / "entries"
+    store = home / "lodecut-output-state" / "entries"
     try:
         if len(hash_id) == 32:
             path = store / (hash_id + ".gz")

@@ -24,7 +24,7 @@ import (
 // runs have to be shortened before the command ends. The PreToolUse hook adds
 // a pipe into this program:
 //
-//	npm test  ->  set -o pipefail; npm test 2>&1 | '.../rtk-codex.exe' claude-view KEY RUN
+//	npm test  ->  set -o pipefail; npm test 2>&1 | '.../lodecut.exe' claude-view KEY RUN
 //
 // The command keeps its exact text as a command of its own. Claude Code splits
 // at separators and checks every part, so a deny, ask or allow rule for
@@ -54,7 +54,7 @@ var (
 // shell would wait for it.
 var claudeDaemon = regexp.MustCompile(`^(?:dotnet|gradle|gradlew|msbuild) `)
 
-func claudeProgramPath() string { return filepath.ToSlash(filepath.Join(appDir(), "rtk-codex.exe")) }
+func claudeProgramPath() string { return filepath.ToSlash(filepath.Join(appDir(), "lodecut.exe")) }
 func claudeScriptPath() string  { return filepath.ToSlash(filepath.Join(appDir(), claudeViewName)) }
 
 // The same command in the same folder, session and shell. The text goes into
@@ -119,7 +119,7 @@ func (event claudeEventInput) background() bool {
 // The command with its output piped into the view, or "" to leave it alone.
 func claudePiped(event claudeEventInput) string {
 	command := event.command()
-	if event.background() || event.ToolUse == "" || !filepath.IsAbs(event.Cwd) || recallDisabled() || os.Getenv("CODEX_RTK_RERUN_DISABLE") == "1" ||
+	if event.background() || event.ToolUse == "" || !filepath.IsAbs(event.Cwd) || recallDisabled() || os.Getenv("LODECUT_RERUN_DISABLE") == "1" ||
 		command != strings.TrimSpace(command) {
 		return ""
 	}
@@ -175,7 +175,7 @@ func claudePiped(event claudeEventInput) string {
 	return command
 }
 
-var claudePipe = regexp.MustCompile(`\| (?:'[^'\r\n]*/rtk-codex\.exe' claude-view|\S*/view\.ps1) (k[0-9a-f]{16}) (r[0-9a-f]{8})$`)
+var claudePipe = regexp.MustCompile(`\| (?:'[^'\r\n]*/lodecut\.exe' claude-view|\S*/view\.ps1) (k[0-9a-f]{16}) (r[0-9a-f]{8})$`)
 
 var claudeExitText = regexp.MustCompile(`^Exit code (\d{1,10})(?:\n|$)`)
 
@@ -233,7 +233,7 @@ func claudeHeld(key string) {
 	})
 }
 
-const claudeHeldNotice = "[RTK: the command has ended, but something it started still holds the output, so the shell waits for it. RTK will not pipe this command again.]\n"
+const claudeHeldNotice = "[Lodecut: the command has ended, but something it started still holds the output, so the shell waits for it. Lodecut will not pipe this command again.]\n"
 
 var (
 	claudeHeldAfter = 2 * time.Second
@@ -283,7 +283,7 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 	}()
 	source := &claudeSource{in: reader, code: exitUnknown}
 	if follows {
-		source.status = []byte("[RTK status " + run + " ")
+		source.status = []byte("[Lodecut status " + run + " ")
 	}
 	base := rerunLoad(last, pass)
 	base.exit = max(base.exit, exitUnknown)

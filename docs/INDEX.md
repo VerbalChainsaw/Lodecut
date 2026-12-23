@@ -4,6 +4,8 @@
 
 [Quick start](../README.md) · [Plan](../PLAN.MD) · [Progress](../PROGRESS.MD) · [v1.2 research and release evidence](RELEASE-1.2.0.md) · [Commands](FEATURES.md) · [Defects](DEFECTS.md) · [Handoff](HANDOFFS.md) · [Decisions](DECISIONS.md) · [Runbook](RUNBOOK.md) · [Third-party terms](../THIRD_PARTY.md)
 
+**1.4.0, the first version called Lodecut**: [release notes](RELEASE-1.4.0.md) and [installation/upgrade](INSTALLATION.md). Documents about earlier versions keep the name RTK-Codex.
+
 **1.3.0**: [release notes](RELEASE-1.3.0.md), [installation/upgrade](INSTALLATION-1.3.0.md), and [changes since 1.2.1](CHANGES-SINCE-1.2.1.md). 
 
 Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architecture and benchmarks](DESIGN.md). The canonical benchmark scripts are under [scripts/workload-audit](../scripts/workload-audit/audit.py) and [paired replay](../scripts/replay-tool-output.py).

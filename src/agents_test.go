@@ -30,7 +30,7 @@ func TestScanFrameOfOtherAgents(t *testing.T) {
 
 // The hook is registered twice, or the agent sends an event again.
 func TestScanEventDeliveredTwice(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	cwd := t.TempDir()
 	var list strings.Builder
 	for i := 0; i < 120; i++ {
@@ -51,14 +51,14 @@ func TestScanEventDeliveredTwice(t *testing.T) {
 
 // Qwen Code on Windows runs commands in cmd, which knows no single quotes.
 func TestScanReminderForCmd(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	defer func(p func() string) { recallProgram, producing = p, savedLabel{} }(recallProgram)
 	producing = labelFor("q", "cmd", t.TempDir(), "npm test")
 	raw := []byte(strings.Repeat("line of output\n", 200))
 	if err := publishNative(raw, nativeID(raw)); err != nil {
 		t.Fatal(err)
 	}
-	if note := savedReminder("q"); !strings.Contains(note, `rtk-codex.exe" recall ID`) {
+	if note := savedReminder("q"); !strings.Contains(note, `lodecut.exe" recall ID`) {
 		t.Fatal(note)
 	}
 }

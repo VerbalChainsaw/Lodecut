@@ -151,13 +151,13 @@ func TestClaudeSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := read()
-	if _, err := claudeSetupIn(home, true); err != nil || !bytes.Equal(read(), installed) || bytes.Count(installed, []byte("claude-hook")) != len(claudeEvents) || bytes.Count(installed, []byte("rtk-output")) != len(claudeEvents)+4 {
+	if _, err := claudeSetupIn(home, true); err != nil || !bytes.Equal(read(), installed) || bytes.Count(installed, []byte("claude-hook")) != len(claudeEvents) || bytes.Count(installed, []byte("lodecut-output")) != len(claudeEvents)+4 {
 		t.Fatalf("second install changed the settings: %v\n%s", err, read())
 	}
 	if _, err := claudeSetupIn(home, false); err != nil || compact(read()) != compact([]byte(original)) {
 		t.Fatalf("uninstall did not restore the settings: %v\n%s", err, read())
 	}
-	if _, err := os.Stat(filepath.Join(home, "rtk-output")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, "lodecut-output")); !os.IsNotExist(err) {
 		t.Fatal("empty folder left behind")
 	}
 	// Refuse settings it does not understand and a program it does not own.
@@ -168,7 +168,7 @@ func TestClaudeSetup(t *testing.T) {
 		if _, err := claudeSetupIn(home, true); err == nil || string(read()) != broken {
 			t.Fatalf("accepted or changed %q", broken)
 		}
-		if _, err := os.Stat(filepath.Join(home, "rtk-output")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(home, "lodecut-output")); !os.IsNotExist(err) {
 			t.Fatal("partial installation")
 		}
 	}
@@ -178,7 +178,7 @@ func TestClaudeSetup(t *testing.T) {
 	if _, err := claudeSetupIn(home, true); err != nil {
 		t.Fatal(err)
 	}
-	program := filepath.Join(home, "rtk-output", "rtk-codex.exe")
+	program := filepath.Join(home, "lodecut-output", "lodecut.exe")
 	if err := os.WriteFile(program, []byte("edited"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestScanInstallAtOnce(t *testing.T) {
 		claude := func() error { _, err := claudeSetupIn(home, true); return err }
 		together(claude, claude)
 		settings, _ := os.ReadFile(filepath.Join(home, "settings.json"))
-		if !exists(home, "rtk-output", "rtk-codex.exe") || bytes.Count(settings, []byte("claude-hook")) != len(claudeEvents) {
+		if !exists(home, "lodecut-output", "lodecut.exe") || bytes.Count(settings, []byte("claude-hook")) != len(claudeEvents) {
 			t.Fatalf("hooks without a program, or twice:\n%s", settings)
 		}
 		agent := func(name string, install bool) func() error {
@@ -224,10 +224,10 @@ func TestScanInstallAtOnce(t *testing.T) {
 			return func() error { _, err := agentSetupIn(user, name, install); return err }
 		}
 		together(agent("gemini", true), agent("qwen", true))
-		if err := agent("qwen", false)(); err != nil || !exists(user, ".rtk-codex", "rtk-codex.exe") {
+		if err := agent("qwen", false)(); err != nil || !exists(user, ".lodecut", "lodecut.exe") {
 			t.Fatal("the program that Gemini still needs is gone", err)
 		}
-		if err := agent("gemini", false)(); err != nil || exists(user, ".rtk-codex") {
+		if err := agent("gemini", false)(); err != nil || exists(user, ".lodecut") {
 			t.Fatal("left behind", err)
 		}
 	}
@@ -239,13 +239,13 @@ func TestScanUninstall(t *testing.T) {
 	if _, err := claudeSetupIn(home, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(filepath.Join(home, "rtk-output")); err != nil {
+	if err := os.RemoveAll(filepath.Join(home, "lodecut-output")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := claudeSetupIn(home, false); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := os.ReadFile(filepath.Join(home, "settings.json")); bytes.Contains(left, []byte("rtk-output")) {
+	if left, _ := os.ReadFile(filepath.Join(home, "settings.json")); bytes.Contains(left, []byte("lodecut-output")) {
 		t.Fatalf("left behind:\n%s", left)
 	}
 	// The user wrote the timeout in another way.
@@ -272,8 +272,8 @@ func TestSetupWhileTheInstalledProgramRuns(t *testing.T) {
 	home, temp := t.TempDir(), t.TempDir()
 	t.Setenv("TMPDIR", temp)
 	t.Setenv("TMP", temp)
-	folder := filepath.Join(home, "rtk-output")
-	target := filepath.Join(folder, "rtk-codex.exe")
+	folder := filepath.Join(home, "lodecut-output")
+	target := filepath.Join(folder, "lodecut.exe")
 	running := map[string]bool{}
 	deleteFile = func(path string) error {
 		if running[filepath.Dir(path)] && filepath.Ext(path) == ".exe" {
@@ -296,7 +296,7 @@ func TestSetupWhileTheInstalledProgramRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An upgrade: another program, which this installer put there.
-	record := filepath.Join(folder, ".rtk-install.json")
+	record := filepath.Join(folder, ".lodecut-install.json")
 	old := []byte("old version")
 	if err := errors.Join(os.WriteFile(target, old, 0700), os.WriteFile(record, []byte(fmt.Sprintf(`{"version":1,"sha256":"%x"}`, sha256.Sum256(old))), 0600)); err != nil {
 		t.Fatal(err)

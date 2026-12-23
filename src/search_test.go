@@ -40,8 +40,8 @@ func searchFixture() []byte {
 func searchTestEnv(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	t.Setenv("CODEX_RTK_STATE_DIR", dir)
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "")
+	t.Setenv("LODECUT_STATE_DIR", dir)
+	t.Setenv("LODECUT_RECALL_DISABLE", "")
 	t.Setenv("RTK_RECALL", "")
 	t.Setenv("RTK_TEE", "")
 	return dir
@@ -120,7 +120,7 @@ func TestSearchViewFailOpen(t *testing.T) {
 		"C1 control":        append(bytes.Clone(raw), []byte("src/file.ts:1:a\u0085b\n")...),
 		"format control":    append(bytes.Clone(raw), []byte("src/file.ts:1:a\u202eb\n")...),
 		"sensitive":         append(bytes.Clone(raw), []byte("src/file.ts:1:password = 'example'\n")...),
-		"marker":            append(bytes.Clone(raw), []byte("src/file.ts:1:@RTK-RG-1 embedded\n")...),
+		"marker":            append(bytes.Clone(raw), []byte("src/file.ts:1:@LDC-RG-1 embedded\n")...),
 		"other fold":        append(bytes.Clone(raw), []byte("src/file.ts:1:[full output: collision]\n")...),
 		"JSON machine data": []byte(strings.Repeat("{\"type\":\"match\",\"data\":{}}\n", 50)),
 		"over limit":        bytes.Repeat([]byte("a"), filterLimit+1),
@@ -131,7 +131,7 @@ func TestSearchViewFailOpen(t *testing.T) {
 			if !bytes.Equal(got, input) {
 				t.Fatal("ineligible search changed original text")
 			}
-			entries, _ := filepath.Glob(filepath.Join(dir, "rtk-output-state", "entries", "*.gz"))
+			entries, _ := filepath.Glob(filepath.Join(dir, "lodecut-output-state", "entries", "*.gz"))
 			if len(entries) != 0 {
 				t.Fatal("ineligible search retained an entry")
 			}
@@ -143,7 +143,7 @@ func TestSearchRecallFailureAndPreview(t *testing.T) {
 	raw := searchFixture()
 	t.Run("disabled", func(t *testing.T) {
 		searchTestEnv(t)
-		t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+		t.Setenv("LODECUT_RECALL_DISABLE", "1")
 		if !bytes.Equal(compactSearch(raw, 0), raw) {
 			t.Fatal("disabled retention changed search output")
 		}
@@ -156,7 +156,7 @@ func TestSearchRecallFailureAndPreview(t *testing.T) {
 	})
 	t.Run("failed retention", func(t *testing.T) {
 		dir := searchTestEnv(t)
-		blockingFile := filepath.Join(dir, "rtk-output-state")
+		blockingFile := filepath.Join(dir, "lodecut-output-state")
 		if err := os.WriteFile(blockingFile, []byte("not a directory"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -168,10 +168,10 @@ func TestSearchRecallFailureAndPreview(t *testing.T) {
 
 func TestSearchDecoderRejectsMalformedMetadata(t *testing.T) {
 	for _, malformed := range []string{
-		"", "1:needle\n", "@RTK-FILE not-json\n1:match\n", "@RTK-FILE 3\n1:match\n",
-		"@RTK-FILE \"src/a.ts\"\n", "@RTK-FILE \"src/a.ts\"\n@RTK-FILE \"src/b.ts\"\n1:match\n",
-		"@RTK-FILE \"123\"\n1:match\n", "@RTK-FILE \"src/a.ts\"\n0:match\n",
-		"@RTK-FILE \"src/a.ts\"\n1:match", "@RTK-FILE \"src/a.ts\"\n@UNKNOWN marker\n",
+		"", "1:needle\n", "@LDC-FILE not-json\n1:match\n", "@LDC-FILE 3\n1:match\n",
+		"@LDC-FILE \"src/a.ts\"\n", "@LDC-FILE \"src/a.ts\"\n@LDC-FILE \"src/b.ts\"\n1:match\n",
+		"@LDC-FILE \"123\"\n1:match\n", "@LDC-FILE \"src/a.ts\"\n0:match\n",
+		"@LDC-FILE \"src/a.ts\"\n1:match", "@LDC-FILE \"src/a.ts\"\n@UNKNOWN marker\n",
 	} {
 		if _, ok := decodeSearch([]byte(malformed)); ok {
 			t.Fatalf("accepted malformed group: %q", malformed)

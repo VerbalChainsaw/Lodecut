@@ -15,13 +15,13 @@ import (
 func isolatedRecall(t *testing.T) string {
 	t.Helper()
 	base := t.TempDir()
-	t.Setenv("CODEX_RTK_STATE_DIR", base)
+	t.Setenv("LODECUT_STATE_DIR", base)
 	t.Setenv("RTK_RECALL", "1")
 	t.Setenv("RTK_TEE", "1")
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "")
-	t.Setenv("CODEX_RTK_RECALL_MAX_ENTRIES", "200")
-	t.Setenv("CODEX_RTK_RECALL_MAX_MB", "256")
-	t.Setenv("CODEX_RTK_RECALL_MAX_DAYS", "30")
+	t.Setenv("LODECUT_RECALL_DISABLE", "")
+	t.Setenv("LODECUT_RECALL_MAX_ENTRIES", "200")
+	t.Setenv("LODECUT_RECALL_MAX_MB", "256")
+	t.Setenv("LODECUT_RECALL_MAX_DAYS", "30")
 	return base
 }
 
@@ -49,7 +49,7 @@ func storeForTest(label string) (hash string, raw []byte, err error) {
 	}
 	match := recallHint.FindStringSubmatch(parsed.Hook.Updated.Stdout)
 	if len(match) != 2 {
-		return "", raw, fmt.Errorf("expected RTK recovery hash")
+		return "", raw, fmt.Errorf("expected Lodecut recovery hash")
 	}
 	return match[1], raw, nil
 }
@@ -80,7 +80,7 @@ func TestRecallIsolationAndRecovery(t *testing.T) {
 			t.Fatalf("inherited location touched: %s", name)
 		}
 	}
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	if _, err := engine([]string{"recall", hash, "--full"}, nil); err == nil {
 		t.Fatal("entry visible across profiles")
 	}
@@ -88,7 +88,7 @@ func TestRecallIsolationAndRecovery(t *testing.T) {
 
 func TestRecallRetentionProtectsFreshAndEvictsOld(t *testing.T) {
 	isolatedRecall(t)
-	t.Setenv("CODEX_RTK_RECALL_MAX_ENTRIES", "1")
+	t.Setenv("LODECUT_RECALL_MAX_ENTRIES", "1")
 	first, raw, err := storeForTest("first")
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestRecallRetentionProtectsFreshAndEvictsOld(t *testing.T) {
 	if _, err := engine([]string{"recall", second, "--full"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CODEX_RTK_RECALL_MAX_DAYS", "1")
+	t.Setenv("LODECUT_RECALL_MAX_DAYS", "1")
 	old = time.Now().Add(-48 * time.Hour)
 	if err := os.Chtimes(filepath.Join(dir, second+".db"), old, old); err != nil {
 		t.Fatal(err)
@@ -190,13 +190,13 @@ func TestRecallConcurrentAndCleanup(t *testing.T) {
 
 func TestRecallByteBudget(t *testing.T) {
 	isolatedRecall(t)
-	t.Setenv("CODEX_RTK_RECALL_MAX_MB", "1")
+	t.Setenv("LODECUT_RECALL_MAX_MB", "1")
 	dir, err := entriesDir()
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The byte cap uses the real SQLite file sizes, so synthetic files let us
-	// exercise the policy without an expensive multi-megabyte RTK invocation.
+	// exercise the policy without an expensive multi-megabyte Lodecut invocation.
 	old := time.Now().Add(-time.Hour)
 	for _, name := range []string{"1111111111111111.db", "2222222222222222.db"} {
 		path := filepath.Join(dir, name)
@@ -221,7 +221,7 @@ func TestRecallByteBudget(t *testing.T) {
 
 func TestRecallUnownedAndDisabled(t *testing.T) {
 	base := isolatedRecall(t)
-	foreign := filepath.Join(base, "rtk-output-state", "entries")
+	foreign := filepath.Join(base, "lodecut-output-state", "entries")
 	if err := os.MkdirAll(foreign, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -236,8 +236,8 @@ func TestRecallUnownedAndDisabled(t *testing.T) {
 	if err != nil || string(got) != "foreign" {
 		t.Fatal("foreign file changed")
 	}
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_RECALL_DISABLE", "1")
 	if _, _, err := storeForTest("disabled"); err == nil {
 		t.Fatal("stored with recall disabled")
 	}

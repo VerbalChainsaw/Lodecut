@@ -1,8 +1,8 @@
-# Operations (1.3.0)
+# Operations
 
 ## Installation and upgrade
 
-See [installation steps](INSTALLATION-1.3.0.md). Download the Core ZIP and checksum from the RTK-Codex release page. The current download does not bundle the legacy engine. Use Windows x64, PowerShell 7.2+ and Codex with PreToolUse command replacement. Run scripts/install.ps1 from the extracted directory. For a custom profile pass -CodexHome or set CODEX_HOME. Review the exact hook command under /hooks if it is new or modified. Start a new session. No Node.js, Go or vendor engine is required for normal Core operation. An existing managed Full upgrade with Core retains its verified legacy engine and licenses.
+See [installation steps](INSTALLATION.md). Download the Core ZIP and checksum from the Lodecut release page. The current download does not bundle the legacy engine. Use Windows x64, PowerShell 7.2+ and Codex with PreToolUse command replacement. Run scripts/install.ps1 from the extracted directory. For a custom profile pass -CodexHome or set CODEX_HOME. Review the exact hook command under /hooks if it is new or modified. Start a new session. No Node.js, Go or vendor engine is required for normal Core operation. An existing managed Full upgrade with Core retains its verified legacy engine and licenses.
 
 Repeat the installer command for later releases. -AdoptExisting explicitly takes ownership of a known prior prototype. Changes to managed files and conflicting hook definitions are refused. Installation and uninstall have per-file atomic replacement with rollback on caught errors. Preserve the installation manifest if diagnosing a failed upgrade.
 
@@ -12,20 +12,22 @@ The new full-output hint prints the executable path for the actual profile. Use 
 
 | Environment variable | Default | Effect |
 |---|---|---|
-| CODEX_RTK_DISABLE | unset | 1 disables hook rewrites |
-| CODEX_RTK_OBSERVE_DISABLE | unset | 1 disables native hook observation receipts |
-| CODEX_RTK_RECALL_DISABLE | unset | 1 disables new recoverable output views |
-| CODEX_RTK_RERUN_DISABLE | unset | 1 stops comparing repeated commands with earlier runs |
-| CODEX_RTK_STATE_DIR | profile path | Absolute parent directory for rtk-output-state |
-| CODEX_RTK_RECALL_MAX_ENTRIES | 200 | 1 to 10,000 entries |
-| CODEX_RTK_RECALL_MAX_MB | 256 | 1 to 16,384 MiB of completed entries |
-| CODEX_RTK_RECALL_MAX_DAYS | 30 | 1 to 3,650 days since last use |
+| LODECUT_DISABLE | unset | 1 disables hook rewrites |
+| LODECUT_OBSERVE_DISABLE | unset | 1 disables native hook observation receipts |
+| LODECUT_RECALL_DISABLE | unset | 1 disables new recoverable output views |
+| LODECUT_RERUN_DISABLE | unset | 1 stops comparing repeated commands with earlier runs |
+| LODECUT_STATE_DIR | profile path | Absolute parent directory for lodecut-output-state |
+| LODECUT_RECALL_MAX_ENTRIES | 200 | 1 to 10,000 entries |
+| LODECUT_RECALL_MAX_MB | 256 | 1 to 16,384 MiB of completed entries |
+| LODECUT_RECALL_MAX_DAYS | 30 | 1 to 3,650 days since last use |
+
+Variables that start with `CODEX_RTK_`, as they did before 1.4.0, still count where the new name is not set.
 
 Invalid limits use defaults. Cleanup runs when entries are accessed/written or through prune. A fifteen-second grace protects recent publications. If capacity cannot accept a verified entry, output remains raw. Interrupted pending records older than 24 hours can be removed. Recall storage uses marked profile directories with a Windows mutex. Native entries are gzip archives with content-derived IDs. Existing SQLite entries remain in the same indexed retention area. No service or separate database server is required.
 
-Test, build and lint commands keep the output of every finished run of about 200 tokens or more, including the first, so that a later run has something to compare with. A shortened result shows its recall command, and `recall --all` lists everything that is kept. It uses the store and limits above. Comparisons expire after 24 hours. Output that contains a recognized password, key or token is not kept. JSON and other structured results are kept only when an explicit mode such as `# rtk-evidence` asks for it.
+Test, build and lint commands keep the output of every finished run of about 200 tokens or more, including the first, so that a later run has something to compare with. A shortened result shows its recall command, and `recall --all` lists everything that is kept. It uses the store and limits above. Comparisons expire after 24 hours. Output that contains a recognized password, key or token is not kept. JSON and other structured results are kept only when an explicit mode such as `# lodecut-evidence` asks for it.
 
-For Claude Code the store is `~/.claude/rtk-output/.rtk-output-state`. `claude uninstall` removes the hooks, the rules it added and the program, and leaves kept output there; delete the folder to remove it.
+For Claude Code the store is `~/.claude/lodecut-output/.lodecut-output-state`. `claude uninstall` removes the hooks, the rules it added and the program, and leaves kept output there; delete the folder to remove it.
 
 Use # raw for sensitive material and machine consumers. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
 

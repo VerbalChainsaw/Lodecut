@@ -11,7 +11,7 @@ import (
 )
 
 // The user's permission rules decide on the line that runs. A rule such as
-// Bash(*.exe*) or Bash(*|*) could match only what RTK adds, and then block a
+// Bash(*.exe*) or Bash(*|*) could match only what Lodecut adds, and then block a
 // command it never meant. Where a rule in a settings file touches the added
 // part, the command stays as it is. Claude Code still decides in every case:
 // this check can only take the pipe away.
@@ -80,7 +80,7 @@ func claudeRulesAgree(event claudeEventInput, command, piped string) bool {
 			return false // unknown rules
 		}
 		if settings.ManagedOnly {
-			return false // RTK's own allow rules do not count, so it would ask
+			return false // Lodecut's own allow rules do not count, so it would ask
 		}
 		for _, rule := range append(settings.Permissions.Deny, settings.Permissions.Ask...) {
 			for _, part := range added {

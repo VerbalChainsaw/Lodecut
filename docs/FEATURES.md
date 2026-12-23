@@ -31,7 +31,7 @@ Local RC 1.2.1 adds an explicit bare-command structured terminal view, bounded l
 
 ## RC2 human-terminal modes
 
-Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# rtk-stderr`, complete reversible JSON/NDJSON pages with `# rtk-pages`, or a session-scoped exact comparison with `# rtk-repeat`. Every comparison reexecutes the producer. Existing exact recall and native machine bypass remain available. See [the measured contract](TERMINAL-SAVINGS-RC2.md).
+Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# lodecut-stderr`, complete reversible JSON/NDJSON pages with `# lodecut-pages`, or a session-scoped exact comparison with `# lodecut-repeat`. Every comparison reexecutes the producer. Existing exact recall and native machine bypass remain available. See [the measured contract](TERMINAL-SAVINGS-RC2.md).
 
 ## First runs of tests, builds and linters
 
@@ -63,16 +63,16 @@ Commands that run some of the tests are covered too, for example `npm test -- sr
 
 Output is held back only briefly so that repeats can be folded. After 2 seconds without new output, or 10 seconds of steady output, everything so far is shown. A command that hangs or is stopped has therefore shown what it printed, except for the last few seconds of steady output.
 
-A plain command returns normal and error output as one stream in the original order. The explicit modes `# rtk-evidence`, `# rtk-stderr`, `# rtk-pages` and `# rtk-repeat`, verbose unittest and search still keep the two apart. Two seconds after a command ends, output from processes it left running is no longer waited for, and the result says so. Those processes go on.
+A plain command returns normal and error output as one stream in the original order. The explicit modes `# lodecut-evidence`, `# lodecut-stderr`, `# lodecut-pages` and `# lodecut-repeat`, verbose unittest and search still keep the two apart. Two seconds after a command ends, output from processes it left running is no longer waited for, and the result says so. Those processes go on.
 
 ## Claude Code
 
-`rtk-codex.exe claude install` adds hooks for the Bash and PowerShell tools. Folding, comparison, storage and recall are the same code as for Codex. There are two ways to a shorter result:
+`lodecut.exe claude install` adds hooks for the Bash and PowerShell tools. Folding, comparison, storage and recall are the same code as for Codex. There are two ways to a shorter result:
 
-- A plain test, build or lint command gets a pipe: `npm test` runs as `set -o pipefail; npm test 2>&1 | '.../rtk-codex.exe' claude-view KEY RUN` in Bash and as `npm test 2>&1 | .../view.ps1 KEY RUN` in PowerShell. This also shortens failing runs, which a hook cannot do afterwards. The exit status is the command's own.
+- A plain test, build or lint command gets a pipe: `npm test` runs as `set -o pipefail; npm test 2>&1 | '.../lodecut.exe' claude-view KEY RUN` in Bash and as `npm test 2>&1 | .../view.ps1 KEY RUN` in PowerShell. This also shortens failing runs, which a hook cannot do afterwards. The exit status is the command's own.
 - Searches, `git log` and commands after `cd FOLDER &&` are shortened after they succeeded. Their failing runs arrive in full.
 
-Permission rules: Claude Code checks each part of a line on its own, so rules for `npm test` decide as they did before. RTK never returns a permission decision. The installer adds allow rules for RTK's own parts only: `set -o pipefail`, `claude-view`, `view.ps1` and `recall`. A command stays as it is where the pipe could change a decision:
+Permission rules: Claude Code checks each part of a line on its own, so rules for `npm test` decide as they did before. Lodecut never returns a permission decision. The installer adds allow rules for Lodecut's own parts only: `set -o pipefail`, `claude-view`, `view.ps1` and `recall`. A command stays as it is where the pipe could change a decision:
 
 - A deny or ask rule in a settings file matches the command or the added parts, or a settings file cannot be read.
 - The line already has `cd FOLDER &&` or `2>&1`, because a rule can name such a line as a whole.
@@ -82,14 +82,14 @@ An MCP tool that runs commands would not do: Claude Code checks such a tool by i
 
 Limits:
 
-- A test that leaves a server running keeps the pipe open. In Bash, RTK notices that the command itself has ended, finishes a few seconds later and lets the server run. In PowerShell the shell itself waits for the pipe, so RTK says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
+- A test that leaves a server running keeps the pipe open. In Bash, Lodecut notices that the command itself has ended, finishes a few seconds later and lets the server run. In PowerShell the shell itself waits for the pipe, so Lodecut says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
 - In PowerShell the folder of the installation must have no spaces, and lines from stderr can move a little relative to stdout.
-- Cursor and Grok Build load Claude Code's hooks by themselves. RTK does not change commands there.
+- Cursor and Grok Build load Claude Code's hooks by themselves. Lodecut does not change commands there.
 - `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are left alone, since their exit status may not be that of the tests.
 
 ## Any command
 
-After a command has ended, its result is shortened by what it contains, not by the command's name. This applies in every supported agent. In Codex it covers the commands that RTK did not wrap before they ran.
+After a command has ended, its result is shortened by what it contains, not by the command's name. This applies in every supported agent. In Codex it covers the commands that Lodecut did not wrap before they ran.
 
 | Result | What the model gets |
 |---|---|

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $installer = Join-Path (Split-Path $PSScriptRoot -Parent) 'scripts/install.ps1'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
-$root = Join-Path ([IO.Path]::GetTempPath()) "RTK Codex test $([guid]::NewGuid().ToString('N'))"
+$root = Join-Path ([IO.Path]::GetTempPath()) "Lodecut Codex test $([guid]::NewGuid().ToString('N'))"
 [IO.Directory]::CreateDirectory($root) | Out-Null
 function Assert-True($Condition,[string]$Message) {
     if (!$Condition) { throw "Assertion failed. $Message" }
@@ -47,7 +47,7 @@ function Invoke-CodexCmd([string]$Command,[string]$InputJson) {
 }
 $hookEventJson = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}'
 function Check-NativeHook([string]$Command) {
-    Assert-True ($Command -like '*rtk-codex.exe*' -and $Command -notlike '*pre.cjs*') 'Hook uses the native executable.'
+    Assert-True ($Command -like '*lodecut.exe*' -and $Command -notlike '*pre.cjs*') 'Hook uses the native executable.'
     $output = $hookEventJson | & pwsh -NoProfile -Command $Command
     Assert-True (($output | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'auto\.ps1.*-Structured Git.*git status') 'Native hook produces Git rewrite.'
     $cmdOutput = Invoke-CodexCmd $Command $hookEventJson
@@ -68,8 +68,8 @@ try {
     } finally { $env:PATH = $previousPath }
     Check-UnrelatedHook $hooks
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $configHash) 'Config and trust left alone.'
-    $installed = Join-Path $testHome 'skills/rtk-output'
-    $manifest = Get-Json (Join-Path $installed '.rtk-install.json')
+    $installed = Join-Path $testHome 'skills/lodecut-output'
+    $manifest = Get-Json (Join-Path $installed '.lodecut-install.json')
     foreach ($name in $manifest.files.Keys) {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $installed $name)).Hash -eq $manifest.files[$name]) "Payload verified: $name"
     }
@@ -87,16 +87,16 @@ try {
     Copy-Item -LiteralPath (Join-Path $source 'SKILL.md') -Destination (Join-Path $installed 'SKILL.md')
     & $installer -CodexHome $testHome -Uninstall
     Check-UnrelatedHook $hooks
-    Assert-True ((Get-Json $hooks).hooks.PreToolUse.Count -eq 1) 'Own RTK hook removed.'
+    Assert-True ((Get-Json $hooks).hooks.PreToolUse.Count -eq 1) 'Own Lodecut hook removed.'
     Assert-True (Test-Path -LiteralPath (Join-Path $installed 'custom.txt')) 'User file preserved on uninstall.'
     Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'pre.cjs'))) 'Managed payload removed.'
-    Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'rtk-codex.exe'))) 'Native executable removed.'
+    Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'lodecut.exe'))) 'Native executable removed.'
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $configHash) 'Uninstall preserves trust configuration.'
     & $installer -CodexHome $testHome -Uninstall
 
     # Adopt the pre-existing prototype hook and migrate it in place.
     $legacyHome = Join-Path $root 'legacy'
-    $legacy = Join-Path $legacyHome 'skills/rtk-output'
+    $legacy = Join-Path $legacyHome 'skills/lodecut-output'
     [IO.Directory]::CreateDirectory($legacy) | Out-Null
     $legacyHookPath = Join-Path $legacyHome 'hooks.json'
     $legacyCommand = 'C:/PROGRA~1/nodejs/node.exe "' + (Join-Path $legacy 'pre.cjs').Replace('\','/') + '"'
@@ -113,10 +113,10 @@ try {
 
     # Simulate the v1.0.0 managed file set and hook within a list of other hooks.
     $managedHome = Join-Path $root 'managed v1'
-    $managed = Join-Path $managedHome 'skills/rtk-output'
+    $managed = Join-Path $managedHome 'skills/lodecut-output'
     [IO.Directory]::CreateDirectory($managed) | Out-Null
     $managedHookPath = Join-Path $managedHome 'hooks.json'
-    $managedManifestPath = Join-Path $managed '.rtk-install.json'
+    $managedManifestPath = Join-Path $managed '.lodecut-install.json'
     $managedCommand = 'C:/PROGRA~1/nodejs/node.exe "' + (Join-Path $managed 'pre.cjs').Replace('\','/') + '"'
     $managedConfig = @{version=5; hooks=@{PreToolUse=@(
         @{matcher='^Other$';hooks=@(@{type='command';command='echo unrelated'})},
@@ -130,7 +130,7 @@ try {
     Set-Content -LiteralPath $managedTrust -Value 'unrelated = true'
     $managedTrustHash = (Get-FileHash -LiteralPath $managedTrust).Hash
     $oldFiles = [ordered]@{}
-    foreach ($name in @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk.exe','LICENSE','LICENSE-ENGINE')) {
+    foreach ($name in @('pre.cjs','auto.ps1','lodecut.cjs','SKILL.md','pipeline.toml','rtk.exe','LICENSE','LICENSE-ENGINE')) {
         $oldFile = Join-Path $managed $name
         Copy-Item -LiteralPath (Join-Path $source $name) -Destination $oldFile
         if ($name -eq 'pre.cjs') { Set-Content -LiteralPath $oldFile -Value '// original Node hook' }
@@ -144,7 +144,7 @@ try {
     finally { $lockedLegacyHook.Dispose() }
     Assert-True ((Get-FileHash -LiteralPath $managedHookPath).Hash -eq $oldHookHash) 'Upgrade rollback preserved old hook.'
     Assert-True ((Get-FileHash -LiteralPath $managedManifestPath).Hash -eq $oldManifestHash) 'Upgrade rollback preserved old manifest.'
-    Assert-True (!(Test-Path -LiteralPath (Join-Path $managed 'rtk-codex.exe'))) 'Upgrade rollback removed new executable.'
+    Assert-True (!(Test-Path -LiteralPath (Join-Path $managed 'lodecut.exe'))) 'Upgrade rollback removed new executable.'
     foreach ($name in $oldFiles.Keys) {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $managed $name)).Hash -eq $oldFiles[$name]) "Upgrade rollback preserved $name."
     }
@@ -179,7 +179,7 @@ try {
     try { Expect-Failure { & $installer -CodexHome $lockedHome } 'Locked hook config commit fails.' }
     finally { $locked.Dispose() }
     Assert-True ((Get-FileHash -LiteralPath $lockedHooks).Hash -eq $lockedHash) 'Rollback preserved hook file.'
-    $lockedSkill = Join-Path $lockedHome 'skills/rtk-output'
+    $lockedSkill = Join-Path $lockedHome 'skills/lodecut-output'
     Assert-True (@(Get-ChildItem -LiteralPath $lockedSkill -Force).Count -eq 0) 'Rollback removed installed payload and manifest.'
     & $installer -CodexHome $lockedHome
     $installedHash = (Get-FileHash -LiteralPath $lockedHooks).Hash
@@ -188,7 +188,7 @@ try {
     try { Expect-Failure { & $installer -CodexHome $lockedHome -Uninstall } 'Locked engine deletion fails.' }
     finally { $lockedEngine.Dispose() }
     Assert-True ((Get-FileHash -LiteralPath $lockedHooks).Hash -eq $installedHash) 'Uninstall rollback restored hooks.'
-    $restored = Get-Json (Join-Path $lockedSkill '.rtk-install.json')
+    $restored = Get-Json (Join-Path $lockedSkill '.lodecut-install.json')
     foreach ($name in $restored.files.Keys) {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $lockedSkill $name)).Hash -eq $restored.files[$name]) "Uninstall restored $name."
     }
@@ -205,13 +205,13 @@ try {
     [IO.File]::WriteAllText($exactHooks, '{ // mine' + "`n" + '"hooks":{}}')
     $commented = (Get-FileHash -LiteralPath $exactHooks).Hash
     Expect-Failure { & $installer -CodexHome $exactHome } 'A file with comments is refused.'
-    Assert-True ((Get-FileHash -LiteralPath $exactHooks).Hash -eq $commented -and !(Test-Path -LiteralPath (Join-Path $exactHome 'skills/rtk-output/rtk-codex.exe'))) 'Refusal changes nothing.'
+    Assert-True ((Get-FileHash -LiteralPath $exactHooks).Hash -eq $commented -and !(Test-Path -LiteralPath (Join-Path $exactHome 'skills/lodecut-output/lodecut.exe'))) 'Refusal changes nothing.'
     Expect-Failure { & $installer -CodexHome (Join-Path $root 'percent%home') } 'Unsafe shell expansion path rejected.'
     Write-Output 'PASS installer: native hook in Codex cmd and PowerShell, Node-free clean install, path validation, locked-file install/upgrade/uninstall rollback, managed v1 migration, idempotency, conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
 } finally {
     $resolvedRoot = (Resolve-Path -LiteralPath $root).Path
     $tempParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
-    if ((Split-Path -Parent $resolvedRoot) -eq $tempParent -and (Split-Path -Leaf $resolvedRoot) -like 'RTK Codex test *') {
+    if ((Split-Path -Parent $resolvedRoot) -eq $tempParent -and (Split-Path -Leaf $resolvedRoot) -like 'Lodecut Codex test *') {
         Remove-Item -LiteralPath $resolvedRoot -Recurse -Force
     } else { throw "Refusing to remove unexpected test path $resolvedRoot" }
 }

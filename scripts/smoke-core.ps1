@@ -2,10 +2,10 @@
 param([Parameter(Mandatory)][string]$Zip)
 $ErrorActionPreference='Stop'
 $zipPath=(Resolve-Path -LiteralPath $Zip).Path
-$work=Join-Path ([IO.Path]::GetTempPath()) "RTK core smoke $([guid]::NewGuid().ToString('N'))"
+$work=Join-Path ([IO.Path]::GetTempPath()) "Lodecut core smoke $([guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory($work)
-$prior=$env:CODEX_RTK_STATE_DIR
-$env:CODEX_RTK_STATE_DIR=Join-Path $work state
+$prior=$env:LODECUT_STATE_DIR
+$env:LODECUT_STATE_DIR=Join-Path $work state
 function Check($b,$m){if(!$b){throw $m}}
 function Count-RepresentedRecords([string]$view,[string]$record){
   $lines=$view -split '\r?\n'
@@ -23,8 +23,8 @@ try {
   [IO.Compression.ZipFile]::ExtractToDirectory($zipPath,$unpack)
   Check (!(Test-Path "$unpack/src/rtk.exe")) 'Core shipped an upstream executable'
   & "$unpack/scripts/install.ps1" -CodexHome $profile
-  $adapter="$profile/skills/rtk-output/rtk-codex.exe"
-  Check ((& $adapter version) -eq 'RTK-Codex 1.3.0') 'Unexpected installed adapter'
+  $adapter="$profile/skills/lodecut-output/lodecut.exe"
+  Check ((& $adapter version) -eq 'Lodecut 1.4.0') 'Unexpected installed adapter'
   $hook=(Get-Content "$profile/hooks.json" -Raw | ConvertFrom-Json).hooks.PreToolUse[0].hooks[0].command
   function Resolve-Command([string]$line){
     $evt=@{hook_event_name='PreToolUse';tool_name='Bash';tool_input=@{command=$line}}|ConvertTo-Json -Compress
@@ -59,16 +59,16 @@ try {
     Check ($LASTEXITCODE -eq 1 -and $failure -match 'src/queue.ts:19: UNIQUE_FAILURE' -and $failure -match '\[x\d+\]' -and (Count-RepresentedRecords $failure 'repeated build record') -eq 250 -and $failure -match 'recall [a-f0-9]{12,32} --full') 'Failure changed or hid records'
     & $adapter run node -e 'process.exit(7)'
     Check ($LASTEXITCODE -eq 7) 'Direct native producer status not forwarded'
-    $manifest=Get-Content "$profile/skills/rtk-output/.rtk-install.json" -Raw | ConvertFrom-Json -AsHashtable
+    $manifest=Get-Content "$profile/skills/lodecut-output/.lodecut-install.json" -Raw | ConvertFrom-Json -AsHashtable
     Check (!$manifest.files.Contains('rtk.exe')) 'Unexpected engine ownership'
     & "$unpack/scripts/install.ps1" -CodexHome $profile -Uninstall
     Check (!(Test-Path $adapter)) 'Uninstall did not remove managed executable'
     'PASS clean extracted Core -> disposable profile -> emitted hook -> real Node via PowerShell -> success and recall, repetitive failure fidelity, bypass, native Git and uninstall.'
   } finally {Pop-Location}
 } finally {
-  $env:CODEX_RTK_STATE_DIR=$prior
+  $env:LODECUT_STATE_DIR=$prior
   $resolved=[IO.Path]::GetFullPath($work)
-  if([IO.Path]::GetDirectoryName($resolved) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and [IO.Path]::GetFileName($resolved) -match '^RTK core smoke [0-9a-f]{32}$'){Remove-Item -LiteralPath $resolved -Recurse -Force}
+  if([IO.Path]::GetDirectoryName($resolved) -eq [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -and [IO.Path]::GetFileName($resolved) -match '^Lodecut core smoke [0-9a-f]{32}$'){Remove-Item -LiteralPath $resolved -Recurse -Force}
 }
 # Successful checks include an expected native exit 7. Do not leak that child
 # status to PowerShell callers after the full smoke has passed.

@@ -9,7 +9,7 @@ import (
 )
 
 func TestEvidenceViewsAgainstOriginalRows(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	var rows []string
 	for i := 1; i <= 40; i++ {
 		severity := "info"
@@ -61,7 +61,7 @@ func TestEvidenceViewsAgainstOriginalRows(t *testing.T) {
 			t.Fatal("unsafe outline")
 		}
 	}
-	t.Setenv("CODEX_RTK_RECALL_DISABLE", "1")
+	t.Setenv("LODECUT_RECALL_DISABLE", "1")
 	if !bytes.Equal(compactOutline(raw, 0), raw) {
 		t.Fatal("stored query view with retention disabled")
 	}

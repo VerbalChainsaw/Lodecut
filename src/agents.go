@@ -52,13 +52,13 @@ func otherAgent(event []byte) bool {
 
 func agentRecallProgram(shell string) func() string {
 	if shell == "cmd" {
-		return func() string { return `"` + filepath.Join(appDir(), "rtk-codex.exe") + `"` }
+		return func() string { return `"` + filepath.Join(appDir(), "lodecut.exe") + `"` }
 	}
 	return claudeRecallProgram(shell)
 }
 
-// A command that RTK wrapped or that reads its store is finished already.
-var ownCommand = regexp.MustCompile(`(?i)rtk-codex\.exe|rtk-output[\\/]|[\\/](?:auto|view)\.ps1\b`)
+// A command that Lodecut wrapped or that reads its store is finished already.
+var ownCommand = regexp.MustCompile(`(?i)(?:lodecut|rtk-codex)\.exe|(?:lodecut|rtk)-output[\\/]|[\\/](?:auto|view)\.ps1\b`)
 
 // The shorter text for one ended command, or "" to leave it.
 func (r agentRun) view() string {
@@ -344,7 +344,7 @@ func printedFile(command, folder, start string) []byte {
 
 // Codex reports a result without its exit status, and what a hook puts in its
 // place is all the model gets.
-const codexNoStatus = "[RTK: Codex does not tell a hook the exit status of this command.]\n"
+const codexNoStatus = "[Lodecut: Codex does not tell a hook the exit status of this command.]\n"
 
 func codexFinished(data []byte, out io.Writer) {
 	var event struct {

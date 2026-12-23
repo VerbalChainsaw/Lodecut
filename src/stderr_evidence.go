@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	unittestMarker = "@RTK-UNITTEST-1 "
-	unittestTag    = "@RTK-"
+	unittestMarker = "@LDC-UNITTEST-1 "
+	unittestTag    = "@LDC-"
 )
 
 var (
@@ -19,7 +19,7 @@ var (
 	unittestFooter      = regexp.MustCompile("^Ran [0-9]+ tests? in [0-9.]+s\\r?$")
 	unittestMethod      = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
 	unittestClass       = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_.]*$")
-	unittestFile        = regexp.MustCompile("^@RTK-FILE ([0-9]+) (line [0-9]+, in [^\\r\\n]+)(\\r?\\n)$")
+	unittestFile        = regexp.MustCompile("^@LDC-FILE ([0-9]+) (line [0-9]+, in [^\\r\\n]+)(\\r?\\n)$")
 	unittestPath        = regexp.MustCompile("^\"[^\"\\r\\n]+\"$")
 )
 
@@ -51,7 +51,7 @@ func unittestLines(raw []byte) [][]byte {
 // controls, ambiguous marker syntax and sensitive inputs never use the view.
 func eligibleUnittest(raw []byte) bool {
 	if len(raw) < 512 || !eligibleNative(raw) || hasFoldMarkers(raw) ||
-		bytes.Contains(raw, []byte(unittestTag)) || bytes.Count(raw, []byte("\n")) > 65536 {
+		bytes.Contains(raw, []byte(unittestTag)) || bytes.Contains(raw, []byte("@RTK-")) || bytes.Count(raw, []byte("\n")) > 65536 {
 		return false
 	}
 	for i, c := range raw {
@@ -101,7 +101,7 @@ func encodeUnittest(raw []byte) []byte {
 		if counts[path] >= 3 {
 			id := len(ids) + 1
 			ids[path] = id
-			fmt.Fprintf(&out, "@RTK-PATH %d %s\n", id, path)
+			fmt.Fprintf(&out, "@LDC-PATH %d %s\n", id, path)
 		}
 	}
 	for i := 0; i < len(lines); {
@@ -119,7 +119,7 @@ func encodeUnittest(raw []byte) []byte {
 				if len(first.eol) == 2 {
 					ending = "CRLF"
 				}
-				fmt.Fprintf(&out, "@RTK-OK %s %d %s\n", first.class, end-i, ending)
+				fmt.Fprintf(&out, "@LDC-OK %s %d %s\n", first.class, end-i, ending)
 				for _, line := range lines[i:end] {
 					entry, _ := parseUnittestPass(line)
 					out.Write(entry.method)
@@ -134,7 +134,7 @@ func encodeUnittest(raw []byte) []byte {
 		if bytes.HasPrefix(lines[i], []byte("  File ")) {
 			m := unittestStack.FindSubmatch(lines[i])
 			if m != nil && ids[string(m[1])] != 0 {
-				fmt.Fprintf(&out, "@RTK-FILE %d %s%s", ids[string(m[1])], m[2], m[3])
+				fmt.Fprintf(&out, "@LDC-FILE %d %s%s", ids[string(m[1])], m[2], m[3])
 				i++
 				continue
 			}
@@ -155,14 +155,14 @@ func decodeUnittest(encoded []byte) ([]byte, bool) {
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		switch {
-		case bytes.HasPrefix(line, []byte("@RTK-PATH ")):
-			idText, path, ok := bytes.Cut(bytes.TrimSuffix(line[len("@RTK-PATH "):], []byte("\n")), []byte(" "))
+		case bytes.HasPrefix(line, []byte("@LDC-PATH ")):
+			idText, path, ok := bytes.Cut(bytes.TrimSuffix(line[len("@LDC-PATH "):], []byte("\n")), []byte(" "))
 			id, err := strconv.Atoi(string(idText))
 			if !ok || err != nil || id <= 0 || paths[id] != nil || !unittestPath.Match(path) {
 				return nil, false
 			}
 			paths[id] = path
-		case bytes.HasPrefix(line, []byte("@RTK-OK ")):
+		case bytes.HasPrefix(line, []byte("@LDC-OK ")):
 			fields := bytes.Split(bytes.TrimSuffix(line, []byte("\n")), []byte(" "))
 			if len(fields) != 4 || !unittestClass.Match(fields[1]) {
 				return nil, false
@@ -185,7 +185,7 @@ func decodeUnittest(encoded []byte) ([]byte, bool) {
 				fmt.Fprintf(&out, "%s (%s.%s) ... ok%s", method, fields[1], method, eol)
 			}
 			i += count
-		case bytes.HasPrefix(line, []byte("@RTK-FILE ")):
+		case bytes.HasPrefix(line, []byte("@LDC-FILE ")):
 			m := unittestFile.FindSubmatch(line)
 			if m == nil {
 				return nil, false
@@ -215,7 +215,7 @@ func compactStderr(raw []byte, previewed int) []byte {
 	suffix := raw[previewed:]
 	body := encodeUnittest(suffix)
 	id := nativeID(raw)
-	header := []byte(unittestMarker + "Exact Python unittest stderr. @RTK-OK lists passing method names in order: NAME (CLASS.NAME) ... ok, with declared newline. @RTK-FILE keeps exact path and frame details. Use --find 'TEXT' or --grep REGEX for original lines. " + recoveryHint(id) + "\n")
+	header := []byte(unittestMarker + "Exact Python unittest stderr. @LDC-OK lists passing method names in order: NAME (CLASS.NAME) ... ok, with declared newline. @LDC-FILE keeps exact path and frame details. Use --find 'TEXT' or --grep REGEX for original lines. " + recoveryHint(id) + "\n")
 	// The host may clip the middle of combined stdout and stderr. Keep
 	// stderr's own exact handle at both edges of its view.
 	footer := stderrRecoveryFooter(id)
@@ -232,7 +232,7 @@ func compactStderr(raw []byte, previewed int) []byte {
 }
 
 func stderrRecoveryFooter(id string) []byte {
-	return []byte("\n@RTK-END stderr " + recoveryHint(id) + "\n")
+	return []byte("\n@LDC-END stderr " + recoveryHint(id) + "\n")
 }
 
 // Reuse the native bounded read/preview/overflow path. The early preview is

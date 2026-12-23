@@ -33,7 +33,7 @@ func TestAgentSetup(t *testing.T) {
 		return string(data)
 	}
 	files := map[string]string{}
-	program := filepath.Join(user, ".rtk-codex", "rtk-codex.exe")
+	program := filepath.Join(user, ".lodecut", "lodecut.exe")
 	for name, folder := range folders {
 		path := filepath.Join(user, folder, filepath.FromSlash(agentTargets[name].file))
 		for range 2 {
@@ -67,7 +67,7 @@ func TestAgentSetup(t *testing.T) {
 		t.Fatalf("after the last uninstall:\n%s", read(settings))
 	}
 	// Files that are not ours, or that this program cannot rewrite, stay.
-	foreign := filepath.Join(user, ".copilot", "hooks", "rtk-codex.json")
+	foreign := filepath.Join(user, ".copilot", "hooks", "lodecut.json")
 	for path, name := range map[string]string{foreign: "copilot", settings: "gemini"} {
 		if err := os.WriteFile(path, []byte("// mine\n{}"), 0600); err != nil {
 			t.Fatal(err)

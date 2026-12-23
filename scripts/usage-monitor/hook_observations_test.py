@@ -12,7 +12,7 @@ class HookObservationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
-        self.directory = self.home / "rtk-output-state" / "hook-observations"
+        self.directory = self.home / "lodecut-output-state" / "hook-observations"
         self.directory.mkdir(parents=True)
         self.now = datetime(2026, 12, 21, 21, tzinfo=timezone.utc)
         self.since = self.now - timedelta(days=6)

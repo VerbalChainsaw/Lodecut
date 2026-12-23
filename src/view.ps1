@@ -1,4 +1,4 @@
-# RTK-Codex adds "2>&1 | view.ps1 KEY RUN" after a test or build command that
+# Lodecut adds "2>&1 | view.ps1 KEY RUN" after a test or build command that
 # Claude Code runs in PowerShell. The command itself stays as Claude wrote it,
 # so permission rules still see it. This script hands the output on line by
 # line and ends with the command's own exit status.
@@ -10,7 +10,7 @@ begin {
     $view = $null
     try {
         $start = [Diagnostics.ProcessStartInfo]::new()
-        $start.FileName = "$PSScriptRoot/rtk-codex.exe"
+        $start.FileName = "$PSScriptRoot/lodecut.exe"
         $start.Arguments = "claude-view $Key $Run --status-follows"
         $start.UseShellExecute = $false
         $start.RedirectStandardInput = $true
@@ -33,7 +33,7 @@ end {
     $status = $global:LASTEXITCODE
     if ($null -eq $status) { $status = 0 }
     if ($view) {
-        $bytes = $encoding.GetBytes("[RTK status $Run $status]`n")
+        $bytes = $encoding.GetBytes("[Lodecut status $Run $status]`n")
         $pipe.Write($bytes, 0, $bytes.Length)
         $view.StandardInput.Close()
         $view.WaitForExit()

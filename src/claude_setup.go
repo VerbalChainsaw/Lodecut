@@ -118,11 +118,15 @@ var claudeEvents = []struct{ event, matcher string }{
 }
 
 // Claude Code asks about every part of a command line that no rule allows. The
-// parts RTK adds only read their input or the kept output, so they get rules of
+// parts Lodecut adds only read their input or the kept output, so they get rules of
 // their own. Without them a command that the user allowed would start to ask
 // again. None of these rules covers a command that Claude wrote.
 func claudeRules(folder string) []string {
-	exe, script := filepath.ToSlash(filepath.Join(folder, "rtk-codex.exe")), filepath.ToSlash(filepath.Join(folder, claudeViewName))
+	return claudeRulesOf(folder, "lodecut.exe")
+}
+
+func claudeRulesOf(folder, program string) []string {
+	exe, script := filepath.ToSlash(filepath.Join(folder, program)), filepath.ToSlash(filepath.Join(folder, claudeViewName))
 	var rules []string
 	if claudeQuotedPath.MatchString(exe) {
 		rules = append(rules, "Bash(set -o pipefail)", "Bash('"+exe+"' claude-view *)", "Bash('"+exe+"' recall *)")
@@ -327,7 +331,7 @@ func replaceFile(path string, data []byte, mode os.FileMode) error {
 // helper of a server that a test left running may still run the installed one.
 // It can be renamed, so it goes to the folder for temporary files, and a later
 // installation deletes it there.
-const oldProgram = "rtk-codex-old-"
+const oldProgram = "lodecut-old-"
 
 var deleteFile, renameFile = os.Remove, os.Rename
 
@@ -341,9 +345,11 @@ func moveAside(path string) error {
 
 func sweepOldPrograms(folder string) {
 	for _, place := range []string{os.TempDir(), folder} {
-		found, _ := filepath.Glob(filepath.Join(place, oldProgram+"*.exe"))
-		for _, path := range found {
-			_ = deleteFile(path) // fails while it still runs
+		for _, name := range []string{oldProgram, "rtk-codex-old-"} {
+			found, _ := filepath.Glob(filepath.Join(place, name+"*.exe"))
+			for _, path := range found {
+				_ = deleteFile(path) // fails while it still runs
+			}
 		}
 	}
 }
@@ -379,7 +385,7 @@ func claudeSetup(install bool, out, errOut io.Writer) int {
 	}
 	message, err := claudeSetupIn(home, install)
 	if err != nil {
-		fmt.Fprintln(errOut, "RTK-Codex for Claude Code:", err)
+		fmt.Fprintln(errOut, "Lodecut for Claude Code:", err)
 		return 1
 	}
 	fmt.Fprintln(out, message)
@@ -416,8 +422,8 @@ func oneInstall(folder string, install bool, action func() error) error {
 }
 
 func claudeSetupAlone(home string, install bool) (string, error) {
-	folder := filepath.Join(home, "rtk-output")
-	target, record := filepath.Join(folder, "rtk-codex.exe"), filepath.Join(folder, ".rtk-install.json")
+	folder := filepath.Join(home, "lodecut-output")
+	target, record := filepath.Join(folder, "lodecut.exe"), filepath.Join(folder, ".lodecut-install.json")
 	script := filepath.Join(folder, claudeViewName)
 	settingsPath := filepath.Join(home, "settings.json")
 	settings, err := readRegular(settingsPath)
@@ -457,7 +463,27 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 			}
 		}
 	}
-	edited, added, err := editClaudeSettings(settings, target, rules, install)
+	base := settings
+	var old rtkInstall
+	if install {
+		if old, err = readRtkInstall(filepath.Join(home, rtkFolder)); err != nil {
+			return "", err
+		}
+		gone := slices.Clone(old.Rules)
+		for _, rule := range claudeRulesOf(old.folder, rtkProgram) {
+			if strings.Contains(rule, filepath.ToSlash(old.folder)) && !slices.Contains(gone, rule) {
+				gone = append(gone, rule)
+			}
+		}
+		without, _, err := editClaudeSettings(settings, filepath.Join(old.folder, rtkProgram), gone, false)
+		if err != nil {
+			return "", err
+		}
+		if without != nil {
+			base = without
+		}
+	}
+	edited, added, err := editClaudeSettings(base, target, rules, install)
 	if err != nil {
 		return "", err
 	}
@@ -487,7 +513,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 			return "", err
 		}
 		if current == nil && edited == nil {
-			return "RTK-Codex is not installed for Claude Code.", nil
+			return "Lodecut is not installed for Claude Code.", nil
 		}
 		sweepOldPrograms(folder)
 		for _, path := range []string{target, script, record} {
@@ -496,7 +522,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 			}
 		}
 		_ = os.Remove(folder) // only when no kept output remains
-		return "RTK-Codex removed from Claude Code. Other settings and kept output were left alone.", nil
+		return "Lodecut removed from Claude Code. Other settings and kept output were left alone.", nil
 	}
 	source, err := os.Executable()
 	if err != nil {
@@ -544,5 +570,5 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 		}
 		return "", err
 	}
-	return "RTK-Codex installed for Claude Code in " + folder + ". Start a new session to use it.", nil
+	return "Lodecut installed for Claude Code in " + folder + "." + old.finish(folder) + " Start a new session to use it.", nil
 }

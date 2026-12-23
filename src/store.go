@@ -15,6 +15,8 @@ import (
 // It then keeps its outputs in the temporary folder. Hooks run outside the
 // sandbox and use the usual store. Reading looks in both.
 
+// The name is from when this was RTK-Codex: it marks the format, and stores
+// from then are still used.
 const storeMarker = ".rtk-codex-recall-v1"
 
 var (
@@ -30,9 +32,11 @@ var (
 	storeWritable = writableStore
 )
 
-func temporaryStore() string {
-	hash := sha256.Sum256([]byte(recallDir()))
-	return filepath.Join(os.TempDir(), fmt.Sprintf("rtk-output-state-%x", hash[:8]))
+func temporaryStore() string { return temporaryStoreOf(ourState, recallDir()) }
+
+func temporaryStoreOf(name, usual string) string {
+	hash := sha256.Sum256([]byte(usual))
+	return filepath.Join(os.TempDir(), fmt.Sprintf("%s-%x", name, hash[:8]))
 }
 
 func storeDir() string {

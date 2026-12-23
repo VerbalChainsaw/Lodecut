@@ -30,7 +30,7 @@ class ScannerTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name)
-        self.store = self.home / "rtk-output-state" / "entries"
+        self.store = self.home / "lodecut-output-state" / "entries"
         self.store.mkdir(parents=True)
         self.scan = SessionScanner(self.home, "fallback")
         self.scan.feed(ev("session_meta", {"id": "session-main", "cwd": r"C:\Users\name\Development\App", "source": "vscode"}), 1)
@@ -39,7 +39,7 @@ class ScannerTests(unittest.TestCase):
         b = text.encode()
         h = hashlib.sha256(b).hexdigest()[:32]
         (self.store / (h + ".gz")).write_bytes(gzip.compress(b))
-        return h, "[full output: & 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall " + h + " --full]"
+        return h, "[full output: & 'C:/Users/name/.codex/skills/lodecut-output/lodecut.exe' recall " + h + " --full]"
 
     def pair(self, cid, cmd, output):
         self.scan.feed(call(cid, cmd), 2)
@@ -56,13 +56,13 @@ class ScannerTests(unittest.TestCase):
 
     @staticmethod
     def stderr_view(hint):
-        return STDERR_HEADER_TEXT + hint + "\n@RTK-OK test.Fixture 2 LF\ntest_a\ntest_b\n@RTK-END stderr " + hint + "\n"
+        return STDERR_HEADER_TEXT + hint + "\n@LDC-OK test.Fixture 2 LF\ntest_a\ntest_b\n@LDC-END stderr " + hint + "\n"
 
     @staticmethod
     def snapshot_view(stream, hint, unchanged=False, raw=""):
         state = "UNCHANGED against prior verified snapshot (stdout, stderr and exit match)" if unchanged else "retained"
-        header = f"[RTK snapshot {state}; {stream}; exit 0]\n{hint}\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery.\n"
-        return header + raw + ("\n[RTK snapshot stderr recovery] " + hint + "\n" if stream == "stderr" and not unchanged else "")
+        header = f"[Lodecut snapshot {state}; {stream}; exit 0]\n{hint}\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery.\n"
+        return header + raw + ("\n[Lodecut snapshot stderr recovery] " + hint + "\n" if stream == "stderr" and not unchanged else "")
 
     def test_rc2_stderr_duplicate_and_distinct_stdout(self):
         raw = "test method (module.Class.method) ... ok\r\n" * 300
@@ -77,26 +77,26 @@ class ScannerTests(unittest.TestCase):
         out = "progress stdout\n" * 200
         hout, hout_hint = self.native(out)
         mixed = "stdout progress [x200]\n" + hout_hint + "\n" + self.stderr_view(hint)
-        row = self.pair("st2", "python emit.py # rtk-stderr", mixed)
+        row = self.pair("st2", "python emit.py # lodecut-stderr", mixed)
         self.assertEqual(row["raw_tokens"], tokens(raw) + tokens(out))
         self.assertEqual(row["recall_hashes"], [hout, h])
         self.assertIn("multiple_streams", row["flags"])
         self.assertNotIn("partial_baseline", row["flags"])
-        same_hint = self.pair("st3", "npm test # rtk-stderr", "stdout progress [x200]\n" + hint + "\n" + self.stderr_view(hint))
+        same_hint = self.pair("st3", "npm test # lodecut-stderr", "stdout progress [x200]\n" + hint + "\n" + self.stderr_view(hint))
         self.assertEqual(same_hint["raw_tokens"], tokens(raw))
         self.assertIn("partial_baseline", same_hint["flags"])
-        bad_footer = self.pair("st4", "npm test # rtk-stderr", self.stderr_view(hint).replace("@RTK-END stderr " + hint, "@RTK-END stderr " + hout_hint))
+        bad_footer = self.pair("st4", "npm test # lodecut-stderr", self.stderr_view(hint).replace("@LDC-END stderr " + hint, "@LDC-END stderr " + hout_hint))
         self.assertIsNone(bad_footer["savings_tokens"])
         self.assertIn("ambiguous_hint", bad_footer["flags"])
         foreign = self.pair("st5", "npm test", mixed)
         self.assertIsNone(foreign["savings_tokens"])
         self.assertIn("ambiguous_hint", foreign["flags"])
-        clipped = self.code_pair("st6", "python emit.py # rtk-stderr", "Warning: truncated output\n" + mixed)
+        clipped = self.code_pair("st6", "python emit.py # lodecut-stderr", "Warning: truncated output\n" + mixed)
         self.assertIsNone(clipped["savings_tokens"])
         self.assertIn("truncated", clipped["flags"])
         (self.store / (h + ".gz")).write_bytes(b"corrupt")
         self.scan.raw_cache.clear()
-        corrupt = self.pair("st7", "npm test # rtk-stderr", mixed)
+        corrupt = self.pair("st7", "npm test # lodecut-stderr", mixed)
         self.assertIsNone(corrupt["raw_tokens"])
         self.assertIsNone(corrupt["savings_tokens"])
         self.assertIn("unverified_hint", corrupt["flags"])
@@ -104,9 +104,9 @@ class ScannerTests(unittest.TestCase):
     def test_rc2_paged_initial_and_continuation_cost(self):
         raw = json.dumps([{"repeated_column": str(n)} for n in range(140)])
         h, hint = self.native(raw)
-        command_prefix = "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall " + h
+        command_prefix = "& 'C:/Users/name/.codex/skills/lodecut-output/lodecut.exe' recall " + h
         view = "Paged records 1-47 of 140; keys [\"repeated_column\"]; '-' unquoted = missing\n" + "[\"value\"]\n" + hint + "\n[next rows: " + command_prefix + " --table-dict-page 48]\n"
-        row = self.code_pair("p1", "python producer.py # rtk-pages", view)
+        row = self.code_pair("p1", "python producer.py # lodecut-pages", view)
         self.assertEqual(row["rtk_mode"], "pages")
         self.assertEqual(row["raw_tokens"], tokens(raw))
         self.assertEqual(row["recall_hashes"], [h])
@@ -121,52 +121,52 @@ class ScannerTests(unittest.TestCase):
         self.assertIn("failed_recovery", failed["flags"])
         self.assertEqual(failed["recovery_mode"], "pages")
         self.assertGreater(failed["recovery_tokens"], 0)
-        bad_origin = self.pair("p4", "python producer.py # rtk-pages", next_page)
+        bad_origin = self.pair("p4", "python producer.py # lodecut-pages", next_page)
         self.assertIsNone(bad_origin["savings_tokens"])
-        bad_next = self.pair("p5", "python producer.py # rtk-pages", view.replace(" 48]", " 49]"))
+        bad_next = self.pair("p5", "python producer.py # lodecut-pages", view.replace(" 48]", " 49]"))
         self.assertIsNone(bad_next["savings_tokens"])
-        whole = self.pair("p6", "python producer.py # rtk-pages", "JSON array: 140 rows; keys [\"repeated_column\"]; '-' unquoted = missing\n[\"x\"]\n" + hint)
+        whole = self.pair("p6", "python producer.py # lodecut-pages", "JSON array: 140 rows; keys [\"repeated_column\"]; '-' unquoted = missing\n[\"x\"]\n" + hint)
         self.assertEqual(whole["raw_tokens"], tokens(raw))
 
     def test_rc2_snapshot_same_hash_explicit_stream_labels(self):
         raw = "same stream\r\n" * 300
         h, hint = self.native(raw)
         retained = self.snapshot_view("stdout", hint, raw=raw)
-        changed = self.code_pair("sn1", "python poll.py # rtk-repeat", retained)
+        changed = self.code_pair("sn1", "python poll.py # lodecut-repeat", retained)
         self.assertEqual(changed["rtk_mode"], "snapshot")
         self.assertLess(changed["savings_tokens"], 0)
         both = self.snapshot_view("stdout", hint, True) + self.snapshot_view("stderr", hint, True)
-        repeat = self.code_pair("sn2", "git status --short # rtk-repeat", both)
+        repeat = self.code_pair("sn2", "git status --short # lodecut-repeat", both)
         self.assertEqual(repeat["raw_tokens"], tokens(raw) * 2)
         self.assertEqual(repeat["recall_hashes"], [h])
         self.assertIn("multiple_streams", repeat["flags"])
         self.assertNotIn("partial_baseline", repeat["flags"])
         retained_err = self.snapshot_view("stderr", hint, raw=raw)
-        retained_both = self.pair("sn3", "python poll.py # rtk-repeat", retained + retained_err)
+        retained_both = self.pair("sn3", "python poll.py # lodecut-repeat", retained + retained_err)
         self.assertEqual(retained_both["raw_tokens"], tokens(raw) * 2)
         self.assertEqual(retained_both["recall_hashes"], [h])
-        duplicate = self.pair("sn4", "python poll.py # rtk-repeat", retained + retained)
+        duplicate = self.pair("sn4", "python poll.py # lodecut-repeat", retained + retained)
         self.assertIsNone(duplicate["savings_tokens"])
-        conflicting = self.pair("sn5", "python poll.py # rtk-repeat", both.replace("; stderr; exit 0", "; stderr; exit 1"))
+        conflicting = self.pair("sn5", "python poll.py # lodecut-repeat", both.replace("; stderr; exit 0", "; stderr; exit 1"))
         self.assertIsNone(conflicting["savings_tokens"])
-        wrong_tail = self.pair("sn6", "python poll.py # rtk-repeat", retained_err.replace("[RTK snapshot stderr recovery]", "[unexpected]"))
+        wrong_tail = self.pair("sn6", "python poll.py # lodecut-repeat", retained_err.replace("[Lodecut snapshot stderr recovery]", "[unexpected]"))
         self.assertIsNone(wrong_tail["savings_tokens"])
 
     def test_rc2_grouped_computed_foreign_refused(self):
         _, hint = self.native("test line\n" * 200)
         view = self.stderr_view(hint)
         for no, command in enumerate((
-            "python emit.py # raw", "python emit.py > file.txt # rtk-stderr", "python emit.py; python emit.py # rtk-stderr",
-            "Get-Content notes.md", "python emit.py # rtk-pages",
+            "python emit.py # raw", "python emit.py > file.txt # lodecut-stderr", "python emit.py; python emit.py # lodecut-stderr",
+            "Get-Content notes.md", "python emit.py # lodecut-pages",
         )):
             row = self.pair("amb" + str(no), command, view)
             self.assertIsNone(row["savings_tokens"])
             self.assertIn("ambiguous_hint", row["flags"])
-        src = 'text(await tools.exec_command({cmd:"python emit.py # rtk-stderr"})); text(await tools.write_stdin({session_id:3}))'
+        src = 'text(await tools.exec_command({cmd:"python emit.py # lodecut-stderr"})); text(await tools.write_stdin({session_id:3}))'
         self.scan.feed(call("amb-batch", src, custom=True), 2)
         row = self.scan.feed(result("amb-batch", view, custom=True), 3)[0]
         self.assertIsNone(row["savings_tokens"])
-        row = self.pair("amb-result-batch", "python emit.py # rtk-stderr", [{"type":"text","text":"other output"}, {"type":"text","text":view}])
+        row = self.pair("amb-result-batch", "python emit.py # lodecut-stderr", [{"type":"text","text":"other output"}, {"type":"text","text":view}])
         self.assertIsNone(row["savings_tokens"])
 
     def test_verified_native_and_dedup(self):
@@ -200,12 +200,12 @@ class ScannerTests(unittest.TestCase):
 
     def test_recovery_metadata_count_and_failure(self):
         h, hint = self.native("repeat\n" * 200)
-        query = "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall " + h + " --grep ERROR"
+        query = "& 'C:/Users/name/.codex/skills/lodecut-output/lodecut.exe' recall " + h + " --grep ERROR"
         row = self.pair("a", query, "ERROR important")
         self.assertEqual(row["recovery_hash"], h)
         self.assertEqual(row["recovery_tokens"], row["input_tokens"] + row["output_tokens"])
         self.assertIsNone(row["savings_tokens"])
-        broken = self.pair("b", "rtk recall " + "a" * 16, "RTK recall: missing entry")
+        broken = self.pair("b", "rtk recall " + "a" * 16, "Lodecut recall: missing entry")
         self.assertIn("failed_recovery", broken["flags"])
         mention = self.pair("c", "Write-Output 'rtk recall " + h + "'", hint)
         self.assertIsNone(mention["recovery_hash"])
@@ -213,7 +213,7 @@ class ScannerTests(unittest.TestCase):
 
     def test_partial_and_nontext_recovery_charge_known_cost(self):
         h, _ = self.native("repeat\n" * 200)
-        command = "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall " + h + " --full"
+        command = "& 'C:/Users/name/.codex/skills/lodecut-output/lodecut.exe' recall " + h + " --full"
         for cid, output in (
             ("partial", "Script running with cell ID 7\nSome returned text"),
             ("media", [{"type":"text","text":"Observed reply"}, {"type":"image","image_url":"opaque"}]),
@@ -281,14 +281,14 @@ class ScannerTests(unittest.TestCase):
     def test_search_grouping_attribution_and_recovery(self):
         raw = "".join(f"some/very-long-path/source.py:{i}:matched literal text\n" for i in range(200))
         h, hint = self.native(raw)
-        view = SEARCH_HEADER_TEXT+"\n"+hint+"\n@RTK-FILE \"some/very-long-path/source.py\"\n"+ "12:matched literal text\n"
+        view = SEARCH_HEADER_TEXT+"\n"+hint+"\n@LDC-FILE \"some/very-long-path/source.py\"\n"+ "12:matched literal text\n"
         row = self.code_pair("rg1", "rg -n -F 'matched literal' .", view)
         self.assertEqual(row["rtk_mode"], "search")
         self.assertEqual(row["raw_tokens"], tokens(raw))
         self.assertEqual(row["recall_hashes"], [h])
         self.assertIn("partial_baseline", row["flags"])
         self.assertEqual(row["savings_tokens"], row["raw_tokens"] - row["view_tokens"])
-        recovery = self.code_pair("rg2", "& 'C:/Users/name/.codex/skills/rtk-output/rtk-codex.exe' recall "+h+" --grep 'literal'", raw)
+        recovery = self.code_pair("rg2", "& 'C:/Users/name/.codex/skills/lodecut-output/lodecut.exe' recall "+h+" --grep 'literal'", raw)
         self.assertEqual(recovery["recovery_hash"], h)
         self.assertEqual(recovery["recovery_tokens"], recovery["input_tokens"] + recovery["output_tokens"])
         bypass = self.pair("rg3", "rg --line-number --color=never 'pattern' src", raw)

@@ -114,7 +114,7 @@ var (
 	warningLine = regexp.MustCompile(`(?i)\bwarn(?:ing)?s?\b|deprecat`)
 
 	// Producer lines that read like this adapter's own markers.
-	rerunSpoof = regexp.MustCompile(`^\[(?:\d+ unchanged lines|x\d+)\]|^\[RTK|^\[same \d+ lines`)
+	rerunSpoof = regexp.MustCompile(`^\[(?:\d+ unchanged lines|x\d+)\]|^\[(?:Lodecut|RTK)|^\[same \d+ lines`)
 )
 
 // A passing line without its duration and progress.
@@ -647,11 +647,11 @@ func (s *rerunStream) giveBack() {
 		s.emit(line.data)
 	}
 	if len(s.hidden) > 0 {
-		s.emit([]byte("[RTK rerun: comparison stopped. The lines hidden above follow.]\n"))
+		s.emit([]byte("[Lodecut rerun: comparison stopped. The lines hidden above follow.]\n"))
 		for _, line := range s.hidden {
 			s.emit(line)
 		}
-		s.emit([]byte("[RTK rerun: end of hidden lines]\n"))
+		s.emit([]byte("[Lodecut rerun: end of hidden lines]\n"))
 	}
 	if !s.midline {
 		s.emit(s.partial)
@@ -780,7 +780,7 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 	if code == exitStopped {
 		outcome = "stopped before the command ended"
 	}
-	fmt.Fprintf(&footer, "[RTK rerun: %s; %d unchanged lines hidden", outcome, len(s.hidden))
+	fmt.Fprintf(&footer, "[Lodecut rerun: %s; %d unchanged lines hidden", outcome, len(s.hidden))
 	if s.warnings > 0 {
 		fmt.Fprintf(&footer, ", %d mention warnings", s.warnings)
 	}
@@ -851,17 +851,17 @@ func (s *rerunStream) absent() []byte {
 	}
 	var out bytes.Buffer
 	if lost := s.lostFailures(); len(lost) > 0 {
-		fmt.Fprintf(&out, "[RTK rerun: failed last time and did not report now (%d): %s]\n", len(lost), strings.Join(lost[:min(len(lost), rerunAbsentMax)], "; "))
+		fmt.Fprintf(&out, "[Lodecut rerun: failed last time and did not report now (%d): %s]\n", len(lost), strings.Join(lost[:min(len(lost), rerunAbsentMax)], "; "))
 	}
 	if len(names) == 0 {
 		return out.Bytes()
 	}
 	// After a compile error nothing passes, and a list would only distract.
 	if len(names) > rerunAbsentMax && len(names)*2 > len(s.last.passOrder) {
-		fmt.Fprintf(&out, "[RTK rerun: %d of the %d passing lines of the last run did not appear]\n", len(names), len(s.last.passOrder))
+		fmt.Fprintf(&out, "[Lodecut rerun: %d of the %d passing lines of the last run did not appear]\n", len(names), len(s.last.passOrder))
 		return out.Bytes()
 	}
-	fmt.Fprintf(&out, "[RTK rerun: no pass line this time (%d):", len(names))
+	fmt.Fprintf(&out, "[Lodecut rerun: no pass line this time (%d):", len(names))
 	for i, name := range names {
 		if i == rerunAbsentMax {
 			fmt.Fprintf(&out, " and %d more", len(names)-i)

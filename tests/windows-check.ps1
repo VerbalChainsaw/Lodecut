@@ -1,27 +1,28 @@
 #requires -Version 7.2
 # The Windows check of installing, upgrading and uninstalling, and of the views that Windows test 4 checked.
-# First:  .\scripts\build.ps1 ; go test -c -trimpath -ldflags="-s -w" -o src\rtk.test.exe .\src
+# First:  .\scripts\build.ps1 ; go test -c -trimpath -ldflags="-s -w" -o src\lodecut.test.exe .\src
 # Then:   pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\windows-check.ps1
-# It works in a new scratch folder under outputs\windows-check, installs nothing in the real Codex or Claude Code,
-# and only reads whether the RTK there can be upgraded. Results: outputs\windows-check\results.txt and .json.
+# It works in a new scratch folder under outputs\windows-check, and does not touch the real Codex or Claude Code.
+# -Rtk FOLDER names RTK-Codex 1.3.0, for the check that this program takes over from it.
+# Results: outputs\windows-check\results.txt and .json.
+param([string]$Rtk)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$dry = $env:RTK_KIT_DRYRUN -eq '1'
+$dry = $env:LODECUT_KIT_DRYRUN -eq '1'
 if (!$IsWindows -and !$dry) { throw 'Run this on Windows.' }
 $kit = Split-Path $PSScriptRoot
 $place = Join-Path $kit 'outputs/windows-check'
-$exe = Join-Path $kit 'src/rtk-codex.exe'
+$exe = Join-Path $kit 'src/lodecut.exe'
 $scratch = Join-Path $place "scratch-$([guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory($scratch)
 # Only for this process and what it starts.
-$ownCodexHome = $env:CODEX_HOME
-$env:CODEX_RTK_STATE_DIR = Join-Path $scratch 'state'
+$env:LODECUT_STATE_DIR = Join-Path $scratch 'state'
 $env:CODEX_HOME = Join-Path $scratch 'codex home'
 $env:CLAUDE_CONFIG_DIR = Join-Path $scratch 'claude-home'
 Remove-Item Env:CLAUDE_PROJECT_DIR, Env:CLAUDE_CODE_POWERSHELL_RESPECT_EXECUTION_POLICY -ErrorAction SilentlyContinue
 # A changed Python file must not run from an old cache.
 $env:PYTHONDONTWRITEBYTECODE = '1'
-foreach ($name in 'CODEX_RTK_DISABLE','CODEX_RTK_RECALL_DISABLE','CODEX_RTK_RERUN_DISABLE','NODE_TEST_CONTEXT','FORCE_COLOR','CI') { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+foreach ($name in 'LODECUT_DISABLE','LODECUT_RECALL_DISABLE','LODECUT_RERUN_DISABLE','NODE_TEST_CONTEXT','FORCE_COLOR','CI') { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
 $utf8 = [Text.UTF8Encoding]::new($false)
 $results = [Collections.Generic.List[object]]::new()
 function Note([string]$Area, [string]$Name, [string]$State, [string]$Info = '') {
@@ -71,13 +72,13 @@ Note 'setup' (Start-It $exe @('version')).Out.Trim() 'info' (Get-FileHash $exe).
 
 
 Area 'built-in tests' {
-    $env:RTK_TEST_PROGRAM = $exe
-    $names = 'TestUnprofitableLongSuccessGroupStillFoldsRepeats|TestRepeatedFailuresKeepTheirMessage|Rerun|Setup|Claude|Agent|Install'
-    $run = Start-It (Join-Path $kit 'src/rtk.test.exe') @('-test.v', '-test.run', $names) (Join-Path $kit 'src') '' 180000
+    $env:LODECUT_TEST_PROGRAM = $exe
+    $names = 'TestUnprofitableLongSuccessGroupStillFoldsRepeats|TestRepeatedFailuresKeepTheirMessage|Rerun|Setup|Claude|Agent|Install|AfterRTK|OldNames'
+    $run = Start-It (Join-Path $kit 'src/lodecut.test.exe') @('-test.v', '-test.run', $names) (Join-Path $kit 'src') '' 180000
     $passed = [regex]::Matches($run.Out, '(?m)^--- PASS').Count
     # Everything a failed test printed, up to the next test.
     $failed = @([regex]::Matches($run.Out, '(?ms)^--- FAIL: .*?(?=^(?:=== RUN|--- |FAIL|PASS))') | ForEach-Object { $_.Value }) -join "`n"
-    Check 'built-in tests' "the tests of the changed parts, $passed passed" ($run.Code -eq 0 -and $passed -ge 28) "exit $($run.Code)`n$failed$($run.Err)"
+    Check 'built-in tests' "the tests of the changed parts, $passed passed" ($run.Code -eq 0 -and $passed -ge 30) "exit $($run.Code)`n$failed$($run.Err)"
 }
 Area 'stopped commands' {
     $node = Find-Tool node
@@ -100,16 +101,16 @@ function Stop-Busy($Busy) { $Busy.StandardInput.Close(); if (!$Busy.WaitForExit(
 $newer = Join-Path $scratch 'newer'
 foreach ($part in 'src', 'scripts') {
     [void][IO.Directory]::CreateDirectory((Join-Path $newer $part))
-    foreach ($file in [IO.Directory]::GetFiles((Join-Path $kit $part))) { if ($file -notlike '*.go' -and $file -notlike '*rtk.test.exe') { [IO.File]::Copy($file, (Join-Path $newer $part ([IO.Path]::GetFileName($file)))) } }
+    foreach ($file in [IO.Directory]::GetFiles((Join-Path $kit $part))) { if ($file -notlike '*.go' -and $file -notlike '*lodecut.test.exe') { [IO.File]::Copy($file, (Join-Path $newer $part ([IO.Path]::GetFileName($file)))) } }
 }
-$newExe = Join-Path $newer 'src/rtk-codex.exe'
+$newExe = Join-Path $newer 'src/lodecut.exe'
 $stream = [IO.File]::Open($newExe, 'Append'); $stream.WriteByte(0); $stream.Dispose()
 $newHash = (Get-FileHash $newExe).Hash
 
 Area 'Claude adapter' {
     [void][IO.Directory]::CreateDirectory($env:CLAUDE_CONFIG_DIR)
     $settings = Join-Path $env:CLAUDE_CONFIG_DIR 'settings.json'
-    $folder = Join-Path $env:CLAUDE_CONFIG_DIR 'rtk-output'; $installed = Join-Path $folder 'rtk-codex.exe'
+    $folder = Join-Path $env:CLAUDE_CONFIG_DIR 'lodecut-output'; $installed = Join-Path $folder 'lodecut.exe'
     $before = '{"permissions":{"deny":["PowerShell(npm test *)"]},"hooks":{"Stop":[]}}'
     $same = { ([IO.File]::ReadAllText($settings) | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 9) -eq ($before | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 9) }
     [IO.File]::WriteAllText($settings, $before)
@@ -127,7 +128,7 @@ Area 'Claude adapter' {
         Check 'Claude adapter' 'uninstall works while the program still runs, and restores the settings' ($run.Code -eq 0 -and !$second.HasExited -and (& $same) -and !(Test-Path $folder)) "exit $($run.Code) $($run.Out) $($run.Err)`n$([IO.File]::ReadAllText($settings))"
     } finally { Stop-Busy $busy; if (Get-Variable second -ErrorAction Ignore) { Stop-Busy $second } }
     [void](Start-It $exe @('claude', 'install')); [void](Start-It $exe @('claude', 'uninstall'))
-    $left = @([IO.Directory]::GetFiles([IO.Path]::GetTempPath(), 'rtk-codex-old-*.exe'))
+    $left = @([IO.Directory]::GetFiles([IO.Path]::GetTempPath(), 'lodecut-old-*.exe'))
     Check 'Claude adapter' 'the next installation clears the old copies away' (!$left.Count) ($left -join "`n")
 }
 Area 'Codex installer' {
@@ -137,7 +138,7 @@ Area 'Codex installer' {
     $other = '{"hooks":{"PreToolUse":[{"matcher":"^Other$","hooks":[{"type":"command","command":"echo unrelated"}]}]}}'
     [IO.File]::WriteAllText($hooks, $other)
     & (Join-Path $kit 'scripts/install.ps1') -CodexHome $env:CODEX_HOME | Out-Null
-    $installed = Join-Path $env:CODEX_HOME 'skills/rtk-output/rtk-codex.exe'
+    $installed = Join-Path $env:CODEX_HOME 'skills/lodecut-output/lodecut.exe'
     $sent = @{ hook_event_name = 'PreToolUse'; tool_name = 'Bash'; session_id = $session; tool_input = @{ command = 'npm test' } } | ConvertTo-Json -Compress
     $busy = Start-Busy $installed
     try {
@@ -154,21 +155,49 @@ Area 'Codex installer' {
         $now = [IO.File]::ReadAllText($hooks) -replace '\n *', '' -replace '": ', '":'
         Check 'Codex installer' 'uninstall works while the program still runs, and leaves the other hook' (!$problem -and !$second.HasExited -and $now.Trim() -ceq $other -and !(Test-Path $installed)) "$problem`n$now"
     } finally { Stop-Busy $busy; if (Get-Variable second -ErrorAction Ignore) { Stop-Busy $second } }
-    foreach ($old in [IO.Directory]::GetFiles([IO.Path]::GetTempPath(), 'rtk-codex-old-*.exe')) { try { [IO.File]::Delete($old) } catch {} }
+    foreach ($old in [IO.Directory]::GetFiles([IO.Path]::GetTempPath(), 'lodecut-old-*.exe')) { try { [IO.File]::Delete($old) } catch {} }
 }
-# Only looks: can the installer upgrade the RTK that is in your own Codex now?
-Area 'your Codex' {
-    if ($dry) { return }
-    $own = Join-Path $(if ($ownCodexHome) { $ownCodexHome } else { Join-Path $HOME '.codex' }) 'skills/rtk-output'
-    if (!(Test-Path (Join-Path $own 'rtk-codex.exe'))) { Note 'your Codex' 'no RTK there, so this is a first installation' 'info'; return }
-    $manifest = Join-Path $own '.rtk-install.json'
-    if (!(Test-Path $manifest)) { Note 'your Codex' 'the RTK there has no installation record, so the installer will refuse and ask' 'info'; return }
-    $files = (Get-Content $manifest -Raw | ConvertFrom-Json -AsHashtable).files
-    $odd = @(foreach ($name in 'pre.cjs', 'auto.ps1', 'rtk.cjs', 'SKILL.md', 'pipeline.toml', 'rtk-codex.exe', 'rtk.exe', 'LICENSE', 'LICENSE-ENGINE') {
-        $file = Join-Path $own $name
-        if ((Test-Path $file) -and (!$files.Contains($name) -or (Get-FileHash $file).Hash -ne $files[$name])) { $name }
-    })
-    Note 'your Codex' $(if ($odd) { "changed since it was installed, so the installer will refuse: $($odd -join ', ')" } else { 'the installer can upgrade the RTK there' }) 'info'
+# The installers take over from RTK-Codex 1.3.0, as this was called before. $Rtk is its unpacked package or source with the program.
+Area 'From RTK-Codex' {
+    if ($dry) { Note 'From RTK-Codex' 'not on Linux' 'skip'; return }
+    if (!$Rtk) { $Rtk = Get-ChildItem (Join-Path $HOME 'Development/RTK-Codex-1.3.0-source-*/*/rtk-codex'), (Join-Path $HOME 'RTK-Codex-1.3.0') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_ 'src/rtk-codex.exe') } | Select-Object -First 1 -ExpandProperty FullName }
+    if (!$Rtk) { Check 'From RTK-Codex' 'needs -Rtk FOLDER with RTK-Codex 1.3.0' $false; return }
+    $state = $env:LODECUT_STATE_DIR; Remove-Item Env:LODECUT_STATE_DIR
+    try {
+        $oldExe = Join-Path $Rtk 'src/rtk-codex.exe'
+        Check 'From RTK-Codex' 'the old program is 1.3.0' ((Start-It $oldExe @('version')).Out.Trim() -eq 'RTK-Codex 1.3.0') $oldExe
+        # Codex
+        $env:CODEX_HOME = Join-Path $scratch 'codex-from-rtk'; [void][IO.Directory]::CreateDirectory($env:CODEX_HOME)
+        $hooks = Join-Path $env:CODEX_HOME 'hooks.json'
+        [IO.File]::WriteAllText($hooks, '{"hooks":{"PreToolUse":[{"matcher":"^Other$","hooks":[{"type":"command","command":"echo unrelated"}]}]}}')
+        & (Join-Path $Rtk 'scripts/install.ps1') -CodexHome $env:CODEX_HOME | Out-Null
+        $oldFolder = Join-Path $env:CODEX_HOME 'skills/rtk-output'
+        $text = "kept by the old program`n" * 300
+        $view = (Start-It (Join-Path $oldFolder 'rtk-codex.exe') @('filter', '--automatic') $scratch $text).Out
+        $id = [regex]::Match($view, 'recall ([0-9a-f]{12,32}) --full').Groups[1].Value
+        $busy = Start-Busy (Join-Path $oldFolder 'rtk-codex.exe')
+        try { $problem = try { & (Join-Path $kit 'scripts/install.ps1') -CodexHome $env:CODEX_HOME 3>&1 | Out-String } catch { "THROWN $_" } } finally { Stop-Busy $busy }
+        $now = [IO.File]::ReadAllText($hooks); $installed = Join-Path $env:CODEX_HOME 'skills/lodecut-output/lodecut.exe'
+        Check 'From RTK-Codex' 'Codex: only the new hooks, the other hook stays, the old folder is gone' ($now -notlike '*rtk*' -and [regex]::Matches($now, 'lodecut\.exe').Count -eq 3 -and $now -like '*echo unrelated*' -and !(Test-Path $oldFolder)) "$problem`n$now"
+        Check 'From RTK-Codex' 'Codex: an output kept by the old program can be recalled' ($id -and (Start-It $installed @('recall', $id, '--full')).Out.Replace("`r", '') -eq $text) "$id $problem"
+        $edited = Join-Path $scratch 'codex-edited'
+        & (Join-Path $Rtk 'scripts/install.ps1') -CodexHome $edited | Out-Null
+        [IO.File]::AppendAllText((Join-Path $edited 'skills/rtk-output/SKILL.md'), 'mine')
+        $problem = try { & (Join-Path $kit 'scripts/install.ps1') -CodexHome $edited | Out-Null; '' } catch { "$_" }
+        Check 'From RTK-Codex' 'Codex: an edited SKILL.md stops the installation and nothing changes' ($problem -like '*has changed*' -and (Test-Path (Join-Path $edited 'skills/rtk-output/rtk-codex.exe')) -and !(Test-Path (Join-Path $edited 'skills/lodecut-output/lodecut.exe'))) $problem
+        # Claude Code
+        $env:CLAUDE_CONFIG_DIR = Join-Path $scratch 'claude-from-rtk'; [void][IO.Directory]::CreateDirectory($env:CLAUDE_CONFIG_DIR)
+        $settings = Join-Path $env:CLAUDE_CONFIG_DIR 'settings.json'
+        [IO.File]::WriteAllText($settings, '{"permissions":{"allow":["Bash(git status)"]},"model":"opus"}')
+        [void](Start-It $oldExe @('claude', 'install'))
+        $oldFolder = Join-Path $env:CLAUDE_CONFIG_DIR 'rtk-output'
+        $id = [regex]::Match((Start-It (Join-Path $oldFolder 'rtk-codex.exe') @('filter', '--automatic') $scratch $text).Out, 'recall ([0-9a-f]{12,32}) --full').Groups[1].Value
+        $busy = Start-Busy (Join-Path $oldFolder 'rtk-codex.exe')
+        try { $run = Start-It $exe @('claude', 'install') } finally { Stop-Busy $busy }
+        $now = [IO.File]::ReadAllText($settings); $installed = Join-Path $env:CLAUDE_CONFIG_DIR 'lodecut-output/lodecut.exe'
+        Check 'From RTK-Codex' 'Claude Code: only the new hooks and rules, the other settings stay, the old folder is gone' ($run.Code -eq 0 -and $now -notlike '*rtk*' -and [regex]::Matches($now, '"claude-hook"').Count -eq 4 -and $now -like '*Bash(git status)*' -and $now -like '*opus*' -and !(Test-Path $oldFolder)) "$($run.Out) $($run.Err)`n$now"
+        Check 'From RTK-Codex' 'Claude Code: an output kept by the old program can be recalled' ($id -and (Start-It $installed @('recall', $id, '--full')).Out.Replace("`r", '') -eq $text) "$id $($run.Out)"
+    } finally { $env:LODECUT_STATE_DIR = $state }
 }
 $failedCount = @($results | Where-Object { $_.result -eq 'FAIL' }).Count
 $okCount = @($results | Where-Object { $_.result -eq 'ok' }).Count

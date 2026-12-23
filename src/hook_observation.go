@@ -53,7 +53,7 @@ type hookCompletionObservation struct {
 }
 
 func hookObservationDisabled() bool {
-	return os.Getenv("CODEX_RTK_OBSERVE_DISABLE") == "1" || os.Getenv("CODEX_RTK_DISABLE") == "1"
+	return os.Getenv("LODECUT_OBSERVE_DISABLE") == "1" || os.Getenv("LODECUT_DISABLE") == "1"
 }
 
 func hookObservationScope(session, cwd string) string {
@@ -64,7 +64,7 @@ func hookObservationScope(session, cwd string) string {
 	// allowlisted components and persist neither the basename nor the path.
 	for _, part := range strings.FieldsFunc(strings.ToLower(cwd), func(r rune) bool { return r == '/' || r == '\\' }) {
 		switch part {
-		case "rtk-codex", "go-ex", "session-audit", "session-stress", "v12-final-live",
+		case "lodecut", "rtk-codex", "go-ex", "session-audit", "session-stress", "v12-final-live",
 			"rc2-worktree", "rc2-runtime", "rc2-validation", "rtk-performance", "architecture-audit", "live-acceptance":
 			return "rtk_audit"
 		}
@@ -115,7 +115,7 @@ func hookObservationMode(rewritten string) string {
 		}
 		return "Legacy"
 	}
-	if strings.Contains(rewritten, "rtk-codex.exe' git ") {
+	if strings.Contains(rewritten, "lodecut.exe' git ") {
 		return "Git"
 	}
 	return "Legacy"
@@ -129,7 +129,7 @@ func hookObservationReason(command, session, rewritten string) string {
 	if strings.HasSuffix(strings.ToLower(s), " # raw") {
 		return "raw_optout"
 	}
-	if strings.HasSuffix(s, " # rtk-repeat") && !validSnapshotSession(session) {
+	if (strings.HasSuffix(s, " # lodecut-repeat") || strings.HasSuffix(s, " # rtk-repeat")) && !validSnapshotSession(session) {
 		return "missing_scope"
 	}
 	if strings.ContainsAny(s, "|&<>;\r\n") {
@@ -223,7 +223,7 @@ func appendHookObservation(now time.Time, record any) bool {
 	// coherent across hook processes without blocking the recall pipeline.
 	// Failure/contended writes give incomplete coverage, not command failures.
 	hash := sha256.Sum256([]byte(strings.ToLower(filepath.Clean(dir))))
-	name, err := syscall.UTF16PtrFromString(fmt.Sprintf("Local\\RTKCodexObservation-%x", hash[:16]))
+	name, err := syscall.UTF16PtrFromString(fmt.Sprintf("Local\\LodecutObservation-%x", hash[:16]))
 	if err != nil {
 		return false
 	}

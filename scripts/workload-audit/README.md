@@ -5,7 +5,7 @@ Windows PowerShell, Python 3.11+, tiktoken (the measured report used 0.14.0), Gi
 Run from the canonical checkout with an immutable candidate executable and its companion auto.ps1. Preserve the historical v1.1.0 published Windows ZIP at outputs/builds/RTK-Codex-v1.1.0-win-x64.zip. The ZIP supplies only the unchanged repository-suite source fixture and its historical engine, preserving the old workload shape instead of measuring a changed test suite.
 
 ~~~powershell
-python -B scripts/workload-audit/audit.py --candidate src/rtk-codex.exe --output outputs/reports/fidelity-new
+python -B scripts/workload-audit/audit.py --candidate src/lodecut.exe --output outputs/reports/fidelity-new
 ~~~
 
 Use --group git, build or stress to rerun an affected group. The build group also contains the ten same-run Tee controls. Reuse the same executable with --resume if interrupted. The output-directory candidate digest guards continuation. Keep another directory for a different build.

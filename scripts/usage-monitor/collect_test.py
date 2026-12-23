@@ -17,17 +17,17 @@ class CollectorTests(unittest.TestCase):
             home=root/'codex'
             sessions=home/'sessions'
             sessions.mkdir(parents=True)
-            store=home/'rtk-output-state'/'entries'
+            store=home/'lodecut-output-state'/'entries'
             store.mkdir(parents=True)
             sid='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
             f=sessions/f'rollout-2026-12-21T12-00-00-{sid}.jsonl'
             raw=('private example repeat text 4812\n'*500+'ERROR secret-free fixture sentinel\n').encode()
             h=hashlib.sha256(raw).hexdigest()[:32]
             (store/(h+'.gz')).write_bytes(gzip.compress(raw))
-            hint=f"[full output: & 'C:/Example/.codex/skills/rtk-output/rtk-codex.exe' recall {h} --full]"
+            hint=f"[full output: & 'C:/Example/.codex/skills/lodecut-output/lodecut.exe' recall {h} --full]"
             first=[ev('session_meta',{'id':sid,'cwd':'C:/Example/ActualProject','source':'vscode'}),
                    call('call1','npm test'),result('call1','repeated line\n[x500]\nERROR fixture\n'+hint)]
-            next_call=call('call2',f"& 'C:/Example/.codex/skills/rtk-output/rtk-codex.exe' recall {h} --grep fixture")
+            next_call=call('call2',f"& 'C:/Example/.codex/skills/lodecut-output/lodecut.exe' recall {h} --grep fixture")
             next_result=result('call2','ERROR fixture')
             f.write_text(''.join(json.dumps(e)+'\n' for e in first)+json.dumps(next_call)[:27],encoding='utf8')
             now=dt.datetime(2026,12,21,12,10,tzinfo=dt.timezone.utc)
@@ -65,7 +65,7 @@ class CollectorTests(unittest.TestCase):
     def test_hook_observations_are_separate_from_transcripts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);home=root/'codex';state=root/'state';report=root/'reports'
-            directory=home/'rtk-output-state'/'hook-observations';directory.mkdir(parents=True)
+            directory=home/'lodecut-output-state'/'hook-observations';directory.mkdir(parents=True)
             state.mkdir()
             marker={"deployed_at":"2026-12-21T11:59:00Z","version":"1.2.1-rc.3","sha256":"a"*64}
             (state/'deployment.json').write_text(json.dumps(marker),encoding='utf8')
@@ -92,7 +92,7 @@ class CollectorTests(unittest.TestCase):
             import os
             root=Path(tmp); home=root/'codex'; state=root/'state'; state.mkdir()
             (home/'sessions').mkdir(parents=True)
-            store=home/'rtk-output-state'/'entries'; store.mkdir(parents=True)
+            store=home/'lodecut-output-state'/'entries'; store.mkdir(parents=True)
             hashes=['a'*32,'b'*32,'c'*32]
             now=dt.datetime(2026,12,21,12,10,tzinfo=dt.timezone.utc)
             for h in hashes:

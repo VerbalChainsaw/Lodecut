@@ -20,7 +20,7 @@ func gitFixture(t *testing.T) (string, func(...string) []byte) {
 	t.Setenv("GIT_TERMINAL_PROMPT", "0")
 	t.Setenv("GIT_OPTIONAL_LOCKS", "0")
 	// Only a disposable path may be used for storage in this test.
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	git := func(args ...string) []byte {
 		t.Helper()
 		cmd := exec.Command("git", args...)

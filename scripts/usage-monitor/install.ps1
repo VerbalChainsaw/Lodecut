@@ -9,11 +9,19 @@ param(
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
-$taskName = 'RTK-Codex Usage Monitor'
+$taskName = 'Lodecut Usage Monitor'
 $profilePath = [IO.Path]::GetFullPath($CodexHome)
-$statePath = Join-Path $profilePath 'rtk-output-state/usage-monitor'
+$statePath = Join-Path $profilePath 'lodecut-output-state/usage-monitor'
 $runtimePath = Join-Path $statePath 'bin'
 $entryPath = Join-Path $runtimePath 'collect.py'
+# The monitor of RTK-Codex, as this was called until version 1.3.0.
+$oldTask = Get-ScheduledTask -TaskName 'RTK-Codex Usage Monitor' -ErrorAction SilentlyContinue
+if ($oldTask -and "$(@($oldTask.Actions)[0].Arguments)" -notlike "*$(Join-Path $profilePath 'rtk-output-state')*") { $oldTask = $null }
+if ($oldTask -and !$Uninstall) {
+    $oldArguments = "$(@($oldTask.Actions)[0].Arguments)"
+    if (!$MirrorDir -and $oldArguments -match '--mirror-dir "([^"]+)"') { $MirrorDir = $Matches[1] }
+    if (!$ReportDir -and $oldArguments -match '--report-dir "([^"]+)"' -and $Matches[1] -notlike '*rtk-output-state*') { $ReportDir = $Matches[1] }
+}
 $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($existing) {
     $actions = @($existing.Actions)
@@ -64,10 +72,11 @@ $action = New-ScheduledTaskAction -Execute $pythonw -Argument $argument -Working
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
 $principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -Hidden -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 12) -Priority 7 -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Incremental RTK and Codex usage metrics derived from local transcripts, without model calls or hook changes.' -Force | Out-Null
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Incremental Lodecut and Codex usage metrics derived from local transcripts, without model calls or hook changes.' -Force | Out-Null
 $installed = Get-ScheduledTask -TaskName $taskName
 if ($installed.Actions[0].Execute -ne $pythonw -or $installed.Actions[0].Arguments -ne $argument) { throw 'Scheduled action readback failed.' }
 if ($installed.Triggers[0].Repetition.Interval -ne "PT$($IntervalMinutes)M") { throw 'Scheduled interval readback failed.' }
+if ($oldTask) { Unregister-ScheduledTask -TaskName 'RTK-Codex Usage Monitor' -Confirm:$false }
 if (!$SkipStart) { Start-ScheduledTask -TaskName $taskName }
-Write-Output "Installed RTK usage monitor, every $IntervalMinutes minutes while the user is signed in."
+Write-Output "Installed Lodecut usage monitor, every $IntervalMinutes minutes while the user is signed in."
 Write-Output "Reports: $reportPath"

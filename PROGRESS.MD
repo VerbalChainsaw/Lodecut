@@ -28,6 +28,10 @@ Integrated the RC3 hardening and patched Go toolchain with automatic reversible 
 
 The published Core tag [v1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1) points to 1e8d83a7f0ab2355c5d6162ddc18f5fae514c5d6. The independently downloaded ZIP matched its SHA-256 sidecar and the installed qualified runtime. Core smoke passed from the packaged archive. [Distribution readback](docs/evidence/v121-distribution.json).
 
-## Unreleased work after 1.2.1
+## 1.3.0
 
-Repeated tests, builds and linters, results of any command, adapters for Claude Code, Gemini CLI, Qwen Code, Copilot CLI and OpenCode, and the fixes of an adversarial scan are built and combined with Maxwell's corrections and the 1.3.0 package on the branch `integration-1.3.0`. Windows test 4 had three failing checks, test 5 with the fixes passed. The final Windows check on one build of the combined source is open. Installing and publishing are on hold. [Changes, results and open work](docs/CHANGES-SINCE-1.2.1.md).
+Published on December 23, 2026. [Changes and results](docs/CHANGES-SINCE-1.2.1.md).
+
+## 1.4.0
+
+The new name, Lodecut, is built. [What changed and what was checked](docs/RELEASE-1.4.0.md).

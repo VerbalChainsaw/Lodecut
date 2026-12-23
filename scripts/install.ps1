@@ -12,22 +12,26 @@ if ($Uninstall -and $AdoptExisting) { throw 'Use -AdoptExisting only when instal
 
 $destinationRoot = [IO.Path]::GetFullPath($CodexHome)
 $skillsRoot = Join-Path $destinationRoot 'skills'
-$target = Join-Path $skillsRoot 'rtk-output'
+$target = Join-Path $skillsRoot 'lodecut-output'
 $hookPath = Join-Path $destinationRoot 'hooks.json'
 $lockKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($destinationRoot.TrimEnd([char]92).ToUpperInvariant())))
-$installerLock = [Threading.Mutex]::new($false,"Local\RTK-Codex-Install-$lockKey")
+$installerLock = [Threading.Mutex]::new($false,"Local\Lodecut-Install-$lockKey")
 $locked = $false
 try {
     try { $locked = $installerLock.WaitOne(10000) }
     catch [Threading.AbandonedMutexException] { $locked = $true }
-    if (!$locked) { throw 'Another RTK installation is active for this profile. Retry.' }
+    if (!$locked) { throw 'Another Lodecut installation is active for this profile. Retry.' }
 
-$manifestPath = Join-Path $target '.rtk-install.json'
+$manifestPath = Join-Path $target '.lodecut-install.json'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
-$coreFiles = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk-codex.exe')
+$coreFiles = @('pre.cjs','auto.ps1','lodecut.cjs','SKILL.md','pipeline.toml','lodecut.exe')
 $engineFiles = @('rtk.exe','LICENSE','LICENSE-ENGINE')
 $knownFiles = $coreFiles + $engineFiles
 $hasEngine = Test-Path -LiteralPath (Join-Path $source 'rtk.exe') -PathType Leaf
+# Until version 1.3.0 this was RTK-Codex. An installation takes over from it.
+$oldTarget = Join-Path $skillsRoot 'rtk-output'
+$oldManifestPath = Join-Path $oldTarget '.rtk-install.json'
+$oldFiles = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk-codex.exe') + $engineFiles
 $payload = if ($hasEngine) { $knownFiles } else { $coreFiles }
 if (!$Uninstall -and $hasEngine -and (Get-FileHash -LiteralPath (Join-Path $source 'rtk.exe')).Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Unexpected optional upstream executable; run prepare.ps1 for the pinned engine.' }
 
@@ -89,28 +93,65 @@ function Get-Sha256([string]$Path) {
 
 # Match a prior installation of the exact legacy script or native executable.
 $scriptPath = (Join-Path $target 'pre.cjs').Replace('\','/')
-$nativePath = (Join-Path $target 'rtk-codex.exe').Replace('\','/')
+$nativePath = (Join-Path $target 'lodecut.exe').Replace('\','/')
 if ($scriptPath -match '[%!"$`\p{Cc}\u2018-\u201F]') {
     throw 'CodexHome contains a character that may be expanded by the Codex hook shell.'
 }
-$quotedPath = [regex]::Escape($scriptPath)
-$pathPattern = "(?:'$($quotedPath.Replace("'", "''"))'|""$quotedPath""|$quotedPath)"
+$quotedPaths = foreach ($path in $scriptPath,(Join-Path $oldTarget 'pre.cjs').Replace('\','/')) {
+    $quotedPath = [regex]::Escape($path)
+    "'$($quotedPath.Replace("'", "''"))'|""$quotedPath""|$quotedPath"
+}
+$pathPattern = "(?:$($quotedPaths -join '|'))"
 $nodePattern = '(?:"[^"]*node(?:\.exe)?"|''[^'']*node(?:\.exe)?''|[^\s''"]*node(?:\.exe)?)'
 $legacyPattern = "^\s*(?:&\s+)?$nodePattern\s+$pathPattern\s*$"
 
 # A direct path avoids an extra process on ordinary installs. A quoted
 # executable alone is a string expression under PowerShell. The cmd fallback
 # supports spaced paths under both Codex's cmd shell and PowerShell.
-if ($nativePath -match '^[A-Za-z0-9_./:~\-]+$') {
-    $nativeCommand = $nativePath
-} else {
+function Get-HookCommand([string]$Program) {
+    if ($Program -match '^[A-Za-z0-9_./:~\-]+$') { return $Program }
     $cmdPath = Join-Path ([Environment]::SystemDirectory) 'cmd.exe'
     if ($cmdPath -notmatch '^[A-Za-z0-9_.\\:~\-]+$') { throw 'Windows cmd.exe has no shell-compatible absolute path.' }
-    $nativeCommand = "$cmdPath /d /c ""$nativePath"""
+    return "$cmdPath /d /c ""$Program"""
+}
+$nativeCommand = Get-HookCommand $nativePath
+$oldCommand = Get-HookCommand (Join-Path $oldTarget 'rtk-codex.exe').Replace('\','/')
+
+# Point the hooks of RTK-Codex to this program, each in its place. Where this
+# program has its own hook already, the old one goes.
+function Convert-OldHooks($Hooks, [string]$OldCommand, [string]$NewCommand, [string]$LegacyPattern) {
+    $converted = 0
+    foreach ($event in 'PreToolUse','PostToolUse','SessionStart') {
+        if (!$Hooks.Contains($event) -or $Hooks[$event] -isnot [array]) { continue }
+        $commands = @(foreach ($group in $Hooks[$event]) { if ($group -is [System.Collections.IDictionary]) { foreach ($entry in @($group['hooks'])) { if ($entry -is [System.Collections.IDictionary]) { ([string]$entry['command']).Replace('\','/') } } } })
+        $present = $commands -contains $NewCommand.Replace('\','/')
+        $kept = [System.Collections.Generic.List[object]]::new()
+        foreach ($group in $Hooks[$event]) {
+            if ($group -isnot [System.Collections.IDictionary] -or $group['hooks'] -isnot [array]) { $kept.Add($group); continue }
+            $before = $converted
+            $entries = [System.Collections.Generic.List[object]]::new()
+            foreach ($entry in $group['hooks']) {
+                $command = if ($entry -is [System.Collections.IDictionary]) { ([string]$entry['command']).Replace('\','/') } else { '' }
+                if ($command -ne $OldCommand.Replace('\','/') -and ($event -ne 'PreToolUse' -or $command -notlike '*rtk-output/pre.cjs*' -or $command -notmatch $LegacyPattern)) {
+                    if ($command -like '*rtk-output/rtk-codex.exe*' -or $command -like '*rtk-output/pre.cjs*') { throw 'Conflicting RTK-Codex hook. Review the existing definition before installation.' }
+                    $entries.Add($entry); continue
+                }
+                $converted++
+                if ($present) { continue }
+                $entry['command'] = $NewCommand
+                $present = $true
+                $entries.Add($entry)
+            }
+            if ($converted -ne $before) { $group['hooks'] = $entries.ToArray() }
+            if ($entries.Count -gt 0 -or $converted -eq $before) { $kept.Add($group) }
+        }
+        $Hooks[$event] = $kept.ToArray()
+    }
+    return $converted
 }
 
-foreach ($dir in @($destinationRoot,$skillsRoot,$target)) { Assert-RegularPath $dir $true }
-foreach ($file in @($hookPath,$manifestPath) + @($knownFiles.ForEach({ Join-Path $target $_ }))) {
+foreach ($dir in @($destinationRoot,$skillsRoot,$target,$oldTarget)) { Assert-RegularPath $dir $true }
+foreach ($file in @($hookPath,$manifestPath,$oldManifestPath) + @($knownFiles.ForEach({ Join-Path $target $_ })) + @($oldFiles.ForEach({ Join-Path $oldTarget $_ }))) {
     Assert-RegularPath $file $false
 }
 
@@ -125,12 +166,13 @@ $hookConfig = if ($null -ne $originalHooks) {
 if ($hookConfig -isnot [System.Collections.IDictionary]) { throw 'Expected an object in hooks.json.' }
 if (!$hookConfig.Contains('hooks')) { $hookConfig.hooks = [ordered]@{} }
 if ($hookConfig.hooks -isnot [System.Collections.IDictionary]) { throw 'hooks.json has an invalid hooks object.' }
+$oldHooks = if ($Uninstall) { 0 } else { Convert-OldHooks $hookConfig.hooks $oldCommand $nativeCommand $legacyPattern }
 if (!$hookConfig.hooks.Contains('PreToolUse')) { $groups = @() }
 else {
     if ($hookConfig.hooks.PreToolUse -isnot [array]) { throw 'PreToolUse must be an array.' }
     $groups = @($hookConfig.hooks.PreToolUse)
 }
-$rtkHooks = @()
+$lodecutHooks = @()
 for ($groupIndex=0; $groupIndex -lt $groups.Count; $groupIndex++) {
     $group = $groups[$groupIndex]
     if ($group -isnot [System.Collections.IDictionary] -or $group.hooks -isnot [array]) {
@@ -140,17 +182,17 @@ for ($groupIndex=0; $groupIndex -lt $groups.Count; $groupIndex++) {
         $entry = $group.hooks[$hookIndex]
         if ($entry -isnot [System.Collections.IDictionary]) { throw 'Expected hook object.' }
         $normalized = ([string]$entry['command']).Replace('\','/')
-        if ($normalized -notlike '*rtk-output/pre.cjs*' -and $normalized -notlike '*rtk-output/rtk-codex.exe*') { continue }
+        if ($normalized -notlike '*lodecut-output/pre.cjs*' -and $normalized -notlike '*lodecut-output/lodecut.exe*') { continue }
         $legacy = $normalized -match $legacyPattern
         $native = $normalized -eq $nativeCommand.Replace('\','/')
         if ($entry['type'] -ne 'command' -or $group['matcher'] -cne '^Bash$' -or (!$legacy -and !$native) -or
             $entry.Contains('commandWindows') -or $entry.Contains('command_windows')) {
-            throw 'Conflicting RTK hook. Review the existing definition before installation.'
+            throw 'Conflicting Lodecut hook. Review the existing definition before installation.'
         }
-        $rtkHooks += @{ Group=$groupIndex; Hook=$hookIndex; Legacy=$legacy }
+        $lodecutHooks += @{ Group=$groupIndex; Hook=$hookIndex; Legacy=$legacy }
     }
 }
-if ($rtkHooks.Count -gt 1) { throw 'Multiple RTK hooks found. Resolve duplicate entries before installation.' }
+if ($lodecutHooks.Count -gt 1) { throw 'Multiple Lodecut hooks found. Resolve duplicate entries before installation.' }
 
 # Two more hooks: one shortens results of commands that were not wrapped, one
 # names the kept outputs after Codex compacted a conversation.
@@ -180,17 +222,17 @@ $manifest = if (Test-Path -LiteralPath $manifestPath) { Read-JsonObject $manifes
 $ownedFiles = [ordered]@{}
 if ($null -ne $manifest) {
     if ($manifest['version'] -ne 1 -or $manifest['files'] -isnot [System.Collections.IDictionary]) {
-        throw 'Unknown RTK installation manifest.'
+        throw 'Unknown Lodecut installation manifest.'
     }
     foreach ($name in $manifest.files.Keys) {
         if ($name -cnotin $knownFiles -or $manifest.files[$name] -notmatch '^[0-9a-fA-F]{64}$') {
-            throw "Invalid RTK installation manifest entry $name"
+            throw "Invalid Lodecut installation manifest entry $name"
         }
         $ownedFiles[$name] = $manifest.files[$name]
     }
 }
 elseif ($AdoptExisting) {
-    if ($rtkHooks.Count -ne 1) { throw 'Adoption requires the existing matching RTK hook.' }
+    if ($lodecutHooks.Count -ne 1) { throw 'Adoption requires the existing matching Lodecut hook.' }
     foreach ($name in $payload) {
         $file = Join-Path $target $name
         if (Test-Path -LiteralPath $file) { $ownedFiles[$name] = Get-Sha256 $file }
@@ -204,17 +246,31 @@ foreach ($name in $knownFiles) {
     if ((Get-Sha256 $file) -ne $ownedFiles[$name]) { throw "Installed file has changed. Preserve your changes before replacing $file" }
 }
 
-$hookChanged = $false
+# The same holds for the files of RTK-Codex: an edited one stops the installation.
+$oldOwned = [ordered]@{}
+if (!$Uninstall -and (Test-Path -LiteralPath $oldManifestPath)) {
+    $oldManifest = Read-JsonObject $oldManifestPath
+    if ($oldManifest['version'] -ne 1 -or $oldManifest['files'] -isnot [System.Collections.IDictionary]) { throw 'Unknown RTK-Codex installation manifest.' }
+    foreach ($name in $oldManifest.files.Keys) {
+        if ($name -cnotin $oldFiles) { throw "Invalid RTK-Codex installation manifest entry $name" }
+        $file = Join-Path $oldTarget $name
+        if (!(Test-Path -LiteralPath $file)) { continue }
+        if ((Get-Sha256 $file) -ne $oldManifest.files[$name]) { throw "Installed file has changed. Preserve your changes before replacing $file" }
+        $oldOwned[$name] = $oldManifest.files[$name]
+    }
+}
+
+$hookChanged = $oldHooks -gt 0
 if ($Uninstall) {
     if ($null -eq $manifest) {
-        if ($rtkHooks.Count -eq 0) { Write-Output 'RTK-Codex is not installed.'; return }
-        throw 'No installation manifest. Adopt the existing RTK installation before uninstalling.'
+        if ($lodecutHooks.Count -eq 0) { Write-Output 'Lodecut is not installed.'; return }
+        throw 'No installation manifest. Adopt the existing Lodecut installation before uninstalling.'
     }
-    if ($rtkHooks.Count -eq 1) {
-        $index = $rtkHooks[0].Group
+    if ($lodecutHooks.Count -eq 1) {
+        $index = $lodecutHooks[0].Group
         $groups[$index].hooks = @(
             for ($i=0; $i -lt $groups[$index].hooks.Count; $i++) {
-                if ($i -ne $rtkHooks[0].Hook) { $groups[$index].hooks[$i] }
+                if ($i -ne $lodecutHooks[0].Hook) { $groups[$index].hooks[$i] }
             }
         )
         if ($groups[$index].hooks.Count -eq 0) {
@@ -238,14 +294,14 @@ else {
             throw "Release payload is incomplete. Missing $name in $source"
         }
     }
-    if ($rtkHooks.Count -eq 0) {
+    if ($lodecutHooks.Count -eq 0) {
         $groups += [ordered]@{ matcher='^Bash$'; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=3}) }
         $hookConfig.hooks.PreToolUse = $groups
         $hookChanged = $true
-    } elseif ($rtkHooks[0].Legacy) {
+    } elseif ($lodecutHooks[0].Legacy) {
         # Preserve the other hook fields and its exact position in the list.
         # Codex requires trust review for the changed executable command.
-        $groups[$rtkHooks[0].Group].hooks[$rtkHooks[0].Hook].command = $nativeCommand
+        $groups[$lodecutHooks[0].Group].hooks[$lodecutHooks[0].Hook].command = $nativeCommand
         $hookChanged = $true
     }
     foreach ($added in $addedHooks) {
@@ -272,7 +328,7 @@ function Save-Original([string]$Path) {
 # one. A later installation deletes it from the folder for temporary files.
 function Move-RunningProgram([string]$Path) {
     if (![IO.File]::Exists($Path) -or [IO.Path]::GetExtension($Path) -ne '.exe') { return $false }
-    $name = "rtk-codex-old-$([guid]::NewGuid().ToString('N')).exe"
+    $name = "lodecut-old-$([guid]::NewGuid().ToString('N')).exe"
     foreach ($folder in [IO.Path]::GetTempPath(), $target) {
         try {
             # Not File.Move to another drive: that copies and then cannot delete.
@@ -287,7 +343,7 @@ function Remove-Installed([string]$Path) {
 }
 foreach ($folder in [IO.Path]::GetTempPath(), $target) {
     if (![IO.Directory]::Exists($folder)) { continue }
-    foreach ($old in [IO.Directory]::GetFiles($folder, 'rtk-codex-old-*.exe')) { try { [IO.File]::Delete($old) } catch {} }
+    foreach ($old in @([IO.Directory]::GetFiles($folder, 'lodecut-old-*.exe')) + @([IO.Directory]::GetFiles($folder, 'rtk-codex-old-*.exe'))) { try { [IO.File]::Delete($old) } catch {} }
 }
 function Write-Atomic([string]$Path,[byte[]]$Bytes) {
     $temporary = "$Path.new-$([guid]::NewGuid().ToString('N'))"
@@ -312,6 +368,16 @@ try {
         # A Core upgrade preserves an existing managed engine (and its notices)
         # for legacy recalls. Never adopt an unmanaged optional binary.
         if (!$hasEngine){foreach ($name in $engineFiles){if($ownedFiles.Contains($name) -and (Test-Path -LiteralPath (Join-Path $target $name))){$newFiles[$name]=$ownedFiles[$name]}}}
+        if (!$hasEngine) {
+            foreach ($name in $engineFiles) {
+                if ($newFiles.Contains($name) -or !$oldOwned.Contains($name)) { continue }
+                $file = Join-Path $target $name
+                Save-Original $file
+                Write-Atomic $file ([IO.File]::ReadAllBytes((Join-Path $oldTarget $name)))
+                $changedPaths.Add($file)
+                $newFiles[$name] = $oldOwned[$name]
+            }
+        }
         foreach ($name in $payload) {
             $file = Join-Path $target $name
             $inputFile = Join-Path $source $name
@@ -352,7 +418,7 @@ try {
             [IO.File]::Move($temporary,$hookPath,$false)
         } else {
             # Keep exactly the bytes actually displaced by the atomic update.
-            $displaced = "$hookPath.rtk-displaced-$([guid]::NewGuid().ToString('N'))"
+            $displaced = "$hookPath.lodecut-displaced-$([guid]::NewGuid().ToString('N'))"
             [IO.File]::Replace($temporary,$hookPath,$displaced)
             if ((Get-Sha256 $displaced) -ne $originalHookHash) {
                 $ours = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($replacement))
@@ -373,7 +439,7 @@ try {
         $oldHookConfirmed = $false
         try { Assert-HooksUnchanged; $oldHookConfirmed = $true } catch {}
         if (!$oldHookConfirmed) {
-            throw "Could not verify the hook update; kept the installed RTK runtime intact for recovery. $($failure.Exception.Message)"
+            throw "Could not verify the hook update; kept the installed Lodecut runtime intact for recovery. $($failure.Exception.Message)"
         }
     }
     $paths = $changedPaths.ToArray()
@@ -400,11 +466,28 @@ if ($Uninstall) {
     if ((Test-Path -LiteralPath $target) -and @(Get-ChildItem -LiteralPath $target -Force).Count -eq 0) {
         [IO.Directory]::Delete($target)
     }
-    Write-Output 'RTK-Codex removed. Other hook configuration and recall data were preserved.'
+    Write-Output 'Lodecut removed. Other hook configuration and recall data were preserved.'
 } else {
-    Write-Output "RTK-Codex installed in $target"
-    if ($hookChanged) { Write-Output 'Review and trust the RTK hooks (PreToolUse, PostToolUse and SessionStart) in Codex Settings > Hooks, then start a fresh session.' }
-    else { Write-Output 'Existing RTK hook definition preserved. Check its trust status in Codex Settings > Hooks.' }
+    Write-Output "Lodecut installed in $target"
+    if ($oldOwned.Count -gt 0 -or $oldHooks -gt 0) {
+        # The new hooks work already, so a problem here is only reported.
+        $kept = & (Join-Path $target 'lodecut.exe') adopt 2>&1
+        if ($LASTEXITCODE -ne 0) { Write-Warning "$kept" }
+        $left = @(foreach ($name in $oldOwned.Keys) {
+            try { Remove-Installed (Join-Path $oldTarget $name) } catch { Join-Path $oldTarget $name }
+        })
+        if ($left.Count) { Write-Warning "No longer used, but could not be deleted: $($left -join ', ')" }
+        else {
+            [IO.File]::Delete($oldManifestPath)
+            if ((Test-Path -LiteralPath $oldTarget) -and @(Get-ChildItem -LiteralPath $oldTarget -Force).Count -eq 0) { [IO.Directory]::Delete($oldTarget) }
+        }
+        Write-Output 'It replaces RTK-Codex. Outputs that RTK-Codex kept can still be recalled.'
+        if (Get-ScheduledTask -TaskName 'RTK-Codex Usage Monitor' -ErrorAction SilentlyContinue) {
+            Write-Output 'The usage monitor still looks for RTK-Codex. Run scripts/usage-monitor/install.ps1 to renew it.'
+        }
+    }
+    if ($hookChanged) { Write-Output 'Review and trust the Lodecut hooks (PreToolUse, PostToolUse and SessionStart) in Codex Settings > Hooks, then start a fresh session.' }
+    else { Write-Output 'Existing Lodecut hook definition preserved. Check its trust status in Codex Settings > Hooks.' }
 }
 
 } finally {

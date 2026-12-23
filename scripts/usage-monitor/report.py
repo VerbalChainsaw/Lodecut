@@ -1,4 +1,4 @@
-"""Privacy-minimal rollups of observed Codex token and RTK recovery records."""
+"""Privacy-minimal rollups of observed Codex token and Lodecut recovery records."""
 from __future__ import annotations
 
 from collections import Counter, defaultdict
@@ -611,7 +611,7 @@ def build_report(records: Iterable[dict], now: datetime, since: datetime, meta: 
         "day_to_day_sessions": _group_rollups(day_to_day, day_usage, "session_id"),
         "interpretation": [
             "Tool text counts use the scanner's offline tokenizer. They are recorded result/argument tokens, not causal bill estimates.",
-            "Gross RTK savings compare only measured original/view pairs. Whole result envelopes may conservatively increase observed view cost. Missing, grouped or truncated evidence stays unmeasured.",
+            "Gross Lodecut savings compare only measured original/view pairs. Whole result envelopes may conservatively increase observed view cost. Missing, grouped or truncated evidence stays unmeasured.",
             "Net after known recovery costs subtracts recorded recall command and result tokens, including costs without a matched measured producer. Partial or nontext lookups can have unobserved continuation costs. Their known fragments are charged once, and incomplete and unknown attempts are shown separately. The net is a measured-subset comparison after known costs only and can be negative.",
             "When only one stream can be verified, the baseline contains that retained original and the entire result is charged. These partial-baseline comparisons are conservative. Mode-level net subtracts attributed recovery costs; any unassigned recovery is charged exactly once in the overall net.",
             "The deployment window is an observation cutoff, not a version attestation for every tool call. It excludes validation sessions and includes known recoveries made during that period, including older-entry lookups. Derived-data retention and scan coverage bound the observed window.",
@@ -736,7 +736,7 @@ def render_markdown(report):
     rtk = data["rtk"]
     waste = data["waste"]
     lines = [
-        "# Codex usage and RTK savings",
+        "# Codex usage and Lodecut savings",
         "",
         f"Updated {report['generated_at']}. Window {week['start']} through {week['end']}.",
         "",
@@ -857,7 +857,7 @@ def render_markdown(report):
                 lines.append(f"| {group['label']} ({', '.join(group['projects'])}) | {_number(increments['input_tokens'])} | "
                              f"{_number(increments['cached_input_tokens'])} | {_number(usage['non_cached_input_tokens'])} | "
                              f"{usage['increment_snapshots']:,} |")
-    lines += ["", "## Benchmark and RTK development sessions (excluded above)", "",
+    lines += ["", "## Benchmark and Lodecut development sessions (excluded above)", "",
               "| Window | Sessions | Calls | Original | View | Known recall cost | Net after known costs | Compared / unmeasured hints |",
               "|---|---:|---:|---:|---:|---:|---:|---:|",
               _rtk_row("Today", today["rtk_audit"]), _rtk_row("Last 7 days", week["rtk_audit"]),

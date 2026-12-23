@@ -40,9 +40,9 @@ func TestHelperChild(t *testing.T) {
 
 func TestHelperSurvives(t *testing.T) {
 	snapshotTestEnv(t)
-	program := os.Getenv("RTK_TEST_PROGRAM") // for a PC without Go
+	program := os.Getenv("LODECUT_TEST_PROGRAM") // for a PC without Go
 	if program == "" {
-		program = filepath.Join(t.TempDir(), "rtk-codex.exe")
+		program = filepath.Join(t.TempDir(), "lodecut.exe")
 		if out, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
 			t.Skip(err, string(out))
 		}

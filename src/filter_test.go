@@ -21,14 +21,14 @@ func TestFilterPublicationFailureReturnsOriginal(t *testing.T) {
 	if err := os.WriteFile(path, []byte("file"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CODEX_RTK_STATE_DIR", path)
+	t.Setenv("LODECUT_STATE_DIR", path)
 	raw := []byte(strings.Repeat("repeated build message\n", 400))
 	if !bytes.Equal(compactLive(raw, 0), raw) {
 		t.Fatal("folded without recoverable original")
 	}
 }
 func TestFilterBypass(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	repeated := strings.Repeat("repeated line\n", 400)
 	for name, raw := range map[string][]byte{
 		"small":        []byte("ok"),
@@ -178,7 +178,7 @@ func TestFilterPreviewCRLFNormalization(t *testing.T) {
 }
 
 func TestFilterRealEngine(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	raw := []byte(strings.Repeat("repeat identical build message\n", 250) + "ERROR unique failure\n")
 	var result bytes.Buffer
 	if err := filter(bytes.NewReader(raw), &result); err != nil {
@@ -196,7 +196,7 @@ func TestFilterRealEngine(t *testing.T) {
 }
 
 func TestFilterRealEngineWithPreview(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	r, w := io.Pipe()
 	defer r.Close()
 	defer w.Close()
@@ -240,8 +240,8 @@ func nativeHintID(t *testing.T, text string) string {
 }
 
 func TestAutomaticFailurePreservesDistinctDiagnostics(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
-	t.Setenv("CODEX_RTK_UPSTREAM_FILTER", "1")
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_UPSTREAM_FILTER", "1")
 	head := "WARNING src/module.cc:12: narrowing conversion\r\n"
 	tail := "\u6e2c\u8a66 FAIL: expected 12 got 24\r\n    at function(src/module.cc:341:17)\r\nselected count: 41\r\n"
 	raw := []byte(head + strings.Repeat("RUN foo\r\nRUN bar\r\n", 220) + tail)
@@ -261,8 +261,8 @@ func TestAutomaticFailurePreservesDistinctDiagnostics(t *testing.T) {
 }
 
 func TestStructuredAndNoProfitPassthrough(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
-	t.Setenv("CODEX_RTK_UPSTREAM_FILTER", "1")
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_UPSTREAM_FILTER", "1")
 	prefix := "\n> test\n> node emit.cjs\n\n" + strings.Repeat("ordinary preamble line\n", 90)
 	for name, text := range map[string]string{
 		"XML":            prefix + "<testsuites>\n" + strings.Repeat("<testcase name=\"test\">ok</testcase>\n", 400) + "</testsuites>\n",
@@ -286,7 +286,7 @@ func TestStructuredAndNoProfitPassthrough(t *testing.T) {
 }
 
 func TestSuccessFactoringKeepsAllNamesAndValues(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	var raw bytes.Buffer
 	for i := 0; i < 96; i++ {
 		fmt.Fprintf(&raw, "test queue_%03d ... ok\r\n", i)
@@ -309,7 +309,7 @@ func TestSuccessFactoringKeepsAllNamesAndValues(t *testing.T) {
 }
 
 func TestRecallContextOverlapsAndBounds(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	raw := []byte("a\ncontext one\nWARNING alpha\ncontext two\nERROR beta\ncontext three\nend\nignored\n")
 	id := nativeID(raw)
 	if err := publishNative(raw, id); err != nil {
@@ -355,7 +355,7 @@ func TestUnprofitableLongSuccessGroupStillFoldsRepeats(t *testing.T) {
 }
 
 func TestNodeAssertionTrailerIsNotCSV(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	assertion := "AssertionError [ERR_ASSERTION]: expected 4 jobs, received 3\n  at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: 3,\n    expected: 4,\n    operator: 'strictEqual',\n    diff: 'simple'\n  }\n"
 	raw := []byte(strings.Repeat("INFO worker initialized and queue available\n", 600) + assertion)
 	result := compactLive(raw, 0)

@@ -15,13 +15,13 @@ import (
 )
 
 // Install for Gemini CLI, Qwen Code, GitHub Copilot and OpenCode. They share
-// one copy of the program in ~/.rtk-codex. Gemini and Qwen keep hooks in their
+// one copy of the program in ~/.lodecut. Gemini and Qwen keep hooks in their
 // settings file, the other two read a file of our own.
 
 //go:embed opencode.js
 var opencodePlugin string
 
-const agentFileMark = "RTK-Codex"
+const agentFileMark = "Lodecut"
 
 type agentTarget struct {
 	label string
@@ -65,7 +65,7 @@ var agentTargets = map[string]*agentTarget{
 		hook := execHook{Type: "command", Command: exe, Args: []string{"agent-hook", "qwen"}, Name: agentFileMark, Timeout: 10}
 		return []hookGroup{{"PostToolUse", "^run_shell_command$", hook}, {"PostToolUseFailure", "^run_shell_command$", hook}, {"SessionStart", "compact", hook}}
 	}},
-	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/rtk-codex.json", text: func(exe string) []byte {
+	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/lodecut.json", text: func(exe string) []byte {
 		hook := []any{struct {
 			Type    string   `json:"type"`
 			Exec    string   `json:"exec"`
@@ -79,8 +79,8 @@ var agentTargets = map[string]*agentTarget{
 	}},
 	"opencode": {label: "OpenCode", home: func(user string) string {
 		return filepath.Join(homeFrom("XDG_CONFIG_HOME", ".config")(user), "opencode")
-	}, file: "plugins/rtk-codex.js", text: func(exe string) []byte {
-		return []byte(strings.Replace(opencodePlugin, "__RTK__", string(encodeRaw(exe)), 1))
+	}, file: "plugins/lodecut.js", text: func(exe string) []byte {
+		return []byte(strings.Replace(opencodePlugin, "__LODECUT__", string(encodeRaw(exe)), 1))
 	}},
 }
 
@@ -91,7 +91,7 @@ func agentSetup(name string, install bool, out, errOut io.Writer) int {
 		message, err = agentSetupIn(user, name, install)
 	}
 	if err != nil {
-		fmt.Fprintf(errOut, "RTK-Codex for %s: %v\n", agentTargets[name].label, err)
+		fmt.Fprintf(errOut, "Lodecut for %s: %v\n", agentTargets[name].label, err)
 		return 1
 	}
 	fmt.Fprintln(out, message)
@@ -114,8 +114,8 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	if info, err := os.Stat(home); install && (err != nil || !info.IsDir()) {
 		return "", fmt.Errorf("%s was not found (no folder %s)", agent.label, home)
 	}
-	folder, path := filepath.Join(user, ".rtk-codex"), filepath.Join(home, filepath.FromSlash(agent.file))
-	target, record := filepath.Join(folder, "rtk-codex.exe"), filepath.Join(folder, ".rtk-install.json")
+	folder, path := filepath.Join(user, agentFolder), filepath.Join(home, filepath.FromSlash(agent.file))
+	target, record := filepath.Join(folder, "lodecut.exe"), filepath.Join(folder, ".lodecut-install.json")
 	digest := func(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 	var owned struct {
 		Version int      `json:"version"`
@@ -141,7 +141,25 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	after, err := agent.edit(before, path, target, install)
+	base := before
+	var old rtkInstall
+	oldFile := ""
+	if install {
+		if old, err = readRtkInstall(filepath.Join(user, rtkAgentFolder)); err != nil {
+			return "", err
+		}
+		if agent.text != nil {
+			oldFile = filepath.Join(home, filepath.FromSlash(strings.Replace(agent.file, "lodecut", "rtk-codex", 1)))
+			if text, err := readRegular(oldFile); err != nil || !bytes.Contains(text, []byte("Added by "+rtkName)) {
+				oldFile = ""
+			}
+		} else if without, err := agent.edit(before, path, filepath.Join(old.folder, rtkProgram), false); err != nil {
+			return "", err
+		} else if without != nil {
+			base = without
+		}
+	}
+	after, err := agent.edit(base, path, target, install)
 	if err != nil {
 		return "", err
 	}
@@ -169,11 +187,11 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 			return "", err
 		}
 		if after == nil && !slices.Contains(owned.Agents, name) {
-			return "RTK-Codex is not installed for " + agent.label + ".", nil
+			return "Lodecut is not installed for " + agent.label + ".", nil
 		}
 		owned.Agents = slices.DeleteFunc(owned.Agents, func(one string) bool { return one == name })
 		if len(owned.Agents) > 0 {
-			return "RTK-Codex removed from " + agent.label + ".", write()
+			return "Lodecut removed from " + agent.label + ".", write()
 		}
 		sweepOldPrograms(folder)
 		for _, file := range []string{target, record} {
@@ -182,7 +200,7 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 			}
 		}
 		_ = os.Remove(folder) // only when no kept output remains
-		return "RTK-Codex removed from " + agent.label + ". Kept output was left alone.", nil
+		return "Lodecut removed from " + agent.label + ". Kept output was left alone.", nil
 	}
 	source, err := os.Executable()
 	if err != nil {
@@ -217,7 +235,21 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	if err := save(); err != nil {
 		return "", err
 	}
-	return "RTK-Codex installed for " + agent.label + ". Start a new session to use it.", nil
+	note := ""
+	if oldFile != "" {
+		if err := os.Remove(oldFile); err != nil {
+			return "", err
+		}
+	}
+	if slices.Contains(old.Agents, name) {
+		old.Agents = slices.DeleteFunc(old.Agents, func(one string) bool { return one == name })
+		if len(old.Agents) == 0 {
+			note = old.finish(folder)
+		} else if err := replaceFile(filepath.Join(old.folder, rtkRecord), encodeRaw(old), 0600); err != nil {
+			return "", err
+		}
+	}
+	return "Lodecut installed for " + agent.label + "." + note + " Start a new session to use it.", nil
 }
 
 // The agent's file with our part added or removed: nil when nothing changes,

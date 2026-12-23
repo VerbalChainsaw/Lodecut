@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	searchViewMarker = "@RTK-RG-1 Exact rg rows; each @RTK-FILE JSON path prefixes following original line numbers and text until the next @RTK-FILE."
-	searchFileMarker = "@RTK-FILE "
+	searchViewMarker = "@LDC-RG-1 Exact rg rows; each @LDC-FILE JSON path prefixes following original line numbers and text until the next @LDC-FILE."
+	searchFileMarker = "@LDC-FILE "
 )
 
 // Only a rooted Windows drive colon may appear inside the file path. Treat
@@ -79,7 +79,7 @@ func parseSearchRow(line []byte) (path, tail []byte, ok bool) {
 
 func searchSafeText(raw []byte) bool {
 	if len(raw) < 512 || !eligibleNative(raw) || hasFoldMarkers(raw) ||
-		bytes.Contains(raw, []byte("@RTK-")) || raw[len(raw)-1] != '\n' {
+		bytes.Contains(raw, []byte("@LDC-")) || bytes.Contains(raw, []byte("@RTK-")) || raw[len(raw)-1] != '\n' {
 		return false
 	}
 	for i, r := range string(raw) {

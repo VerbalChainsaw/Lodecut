@@ -25,7 +25,7 @@ func testLog(lines int) string {
 }
 
 func TestEverydayViews(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	log := testLog(200)
 	view := string(everydayView("cat app.log", []byte(log)))
 	for _, want := range []string{"71: 2026-12-23T04:01:10 ERROR checkout failed: provider timeout after 3000ms order=88213", "/cart 500 <", "200: ", "recall "} {
@@ -90,19 +90,19 @@ func agentAnswer(t *testing.T, name string, event any) string {
 }
 
 func TestAgentHooks(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	folder, log := t.TempDir(), testLog(200)
 	input := map[string]any{"command": "cat app.log"}
 	gemini := map[string]any{"hook_event_name": "AfterTool", "session_id": "g", "cwd": folder, "tool_name": "run_shell_command", "tool_input": input,
 		"tool_response": map[string]any{"llmContent": "<untrusted_context>\nOutput: " + log + "Exit Code: 3\nProcess Group PGID: 7\n</untrusted_context>"}}
 	var denied struct{ Decision, Reason string }
 	if err := json.Unmarshal([]byte(agentAnswer(t, "gemini", gemini)), &denied); err != nil || denied.Decision != "deny" ||
-		!strings.HasPrefix(denied.Reason, "<untrusted_context>\nOutput: [RTK log view") || !strings.HasSuffix(denied.Reason, "\nExit Code: 3\nProcess Group PGID: 7\n</untrusted_context>") {
+		!strings.HasPrefix(denied.Reason, "<untrusted_context>\nOutput: [Lodecut log view") || !strings.HasSuffix(denied.Reason, "\nExit Code: 3\nProcess Group PGID: 7\n</untrusted_context>") {
 		t.Fatalf("gemini: %v %.300s", err, denied.Reason)
 	}
 	qwen := map[string]any{"hook_event_name": "PostToolUse", "session_id": "q", "cwd": folder, "tool_name": "run_shell_command", "tool_input": input,
 		"tool_response": map[string]any{"llmContent": "Directory: (root)\nOutput (stdout and stderr combined): " + log + "Execution Error: (none)\nExit Code: 0\nSignal: (none)\nProcess Group PGID: (none)"}}
-	if got := agentAnswer(t, "qwen", qwen); !strings.Contains(got, `"updatedToolOutput":{"llmContent":"Directory: (root)\nOutput (stdout and stderr combined): [RTK log view`) || !strings.Contains(got, `\nExit Code: 0\n`) {
+	if got := agentAnswer(t, "qwen", qwen); !strings.Contains(got, `"updatedToolOutput":{"llmContent":"Directory: (root)\nOutput (stdout and stderr combined): [Lodecut log view`) || !strings.Contains(got, `\nExit Code: 0\n`) {
 		t.Fatalf("qwen: %.300s", got)
 	}
 	copilot := map[string]any{"sessionId": "c", "cwd": folder, "toolName": "bash", "toolArgs": input,
@@ -111,7 +111,7 @@ func TestAgentHooks(t *testing.T) {
 		t.Fatalf("copilot: %.300s", got)
 	}
 	exit := 0
-	if got := agentAnswer(t, "opencode", map[string]any{"event": "after", "session": "o", "folder": folder, "command": "cat app.log", "output": log, "exit": exit}); !strings.Contains(got, "RTK log view") {
+	if got := agentAnswer(t, "opencode", map[string]any{"event": "after", "session": "o", "folder": folder, "command": "cat app.log", "output": log, "exit": exit}); !strings.Contains(got, "Lodecut log view") {
 		t.Fatalf("opencode: %.300s", got)
 	}
 	// Anything that does not look as expected stays.
@@ -138,7 +138,7 @@ func TestAgentHooks(t *testing.T) {
 		return out.String()
 	}
 	for _, command := range []string{"Get-Content app.log", "Get-Content -Raw 'app.log'", "cat app.log"} {
-		if got := ask(command); !strings.Contains(got, `"decision":"block"`) || !strings.Contains(got, "RTK log view: 1500 lines") {
+		if got := ask(command); !strings.Contains(got, `"decision":"block"`) || !strings.Contains(got, "Lodecut log view: 1500 lines") {
 			t.Fatalf("%s: %.300s", command, got)
 		}
 	}
@@ -160,7 +160,7 @@ func TestOtherAgentKeepsItsCommand(t *testing.T) {
 }
 
 func TestAboutAndExcerpt(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	var text strings.Builder
 	for i := 0; i < 900; i++ {
 		switch i {
@@ -195,7 +195,7 @@ func TestAboutAndExcerpt(t *testing.T) {
 
 // What an independent review found.
 func TestEverydayDoesNotMislead(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	var jobs, table, variables strings.Builder
 	table.WriteString("date,region,amount,status\n")
 	for i := 0; i < 90; i++ {
@@ -210,7 +210,7 @@ func TestEverydayDoesNotMislead(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		jobs.WriteString("2026-12-01 10:10:00 INFO worker heartbeat ok seq 7\n")
 	}
-	if view := string(everydayView("cat jobs.log", []byte(jobs.String()))); !strings.Contains(view, "RTK log view") || !strings.Contains(view, "job build-9 finished with exit code 1\n") {
+	if view := string(everydayView("cat jobs.log", []byte(jobs.String()))); !strings.Contains(view, "Lodecut log view") || !strings.Contains(view, "job build-9 finished with exit code 1\n") {
 		t.Fatalf("which job failed:\n%s", view)
 	}
 	if got := string(everydayView("type sales.csv", []byte(table.String()))); got != table.String() {
@@ -241,7 +241,7 @@ func TestEverydayDoesNotMislead(t *testing.T) {
 
 // What the adversarial scan found in views of logs, searches and tables.
 func TestScanEverydayViews(t *testing.T) {
-	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
 	make := func(n int, line func(i int) string) string {
 		var out strings.Builder
 		for i := 0; i < n; i++ {
@@ -267,7 +267,7 @@ func TestScanEverydayViews(t *testing.T) {
 			return fmt.Sprintf("2026-05-01 09:%s INFO job backup-db exited with %d", clock(i), map[bool]int{true: 137}[i == 26])
 		}
 		return fmt.Sprintf("2026-05-01 09:%s INFO worker heartbeat seq=%d", clock(i), i)
-	}), "RTK log view", "27: 2026-05-01 09:00:26 INFO job backup-db exited with 137")
+	}), "Lodecut log view", "27: 2026-05-01 09:00:26 INFO job backup-db exited with 137")
 	codes := []int{200, 201, 204, 301, 302, 304, 307, 400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503}
 	want("access log", make(300, func(i int) string {
 		code := 200
@@ -275,18 +275,18 @@ func TestScanEverydayViews(t *testing.T) {
 			code = codes[i/7%len(codes)]
 		}
 		return fmt.Sprintf(`10.1.2.3 - - [01/May/2026:09:%s +0000] "GET /api/orders/%d HTTP/1.1" %d %d`, clock(i), i*37%9999, code, 100+i*91%8000)
-	}), "RTK log view", `HTTP/1.1" 500 `, `HTTP/1.1" 503 `, `HTTP/1.1" 410 `)
+	}), "Lodecut log view", `HTTP/1.1" 500 `, `HTTP/1.1" 503 `, `HTTP/1.1" 410 `)
 	// One line that differs from all others in a number.
 	want("shards", make(100, func(i int) string {
 		return fmt.Sprintf("2026-05-01 09:%s INFO shard ready replicas=%d", clock(i), map[bool]int{true: 0, false: 3}[i == 41])
-	}), "RTK log view", "42: 2026-05-01 09:00:41 INFO shard ready replicas=0")
+	}), "Lodecut log view", "42: 2026-05-01 09:00:41 INFO shard ready replicas=0")
 	// Addresses and releases are not decimals.
 	got := want("hosts", make(90, func(i int) string {
 		return fmt.Sprintf("2026-05-01 10:%s INFO accepted connection from 10.0.0.%d", clock(i), 1+i*7%200)
-	}), "RTK log view", "connection from <id>")
+	}), "Lodecut log view", "connection from <id>")
 	got += want("releases", make(90, func(i int) string {
 		return fmt.Sprintf("2026-05-01 10:%s INFO node-%d upgraded to release 1.%d", clock(i), i, 2+i%14)
-	}), "RTK log view", "release <id>")
+	}), "Lodecut log view", "release <id>")
 	if strings.Contains(got, "0.1 to") || strings.Contains(got, "<1.") {
 		t.Error(got)
 	}
@@ -326,7 +326,7 @@ func TestScanEverydayViews(t *testing.T) {
 		"zap":     "2026-05-01T10:%s.123Z\tINFO\tworker/run.go:12\thandled request %d in time",
 		"go":      "2026/05/01 10:%s handled request %d in time",
 	} {
-		if got := view(make(90, func(i int) string { return fmt.Sprintf(line, clock(i), i*31) })); !strings.Contains(got, "RTK log view") || strings.Contains(got, "RTK-RG") {
+		if got := view(make(90, func(i int) string { return fmt.Sprintf(line, clock(i), i*31) })); !strings.Contains(got, "Lodecut log view") || strings.Contains(got, "Lodecut-RG") {
 			t.Errorf("%s is a log:\n%.600s", name, got)
 		}
 	}

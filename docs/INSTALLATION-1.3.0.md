@@ -1,5 +1,7 @@
 # Installation and upgrade: RTK-Codex 1.3.0
 
+For RTK-Codex 1.3.0. The current steps are in [installation and upgrade](INSTALLATION.md).
+
 ## Select the correct package
 
 RTK-Codex Core is a Windows x64 Go executable and installer. Normal use needs

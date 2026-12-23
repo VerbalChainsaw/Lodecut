@@ -125,7 +125,7 @@ func snapshotReadIndex(dir string) (snapshotIndex, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, errors.New("RTK snapshot index is not a regular file")
+		return nil, errors.New("Lodecut snapshot index is not a regular file")
 	}
 	// A corrupted or oversized owned index supplies no usable prior state.
 	// Rebuild only from newly verified observations.
@@ -188,7 +188,7 @@ func snapshotTrim(index snapshotIndex, now time.Time, keep string) {
 func snapshotWriteIndex(dir string, index snapshotIndex) error {
 	data, err := json.Marshal(index)
 	if err != nil || len(data) > snapshotIndexBytes {
-		return errors.New("RTK snapshot index exceeds size limit")
+		return errors.New("Lodecut snapshot index exceeds size limit")
 	}
 	// The normal recall pending-directory cleanup handles a crash between
 	// creating and renaming this file. Never accumulate unbounded sidecars.
@@ -235,7 +235,7 @@ func snapshotHint(stream string, id string, code int, unchanged bool) []byte {
 	if unchanged {
 		state = "UNCHANGED against prior verified snapshot (stdout, stderr and exit match)"
 	}
-	return []byte(fmt.Sprintf("[RTK snapshot %s; %s; exit %d]\n%s\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery.\n",
+	return []byte(fmt.Sprintf("[Lodecut snapshot %s; %s; exit %d]\n%s\nUse --find TEXT or --grep REGEX --context 2 on this recall command for narrow recovery.\n",
 		state, stream, code, recoveryHint(id)))
 }
 
@@ -252,11 +252,11 @@ func snapshotWorthwhile(data []byte, stream string, id string, code int) bool {
 }
 
 func snapshotStderrFooter(id string) []byte {
-	return []byte("\n[RTK snapshot stderr recovery] " + recoveryHint(id) + "\n")
+	return []byte("\n[Lodecut snapshot stderr recovery] " + recoveryHint(id) + "\n")
 }
 
 func snapshotEligible(data []byte) bool {
-	if !eligibleNative(data) || hasFoldMarkers(data) || bytes.Contains(data, []byte("@RTK-")) {
+	if !eligibleNative(data) || hasFoldMarkers(data) || bytes.Contains(data, []byte("@LDC-")) || bytes.Contains(data, []byte("@RTK-")) {
 		return false
 	}
 	for _, r := range string(data) {
@@ -303,7 +303,7 @@ func snapshotRemember(key string, stdout, stderr []byte, code int) (bool, error)
 					continue
 				}
 				if info, err := os.Lstat(filepath.Join(dir, stream.id+".gz")); err == nil && !info.Mode().IsRegular() {
-					return errors.New("RTK snapshot entry is not a regular file")
+					return errors.New("Lodecut snapshot entry is not a regular file")
 				}
 				if err := keepNative(stream.data, stream.id); err != nil {
 					return err
@@ -312,7 +312,7 @@ func snapshotRemember(key string, stdout, stderr []byte, code int) (bool, error)
 		}
 		now = time.Now()
 		if !snapshotExact(dir, next.Stdout, stdout, now) || !snapshotExact(dir, next.Stderr, stderr, now) {
-			return errors.New("RTK snapshot recovery verification failed")
+			return errors.New("Lodecut snapshot recovery verification failed")
 		}
 		for _, id := range []string{next.Stdout, next.Stderr} {
 			if id != "" {
@@ -402,7 +402,7 @@ func runSnapshotCommand(scope string, cmd *exec.Cmd, out, errOut io.Writer) int 
 
 func runSnapshotCommandObserved(scope, receipt string, cmd *exec.Cmd, out, errOut io.Writer) int {
 	key, err := snapshotKey(scope, cmd)
-	if err != nil || recallDisabled() || os.Getenv("CODEX_RTK_DISABLE") == "1" {
+	if err != nil || recallDisabled() || os.Getenv("LODECUT_DISABLE") == "1" {
 		cmd.Stdout, cmd.Stderr = out, errOut
 		code := status(cmd.Run())
 		observeCompletion(receipt, "Repeat", code, 0, 0, 0, 0, false)
