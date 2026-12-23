@@ -387,7 +387,21 @@ func savedFiles(wanted func(savedOutput) bool) (files []savedFile, other int, er
 // folder is a command of its own, recall-everywhere, so that a permission rule
 // for recall in one project does not open the outputs of all others.
 func recallAll(args []string, everywhere bool) ([]byte, error) {
-	const usage = "use recall --all, recall --all --grep REGEX [--context N] or recall --all --find TEXT, or recall-everywhere in place of recall --all"
+	const usage = "use recall --all, recall --all --grep REGEX [--context N], recall --all --find TEXT, or recall --all --about WORDS; recall-everywhere may replace recall --all"
+	if len(args) == 2 && args[0] == "--about" {
+		if len(args[1]) == 0 || len(args[1]) > 256 || len(aboutTerms(args[1])) == 0 {
+			return nil, errors.New(usage)
+		}
+		files, other, err := savedFiles(func(output savedOutput) bool { return everywhere || savedNear(output.Folder) })
+		if err != nil {
+			return nil, err
+		}
+		out := aboutSaved(files, args[1], time.Now())
+		if other > 0 {
+			out = fmt.Appendf(out, "[%d other or unsupported outputs not searched]\n", other)
+		}
+		return out, nil
+	}
 	var match func([]byte) bool
 	context, contextSet := 0, false
 	for i := 0; i < len(args); i += 2 {
