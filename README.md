@@ -45,6 +45,19 @@ It adds its hooks to `~/.claude/settings.json` and its own folder, `~/.claude/rt
 
 `recall --all --grep REGEX` searches every kept output of the current folder at once. After Codex or Claude Code compacts a conversation, a short note names the outputs that can still be read.
 
+## Gemini CLI, Qwen Code, GitHub Copilot and OpenCode
+
+~~~powershell
+./src/rtk-codex.exe agent install gemini      # or qwen, copilot, opencode
+./src/rtk-codex.exe agent uninstall gemini
+~~~
+
+These agents let a hook replace a result after the command has ended, so the command itself is never changed. The installer adds one hook to the agent's own settings, puts the program in `~/.rtk-codex`, and refuses files it cannot edit safely. [What each agent supports](docs/FEATURES.md#agents).
+
+## Any command
+
+Results are also shortened by what they are, whatever command printed them: JSON becomes a table without losing a value, search results name each file once, a log becomes its patterns plus every unusual line, and a result that was printed a moment ago becomes one note. Source code and diffs stay whole. [How this works](docs/FEATURES.md#any-command).
+
 ## Recovery
 
 Follow the executable path and hash shown with the output. Prefer a narrow query to fetching everything:

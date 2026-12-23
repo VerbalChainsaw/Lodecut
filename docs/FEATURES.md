@@ -83,8 +83,40 @@ Limits:
 
 - A test that leaves a server running holds the pipe, and the shell waits for it. RTK says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
 - In PowerShell the folder of the installation must have no spaces, and lines from stderr can move a little relative to stdout.
-- Results over 30,000 characters that did not go through the pipe are left alone, because Claude Code already replaces them with a preview and a file.
+- Cursor and Grok Build load Claude Code's hooks by themselves. RTK does not change commands there.
 - `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are left alone, since their exit status may not be that of the tests.
+
+## Any command
+
+After a command has ended, its result is shortened by what it contains, not by the command's name. This applies in every supported agent. In Codex it covers the commands that RTK did not wrap before they ran.
+
+| Result | What the model gets |
+|---|---|
+| JSON or one JSON object per line | The same values in a shorter layout. Objects with the same fields become rows, and a field with one value in every row is named once |
+| Search results | Each file name once, with its lines below |
+| A log: most lines have a time or a level | One line per pattern with its count and ranges. Lines that fit no pattern, problems and the last two lines are shown with their number. A number after a word like `exit`, `code`, `status` or `failed` is never summed up into a range |
+| Exactly the result this command printed up to 30 minutes ago | One note. Whoever runs the command once more gets the text. The memory of what was shown ends when the conversation is compacted. Not used for subagents or Gemini CLI |
+| Too large for the agent, which would show a preview | A log view, an outline of the JSON, or the first and last lines with the ones that mention a problem and the matches per file |
+| Source code, diffs, tables and all other text | Unchanged |
+
+A result is left alone when it is under 2,000 characters, when the shorter form saves less than 15%, when the command already picks lines (`grep`, `jq`, `awk` and similar, for logs), after `# raw`, and when the command or the result looks like it holds a secret.
+
+`recall ID --about "WORDS"` finds the lines closest to a few words, for when the exact text is not known. Rare words count more than common ones, `checkoutError` also matches `checkout error`, and simple endings are ignored.
+
+## Agents
+
+| Agent | Tests, builds, linters | Any command | Checked with the real program |
+|---|---|---|---|
+| Claude Code | passing and failing runs | successful commands | 2.1.357, Linux |
+| Codex | passing and failing runs, Windows | all commands. Codex does not tell a hook the exit status, and the view says so | 0.180.0, Linux |
+| Gemini CLI | passing and failing runs | all commands | 0.74.1, Linux |
+| Qwen Code | passing runs. A hook cannot replace a failing result | successful commands | 0.31.0, Linux |
+| GitHub Copilot CLI | passing and failing runs | all commands | 1.0.129, Linux |
+| Copilot in VS Code and the Copilot app | as the CLI, according to GitHub's documentation | same | not checked |
+| OpenCode | passing and failing runs | all commands | 1.19.6, Linux |
+| Cursor | not supported: its hooks can change a command, but not replace what a shell command printed | | |
+
+These checks used a local stand-in for the model. They show that each agent runs the hook and passes on the shorter text.
 
 ## Search and the note after compaction
 

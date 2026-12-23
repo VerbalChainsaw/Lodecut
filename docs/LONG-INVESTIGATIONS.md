@@ -42,9 +42,26 @@ First runs shrink by 33%, repeated passing runs by 81%, runs with a bug by about
 | dotnet test | 2,903 | 2,010 | 31% |
 | make | 876 | 898 | -3% |
 
-Short results cannot shrink. In Claude Code all runs together shrink by 58%: passing runs by 69% and failing runs by 52%. Before failing runs went through a pipe, all runs together shrank by 28%.
+Short results cannot shrink. In Claude Code all runs together shrink by 59%: passing runs by 69% and failing runs by 52%. Before failing runs went through a pipe, all runs together shrank by 28%.
 
 Limits: the project is made up, with 12 test files and 72 tests per language, and the tools ran on Linux. Results were counted in full, although an agent may clip very long ones. Current Jest and Vitest versions detect a coding agent and then print only totals for passing tests. They were recorded without that.
+
+## Compared with context-mode
+
+[context-mode](https://github.com/mksglu/context-mode) 2.2.24 stores large results in an index and gives the model the best matching parts. We ran both on the same results in December 2026, on Linux, and counted what reaches the model (o200k tokens). Both change with time, so repeat this before relying on it.
+
+| Work | Plain | RTK | context-mode |
+|---|---:|---:|---:|
+| 376 test, build and lint runs | 267,095 | 110,521 (59% less) | 217,055 (19% less) |
+| Of these, the failing runs | 161,913 | 77,950 (52% less) | 161,913 (unchanged) |
+| Finding one fact in 10 larger results, all replies counted | 41,579 | 32,741, found 10 of 10 | 25,702, found 8 of 10 |
+| Tool descriptions per session in Claude Code | | 0 | 2,081 |
+
+RTK is better at repeated and failing test runs, at logs (the error is in the first reply, without a second call) and where the whole text is needed: reading a source file completely took 3,613 tokens with RTK and 3,973 with context-mode.
+
+context-mode is better at finding one fact in a medium-sized text: 332 tokens against 1,904 for a part of a source file, 126 against 1,210 for a README, 386 against 2,825 for a JSON file. RTK leaves source code and prose whole on purpose, because a model that is about to edit a file needs all of it. RTK needed a second call, `recall --about`, for two of the ten facts. context-mode did not show two of them within three calls.
+
+The jobs replay recorded results with fixed questions. They do not show how a model behaves with either tool over a long session.
 
 ## When to reach for it
 
