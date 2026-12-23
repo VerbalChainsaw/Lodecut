@@ -1,6 +1,6 @@
 ---
 name: rtk-output
-description: Automatic native Windows Codex terminal compression, lossless repetition and template views, and narrow exact recovery. Use on build/test logs and Git history.
+description: "Recover omitted exact terminal output or compressed log evidence with RTK handles; use lossless views for repetitive search, build and test logs. Applies to native Windows Codex with the installed RTK adapter."
 ---
 
 Run supported PowerShell commands normally. The trusted native hook preserves distinct diagnostics, exact repeated-record counts and ordered progress fields. Git history may show a reversible author dictionary; status and diff retain their original text. Use the tool working directory and avoid double wrapping. Append # raw for machine consumers, private logs or exact original presentation.
