@@ -24,11 +24,12 @@ var opencodePlugin string
 const agentFileMark = "Lodecut"
 
 type agentTarget struct {
-	label string
-	home  func(user string) string // must exist, or the agent is not there
-	file  string                   // below home
-	hooks func(exe string) []hookGroup
-	text  func(exe string) []byte // instead of hooks: the whole file
+	label     string
+	home      func(user string) string // must exist, or the agent is not there
+	file      string                   // below home
+	hooks     func(exe string) []hookGroup
+	text      func(exe string) []byte // instead of hooks: the whole file
+	priorText func(exe string) []byte // exact previous owned file, where format changed
 }
 
 func homeFrom(variable, folder string) func(string) string {
@@ -56,6 +57,23 @@ func geminiCommand(exe string) string {
 	return "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' agent-hook gemini"
 }
 
+func copilotConfig(exe string, failure bool) []byte {
+	hook := []any{struct {
+		Type    string   `json:"type"`
+		Exec    string   `json:"exec"`
+		Args    []string `json:"args"`
+		Timeout int      `json:"timeoutSec"`
+		Comment string   `json:"comment"`
+	}{"command", exe, []string{"agent-hook", "copilot"}, 10, "Added by " + agentFileMark}}
+	events := map[string]any{"postToolUse": hook, "preCompact": hook}
+	if failure {
+		events["postToolUseFailure"] = hook
+	}
+	var out bytes.Buffer
+	_ = json.Indent(&out, encodeRaw(map[string]any{"version": 1, "hooks": events}), "", "  ")
+	return append(out.Bytes(), '\n')
+}
+
 var agentTargets = map[string]*agentTarget{
 	"gemini": {label: "Gemini CLI", home: homeFrom("", ".gemini"), file: "settings.json", hooks: func(exe string) []hookGroup {
 		hook := execHook{Type: "command", Command: geminiCommand(exe), Name: agentFileMark, Timeout: 10000}
@@ -65,18 +83,7 @@ var agentTargets = map[string]*agentTarget{
 		hook := execHook{Type: "command", Command: exe, Args: []string{"agent-hook", "qwen"}, Name: agentFileMark, Timeout: 10}
 		return []hookGroup{{"PostToolUse", "^run_shell_command$", hook}, {"PostToolUseFailure", "^run_shell_command$", hook}, {"SessionStart", "compact", hook}}
 	}},
-	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/lodecut.json", text: func(exe string) []byte {
-		hook := []any{struct {
-			Type    string   `json:"type"`
-			Exec    string   `json:"exec"`
-			Args    []string `json:"args"`
-			Timeout int      `json:"timeoutSec"`
-			Comment string   `json:"comment"`
-		}{"command", exe, []string{"agent-hook", "copilot"}, 10, "Added by " + agentFileMark}}
-		var out bytes.Buffer
-		_ = json.Indent(&out, encodeRaw(map[string]any{"version": 1, "hooks": map[string]any{"postToolUse": hook, "preCompact": hook}}), "", "  ")
-		return append(out.Bytes(), '\n')
-	}},
+	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/lodecut.json", text: func(exe string) []byte { return copilotConfig(exe, true) }, priorText: func(exe string) []byte { return copilotConfig(exe, false) }},
 	"opencode": {label: "OpenCode", home: func(user string) string {
 		return filepath.Join(homeFrom("XDG_CONFIG_HOME", ".config")(user), "opencode")
 	}, file: "plugins/lodecut.js", text: func(exe string) []byte {
@@ -100,22 +107,40 @@ func agentSetup(name string, install bool, out, errOut io.Writer) int {
 
 // The agents share one program and one record of who uses it.
 func agentSetupIn(user, name string, install bool) (message string, err error) {
+	if _, err = agentSetupAlone(user, name, install, true, false); err != nil {
+		return "", err
+	}
 	err = oneInstall(user, install, func() error {
 		var failed error
-		message, failed = agentSetupAlone(user, name, install)
+		message, failed = agentSetupAlone(user, name, install, false, false)
 		return failed
 	})
 	return message, err
 }
 
-func agentSetupAlone(user, name string, install bool) (string, error) {
+func agentSetupAlone(user, name string, install, preview, allowInit bool) (string, error) {
 	agent := agentTargets[name]
-	home := agent.home(user)
-	if info, err := os.Stat(home); install && (err != nil || !info.IsDir()) {
+	home, err := filepath.Abs(agent.home(user))
+	if err != nil {
+		return "", err
+	}
+	if err := validateNativeStatePath(user); err != nil {
+		return "", err
+	}
+	if err := validateNativeStatePath(home); err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(home); install && (err != nil || !info.IsDir()) && !(allowInit && os.IsNotExist(err)) {
 		return "", fmt.Errorf("%s was not found (no folder %s)", agent.label, home)
 	}
 	folder, path := filepath.Join(user, agentFolder), filepath.Join(home, filepath.FromSlash(agent.file))
 	target, record := filepath.Join(folder, programName()), filepath.Join(folder, ".lodecut-install.json")
+	if err := checkConfigDirs(user, folder); err != nil {
+		return "", err
+	}
+	if err := checkConfigDirs(home, filepath.Dir(path)); err != nil {
+		return "", err
+	}
 	digest := func(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 	var owned struct {
 		Version int      `json:"version"`
@@ -134,7 +159,7 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	if recorded != nil {
 		err = json.Unmarshal(recorded, &owned)
 	}
-	if current != nil && (recorded == nil || err != nil || owned.Version != 1 || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
+	if recorded != nil && (err != nil || owned.Version != 1) || current != nil && (recorded == nil || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
 		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", target)
 	}
 	before, err := readRegular(path)
@@ -144,14 +169,23 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	base := before
 	var old rtkInstall
 	oldFile := ""
+	var oldBytes []byte
 	if install {
 		if old, err = readRtkInstall(filepath.Join(user, rtkAgentFolder)); err != nil {
 			return "", err
 		}
 		if agent.text != nil {
 			oldFile = filepath.Join(home, filepath.FromSlash(strings.Replace(agent.file, "lodecut", "rtk-codex", 1)))
-			if text, err := readRegular(oldFile); err != nil || !bytes.Contains(text, []byte("Added by "+rtkName)) {
+			var readErr error
+			oldBytes, readErr = readRegular(oldFile)
+			if readErr != nil {
+				return "", readErr
+			}
+			if !bytes.Contains(oldBytes, []byte("Added by "+rtkName)) {
 				oldFile = ""
+			}
+			if oldFile != "" && strings.HasSuffix(oldFile, ".json") && !json.Valid(oldBytes) {
+				return "", fmt.Errorf("%s is not valid JSON; leave it untouched", oldFile)
 			}
 		} else if without, err := agent.edit(before, path, filepath.Join(old.folder, rtkProgram), false); err != nil {
 			return "", err
@@ -163,6 +197,22 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if after == nil && !bytes.Equal(base, before) {
+		after = base
+	}
+	if after != nil {
+		if err := validateConfigBackup(home, path, before); err != nil {
+			return "", err
+		}
+	}
+	if oldFile != "" {
+		if err := validateConfigBackup(home, oldFile, oldBytes); err != nil {
+			return "", err
+		}
+	}
+	if preview {
+		return setupPlanMessage(agent.label, path, target, after != nil || oldFile != "", install), nil
+	}
 	save := func() error {
 		if after == nil {
 			return nil
@@ -172,15 +222,9 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 		} else if !bytes.Equal(latest, before) {
 			return fmt.Errorf("%s changed during the installation. Try again", path)
 		}
-		if len(after) == 0 {
-			return os.Remove(path)
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			return err
-		}
-		return replaceFile(path, after, 0600)
+		return replaceConfig(home, path, before, after)
 	}
-	write := func() error { return replaceFile(record, encodeRaw(owned), 0600) }
+	write := func() error { return replaceIfChanged(record, encodeRaw(owned), 0600) }
 	if !install {
 		// The hook goes first, so it never points at a missing program.
 		if err := save(); err != nil {
@@ -217,9 +261,12 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 		return "", fmt.Errorf("%s is not a regular folder", folder)
 	}
 	sweepOldPrograms(folder)
-	owned.Version, owned.SHA256, owned.Before = 1, digest(program), ""
-	if current != nil {
-		owned.Before = digest(current)
+	owned.Version, owned.SHA256 = 1, digest(program)
+	if !bytes.Equal(current, program) {
+		owned.Before = ""
+		if current != nil {
+			owned.Before = digest(current)
+		}
 	}
 	if !slices.Contains(owned.Agents, name) {
 		owned.Agents = append(owned.Agents, name)
@@ -237,7 +284,7 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 	}
 	note := ""
 	if oldFile != "" {
-		if err := os.Remove(oldFile); err != nil {
+		if err := replaceConfig(home, oldFile, oldBytes, []byte{}); err != nil {
 			return "", err
 		}
 	}
@@ -258,7 +305,7 @@ func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([
 	if agent.text != nil {
 		ours := agent.text(exe)
 		switch {
-		case before != nil && !bytes.Contains(before, []byte("Added by "+agentFileMark)):
+		case before != nil && !bytes.Equal(before, ours) && (agent.priorText == nil || !bytes.Equal(before, agent.priorText(exe))):
 			return nil, fmt.Errorf("%s belongs to something else. Move it away first", path)
 		case !install && before == nil, install && bytes.Equal(before, ours):
 			return nil, nil
@@ -268,7 +315,7 @@ func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([
 		return ours, nil
 	}
 	raw := bytes.TrimSpace(bytes.TrimPrefix(before, []byte{0xef, 0xbb, 0xbf}))
-	if len(raw) == 0 {
+	if before == nil {
 		raw = []byte("{}")
 	}
 	settings, err := readMembers(raw)

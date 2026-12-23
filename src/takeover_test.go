@@ -52,7 +52,7 @@ func TestSetupReplacesRTKForClaude(t *testing.T) {
 		t.Fatalf("%q %v", message, err)
 	}
 	text := readText(settings)
-	if strings.Contains(text, "rtk") || strings.Count(text, `"claude-hook"`) != len(claudeEvents) || strings.Count(text, "set -o pipefail") != 1 ||
+	if strings.Contains(text, "rtk") || strings.Count(text, `"claude-hook"`) != len(claudeEvents) || strings.Count(text, "set -o pipefail") != 0 ||
 		!strings.Contains(text, "theirs") || !strings.Contains(text, "Bash(git status)") || !strings.Contains(text, `"model": "opus"`) {
 		t.Fatalf("settings after the upgrade:\n%s", text)
 	}

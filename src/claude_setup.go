@@ -32,11 +32,16 @@ func readMembers(raw []byte) ([]jsonMember, error) {
 		return nil, errors.New("expected a JSON object")
 	}
 	var members []jsonMember
+	seen := make(map[string]bool)
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
 			return nil, err
 		}
+		if seen[key.(string)] {
+			return nil, fmt.Errorf("duplicate member %q", key)
+		}
+		seen[key.(string)] = true
 		var value json.RawMessage
 		if err := decoder.Decode(&value); err != nil {
 			return nil, err
@@ -158,6 +163,9 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 	for _, add := range ours {
 		var groups, kept []json.RawMessage
 		if value := getMember(events, add.event); value != nil {
+			if !bytes.HasPrefix(bytes.TrimSpace(value), []byte("[")) {
+				return nil, false, fmt.Errorf("%s must be an array", add.event)
+			}
 			if err := json.Unmarshal(value, &groups); err != nil {
 				return nil, false, fmt.Errorf("%s: %w", add.event, err)
 			}
@@ -169,7 +177,11 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 				return nil, false, fmt.Errorf("%s: %w", add.event, err)
 			}
 			var hooks, others []json.RawMessage
-			if err := json.Unmarshal(getMember(members, "hooks"), &hooks); err != nil {
+			value := getMember(members, "hooks")
+			if !bytes.HasPrefix(bytes.TrimSpace(value), []byte("[")) {
+				return nil, false, fmt.Errorf("%s hooks must be an array", add.event)
+			}
+			if err := json.Unmarshal(value, &hooks); err != nil {
 				return nil, false, fmt.Errorf("%s: %w", add.event, err)
 			}
 			for _, hook := range hooks {
@@ -210,8 +222,9 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 // The caller names the rules to add or remove and gets those that changed: a
 // rule that the user had before must stay after an uninstall.
 func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([]byte, []string, error) {
+	missingFile := raw == nil
 	raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
-	if len(raw) == 0 {
+	if missingFile {
 		raw = []byte("{}")
 	}
 	settings, err := readMembers(raw)
@@ -245,6 +258,9 @@ func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([
 	}
 	var allow, allowed []json.RawMessage
 	if value := getMember(permissions, "allow"); value != nil {
+		if !bytes.HasPrefix(bytes.TrimSpace(value), []byte("[")) {
+			return nil, nil, errors.New("settings.json permissions allow must be an array")
+		}
 		if err := json.Unmarshal(value, &allow); err != nil {
 			return nil, nil, fmt.Errorf("settings.json permissions: %w", err)
 		}
@@ -270,7 +286,8 @@ func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([
 			moved = append(moved, rule)
 		}
 	}
-	if len(allowed) != len(allow) {
+	permissionChanged := len(allowed) != len(allow)
+	if permissionChanged {
 		changed = true
 		if len(allowed) > 0 {
 			permissions = setMember(permissions, "allow", encodeRaw(allowed))
@@ -288,7 +305,11 @@ func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([
 			settings = setMember(settings, key, nil)
 		}
 	}
-	put("permissions", permissions)
+	// Preserve the permission object's existence and bytes unless a known
+	// owned historical allow entry actually changes.
+	if permissionChanged {
+		put("permissions", permissions)
+	}
 	put("hooks", events)
 	var out bytes.Buffer
 	if err := json.Indent(&out, writeMembers(settings), "", "  "); err != nil {
@@ -343,13 +364,16 @@ const oldProgram = "lodecut-old-"
 
 var deleteFile, renameFile = os.Remove, os.Rename
 
-func moveAside(path string) error {
+func moveAsideTo(path string) (string, error) {
 	name := fmt.Sprintf("%s%d-%d.exe", oldProgram, os.Getpid(), time.Now().UnixNano())
-	if err := renameFile(path, filepath.Join(os.TempDir(), name)); err == nil {
-		return nil
+	for _, dir := range []string{os.TempDir(), filepath.Dir(path)} {
+		if to := filepath.Join(dir, name); renameFile(path, to) == nil {
+			return to, nil
+		}
 	}
-	return renameFile(path, filepath.Join(filepath.Dir(path), name)) // another drive
+	return "", fmt.Errorf("could not move running program %s", path)
 }
+func moveAside(path string) error { _, err := moveAsideTo(path); return err }
 
 func sweepOldPrograms(folder string) {
 	for _, place := range []string{os.TempDir(), folder} {
@@ -375,10 +399,21 @@ func replaceProgram(path string, data []byte) error {
 	if err == nil {
 		return nil
 	}
-	if _, missing := os.Lstat(path); missing != nil || moveAside(path) != nil {
+	if _, missing := os.Lstat(path); missing != nil {
 		return err
 	}
-	return replaceFile(path, data, 0700)
+	aside, moveErr := moveAsideTo(path)
+	if moveErr != nil {
+		return err
+	}
+	if err = replaceFile(path, data, 0700); err != nil {
+		if _, statErr := os.Lstat(path); os.IsNotExist(statErr) {
+			if restoreErr := renameFile(aside, path); restoreErr != nil {
+				return errors.Join(err, fmt.Errorf("prior executable retained at %s: %w", aside, restoreErr))
+			}
+		}
+	}
+	return err
 }
 
 func claudeSetup(install bool, out, errOut io.Writer) int {
@@ -404,9 +439,12 @@ func claudeSetupIn(home string, install bool) (message string, err error) {
 	if home, err = filepath.Abs(home); err != nil {
 		return "", err
 	}
+	if _, err = claudeSetupAlone(home, install, true); err != nil {
+		return "", err
+	}
 	err = oneInstall(home, install, func() error {
 		var failed error
-		message, failed = claudeSetupAlone(home, install)
+		message, failed = claudeSetupAlone(home, install, false)
 		return failed
 	})
 	return message, err
@@ -414,6 +452,12 @@ func claudeSetupIn(home string, install bool) (message string, err error) {
 
 // Two installations at once would undo parts of each other.
 func oneInstall(folder string, install bool, action func() error) error {
+	if err := validateNativeStatePath(folder); err != nil {
+		return err
+	}
+	if err := checkConfigDirs(folder, folder); err != nil {
+		return err
+	}
 	if install {
 		if err := os.MkdirAll(folder, 0700); err != nil {
 			return err
@@ -429,7 +473,7 @@ func oneInstall(folder string, install bool, action func() error) error {
 	return err
 }
 
-func claudeSetupAlone(home string, install bool) (string, error) {
+func claudeSetupAlone(home string, install, preview bool) (string, error) {
 	folder := filepath.Join(home, "lodecut-output")
 	target, record := filepath.Join(folder, programName()), filepath.Join(folder, ".lodecut-install.json")
 	if runtime.GOOS != "windows" {
@@ -439,6 +483,12 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 	}
 	script := filepath.Join(folder, claudeViewName)
 	settingsPath := filepath.Join(home, "settings.json")
+	if err := validateNativeStatePath(home); err != nil {
+		return "", err
+	}
+	if err := checkConfigDirs(home, folder); err != nil {
+		return "", err
+	}
 	settings, err := readRegular(settingsPath)
 	if err != nil {
 		return "", err
@@ -462,19 +512,14 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 	if recorded != nil {
 		err = json.Unmarshal(recorded, &owned)
 	}
-	if current != nil && (recorded == nil || err != nil || owned.Version != 1 || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
+	if recorded != nil && (err != nil || owned.Version != 1) || current != nil && (recorded == nil || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
 		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", target)
 	}
-	rules := claudeRules(folder)
+	// Never grant permissions automatically. Preserve the user's allow/ask/deny
+	// rules; on removal only remove allow entries an old receipt proves we added.
+	var rules []string
 	if !install {
-		// Without the record, which was in the folder, at least the rules that
-		// name our own path go.
 		rules = slices.Clone(owned.Rules)
-		for _, rule := range claudeRules(folder) {
-			if strings.Contains(rule, filepath.ToSlash(folder)) && !slices.Contains(rules, rule) {
-				rules = append(rules, rule)
-			}
-		}
 	}
 	base := settings
 	var old rtkInstall
@@ -483,11 +528,6 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 			return "", err
 		}
 		gone := slices.Clone(old.Rules)
-		for _, rule := range claudeRulesOf(old.folder, rtkProgram) {
-			if strings.Contains(rule, filepath.ToSlash(old.folder)) && !slices.Contains(gone, rule) {
-				gone = append(gone, rule)
-			}
-		}
 		without, _, err := editClaudeSettings(settings, filepath.Join(old.folder, rtkProgram), gone, false)
 		if err != nil {
 			return "", err
@@ -500,12 +540,23 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if edited == nil && !bytes.Equal(base, settings) {
+		edited = base
+	}
 	oldScript, err := readRegular(script)
 	if err != nil {
 		return "", err
 	}
 	if oldScript != nil && owned.Script != digest(oldScript) && !bytes.Equal(oldScript, claudeViewScript) {
 		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", script)
+	}
+	if edited != nil {
+		if err := validateConfigBackup(home, settingsPath, settings); err != nil {
+			return "", err
+		}
+	}
+	if preview {
+		return setupPlanMessage("Claude Code", settingsPath, target, edited != nil, install), nil
 	}
 	saveSettings := func() error {
 		if edited == nil {
@@ -518,7 +569,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 		if !bytes.Equal(latest, settings) {
 			return errors.New("settings.json changed during the installation. Try again")
 		}
-		return replaceFile(settingsPath, edited, 0600)
+		return replaceConfig(home, settingsPath, settings, edited)
 	}
 	if !install {
 		// The hook goes first, so it never points at a missing program.
@@ -552,9 +603,12 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 		return "", fmt.Errorf("%s is not a regular folder", folder)
 	}
 	sweepOldPrograms(folder)
-	owned.Version, owned.SHA256, owned.Before, owned.Script = 1, digest(program), "", digest(claudeViewScript)
-	if current != nil {
-		owned.Before = digest(current)
+	owned.Version, owned.SHA256, owned.Script = 1, digest(program), digest(claudeViewScript)
+	if !bytes.Equal(current, program) {
+		owned.Before = ""
+		if current != nil {
+			owned.Before = digest(current)
+		}
 	}
 	for _, rule := range added {
 		if !slices.Contains(owned.Rules, rule) {
@@ -566,7 +620,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 			return "", err
 		}
 	}
-	if err := replaceFile(record, encodeRaw(owned), 0600); err != nil {
+	if err := replaceIfChanged(record, encodeRaw(owned), 0600); err != nil {
 		return "", err
 	}
 	if !bytes.Equal(current, program) {
@@ -583,5 +637,5 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 		}
 		return "", err
 	}
-	return "Lodecut installed for Claude Code in " + folder + "." + old.finish(folder) + " Start a new session to use it.", nil
+	return "Lodecut installed for Claude Code in " + folder + "." + old.finish(folder) + " Review host hook and permission prompts, then start a new session to use it.", nil
 }

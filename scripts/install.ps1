@@ -3,7 +3,8 @@
 param(
     [string]$CodexHome = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }),
     [switch]$Uninstall,
-    [switch]$AdoptExisting
+    [switch]$AdoptExisting,
+    [switch]$Plan
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,10 @@ $destinationRoot = [IO.Path]::GetFullPath($CodexHome)
 $skillsRoot = Join-Path $destinationRoot 'skills'
 $target = Join-Path $skillsRoot 'lodecut-output'
 $hookPath = Join-Path $destinationRoot 'hooks.json'
+$backupDir = Join-Path $destinationRoot '.lodecut-backups'
+$backupPath = Join-Path $backupDir 'hooks.json'
+$volume = [IO.Path]::GetPathRoot($destinationRoot)
+if ($volume -notmatch '^[A-Za-z]:\\$' -or [IO.DriveInfo]::new($volume).DriveType -in 'Network','Unknown','NoRootDirectory') { throw 'CodexHome must be on a native local Windows volume, not a shared WSL/network profile.' }
 $lockKey = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($destinationRoot.TrimEnd([char]92).ToUpperInvariant())))
 $installerLock = [Threading.Mutex]::new($false,"Local\Lodecut-Install-$lockKey")
 $locked = $false
@@ -150,8 +155,8 @@ function Convert-OldHooks($Hooks, [string]$OldCommand, [string]$NewCommand, [str
     return $converted
 }
 
-foreach ($dir in @($destinationRoot,$skillsRoot,$target,$oldTarget)) { Assert-RegularPath $dir $true }
-foreach ($file in @($hookPath,$manifestPath,$oldManifestPath) + @($knownFiles.ForEach({ Join-Path $target $_ })) + @($oldFiles.ForEach({ Join-Path $oldTarget $_ }))) {
+foreach ($dir in @($destinationRoot,$skillsRoot,$target,$oldTarget,$backupDir)) { Assert-RegularPath $dir $true }
+foreach ($file in @($hookPath,$backupPath,$manifestPath,$oldManifestPath) + @($knownFiles.ForEach({ Join-Path $target $_ })) + @($oldFiles.ForEach({ Join-Path $oldTarget $_ }))) {
     Assert-RegularPath $file $false
 }
 
@@ -311,6 +316,13 @@ else {
     }
 }
 
+if ($Plan) {
+    $operation = if ($Uninstall) { 'remove owned runtime and hooks, retaining saved output' } else { 'install/upgrade managed runtime and hooks' }
+    $configAction = if ($hookChanged) { "update $hookPath (one previous copy at $backupPath if it exists)" } else { "keep $hookPath unchanged" }
+    Write-Output "Codex: $operation at $target; $configAction"
+    return
+}
+
 # Write into temporary files next to their destinations, then atomically publish each.
 # Commit hooks last so a new hook cannot start before its runtime is present.
 $utf8 = [Text.UTF8Encoding]::new($false)
@@ -387,24 +399,13 @@ try {
             Write-Atomic $file ([IO.File]::ReadAllBytes($inputFile))
             $changedPaths.Add($file)
         }
-        Save-Original $manifestPath
-        Write-Atomic $manifestPath ($utf8.GetBytes(([ordered]@{version=1;files=$newFiles} | ConvertTo-Json -Depth 10)))
-        $changedPaths.Add($manifestPath)
-    }
-    if ($Uninstall) {
-        foreach ($name in $ownedFiles.Keys) {
-            $file = Join-Path $target $name
-            if (Test-Path -LiteralPath $file) {
-                Save-Original $file
-                Remove-Installed $file
-                $written[$file] = $null
-                $changedPaths.Add($file)
-            }
+        $manifestBytes = $utf8.GetBytes(([ordered]@{version=1;files=$newFiles} | ConvertTo-Json -Depth 10))
+        $newManifestHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($manifestBytes))
+        if (!(Test-Path -LiteralPath $manifestPath) -or (Get-Sha256 $manifestPath) -ne $newManifestHash) {
+            Save-Original $manifestPath
+            Write-Atomic $manifestPath $manifestBytes
+            $changedPaths.Add($manifestPath)
         }
-        Save-Original $manifestPath
-        [IO.File]::Delete($manifestPath)
-        $written[$manifestPath] = $null
-        $changedPaths.Add($manifestPath)
     }
     if ($hookChanged) {
         $temporary = "$hookPath.new-$([guid]::NewGuid().ToString('N'))"
@@ -412,6 +413,11 @@ try {
         $replacement = $utf8.GetBytes(((ConvertTo-ExactJson $hookConfig) + "`n"))
         [IO.File]::WriteAllBytes($temporary,$replacement)
         Assert-HooksUnchanged
+        if ($null -ne $originalHookHash) {
+            [IO.Directory]::CreateDirectory($backupDir) | Out-Null
+            Write-Atomic $backupPath ([byte[]]$originalHooks)
+            Assert-HooksUnchanged
+        }
         $hookWriteMayHaveCommitted = $true
         if ($null -eq $originalHookHash) {
             # Do not overwrite a file created by another editor in the meantime.
@@ -430,6 +436,21 @@ try {
             }
             $tempFiles.Add($displaced)
         }
+    }
+    if ($Uninstall) {
+        foreach ($name in $ownedFiles.Keys) {
+            $file = Join-Path $target $name
+            if (Test-Path -LiteralPath $file) {
+                Save-Original $file
+                Remove-Installed $file
+                $written[$file] = $null
+                $changedPaths.Add($file)
+            }
+        }
+        Save-Original $manifestPath
+        [IO.File]::Delete($manifestPath)
+        $written[$manifestPath] = $null
+        $changedPaths.Add($manifestPath)
     }
 } catch {
     $failure = $_
