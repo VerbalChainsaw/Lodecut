@@ -770,7 +770,7 @@ type rerunBaseline struct {
 
 func rerunLoad(key, passKey string) rerunBaseline {
 	var base rerunBaseline
-	root := filepath.Join(recallDir(), "entries")
+	root := filepath.Join(storeDir(), "entries")
 	if info, err := os.Lstat(filepath.Join(root, snapshotIndexName)); err != nil || !info.Mode().IsRegular() {
 		return base
 	}
@@ -823,7 +823,7 @@ func rerunRemember(key, passKey string, known bool, raw []byte, code int, comple
 	entry := snapshotEntry{Exit: code, Time: time.Now().UnixNano()}
 	if storable && enough {
 		entry.Stdout = nativeID(raw)
-		storable = publishNative(raw, entry.Stdout) == nil
+		storable = keepNative(raw, entry.Stdout) == nil
 	}
 	dir, err := entriesDir()
 	if err != nil {

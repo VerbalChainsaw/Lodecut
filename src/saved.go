@@ -260,6 +260,7 @@ func age(d time.Duration) string {
 type savedFile struct {
 	id     string
 	output savedOutput
+	dir    string
 }
 
 // Whether a folder belongs to the one this program was started in: the same,
@@ -278,15 +279,9 @@ func savedNear(folder string) bool {
 
 // The stored outputs that one of the wanted origins produced, the newest
 // first. The rest are only counted.
-func savedFiles(wanted func(savedOutput) bool) (files []savedFile, dir string, other int, err error) {
-	dir, err = entriesDir()
-	if err != nil {
-		return nil, "", 0, err
-	}
-	err = withRecallLock(dir, func() error {
-		if err := makeRoom(dir, "", 0, 0); err != nil {
-			return err
-		}
+func savedFiles(wanted func(savedOutput) bool) (files []savedFile, other int, err error) {
+	known := map[string]bool{}
+	read := func(dir string) error {
 		entries, err := listEntries(dir)
 		if err != nil {
 			return err
@@ -298,6 +293,10 @@ func savedFiles(wanted func(savedOutput) bool) (files []savedFile, dir string, o
 				other++
 				continue
 			}
+			if known[id] {
+				continue // in both stores
+			}
+			known[id] = true
 			origins := index.Outputs[id]
 			if len(origins) == 0 {
 				origins = []savedOutput{{Time: entries[i].mtime.UnixNano()}}
@@ -305,7 +304,7 @@ func savedFiles(wanted func(savedOutput) bool) (files []savedFile, dir string, o
 			found := false
 			for at := len(origins) - 1; at >= 0 && !found; at-- {
 				if found = wanted(origins[at]); found {
-					files = append(files, savedFile{id, origins[at]})
+					files = append(files, savedFile{id, origins[at], dir})
 				}
 			}
 			if !found {
@@ -313,11 +312,25 @@ func savedFiles(wanted func(savedOutput) bool) (files []savedFile, dir string, o
 			}
 		}
 		return nil
+	}
+	dir, err := entriesDir()
+	if err != nil {
+		return nil, 0, err
+	}
+	err = withRecallLock(dir, func() error {
+		if err := makeRoom(dir, "", 0, 0); err != nil {
+			return err
+		}
+		return read(dir)
 	})
+	// The other store may be read-only here, and its files never change.
+	if elsewhere := otherStore(); elsewhere != "" && err == nil {
+		_ = read(elsewhere)
+	}
 	slices.SortStableFunc(files, func(a, b savedFile) int {
 		return -int(min(1, max(-1, a.output.Time-b.output.Time)))
 	})
-	return files, dir, other, err
+	return files, other, err
 }
 
 // recall --all [--grep REGEX [--context N] | --find TEXT]
@@ -353,7 +366,7 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 	if contextSet && match == nil {
 		return nil, errors.New(usage)
 	}
-	files, dir, other, err := savedFiles(func(output savedOutput) bool { return everywhere || savedNear(output.Folder) })
+	files, other, err := savedFiles(func(output savedOutput) bool { return everywhere || savedNear(output.Folder) })
 	if err != nil {
 		return nil, err
 	}
@@ -390,8 +403,8 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 		}
 		searched++
 		var raw []byte
-		if err := withRecallLock(dir, func() (err error) {
-			raw, err = readNative(filepath.Join(dir, file.id+".gz"), file.id)
+		if err := withRecallLock(file.dir, func() (err error) {
+			raw, err = readNative(filepath.Join(file.dir, file.id+".gz"), file.id)
 			return err
 		}); err != nil {
 			continue
@@ -479,10 +492,10 @@ func savedReminder(session string) string {
 		return ""
 	}
 	// Nothing to remind of: do not create a store for that.
-	if _, err := os.Lstat(filepath.Join(recallDir(), "entries", savedIndexName)); err != nil {
+	if _, err := os.Lstat(filepath.Join(recallDir(), "entries", savedIndexName)); err != nil && otherStore() == "" {
 		return ""
 	}
-	files, _, _, err := savedFiles(func(output savedOutput) bool { return output.Session == hash })
+	files, _, err := savedFiles(func(output savedOutput) bool { return output.Session == hash })
 	if err != nil {
 		return ""
 	}

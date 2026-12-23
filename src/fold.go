@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -210,6 +211,16 @@ func nativeID(raw []byte) string { sum := sha256.Sum256(raw); return fmt.Sprintf
 // Publish only after writing, closing and reading back the exact recoverable
 // bytes. Native files share v1's retention lock/cap, not its SQLite format.
 func publishNative(raw []byte, id string) error {
+	if err := keepNative(raw, id); err != nil {
+		return err
+	}
+	if storeUnproven {
+		return errors.New("the RTK recall store is new and may not last")
+	}
+	return nil
+}
+
+func keepNative(raw []byte, id string) error {
 	dir, err := entriesDir()
 	if err != nil {
 		return err

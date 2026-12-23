@@ -79,6 +79,10 @@ func run(args []string) int {
 		return 0
 	}
 	switch args[0] {
+	case "terminal", "snapshot", "rerun", "filter", "git-resolved", "recall", "recall-everywhere", "recall-dir":
+		mayBeSandboxed = true
+	}
+	switch args[0] {
 	case "claude-hook":
 		if len(args) != 1 {
 			return 2
@@ -171,7 +175,7 @@ func run(args []string) int {
 		fmt.Println("RTK-Codex 1.2.1")
 		return 0
 	case "recall-dir":
-		fmt.Println(recallDir())
+		fmt.Println(storeDir())
 		return 0
 	case "prune":
 		return status(pruneNow())
