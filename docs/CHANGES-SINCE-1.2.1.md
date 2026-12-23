@@ -88,16 +88,17 @@ Five independent agents tried to break RTK and reported about 30 problems. None 
 
 ## Open
 
-1. Install in the Director's real Codex and Claude Code. He approved it on the condition that every check passes, and
-   test 5 met that. The Codex installer then refused, because the description line of the installed
-   `skills/rtk-output/SKILL.md` was edited on December 23. Nothing was changed. He was asked whether to keep that line and
-   go on. The line should also go into `src/SKILL.md`, so that the next upgrade does not lose it:
+1. On hold by the Director's word on December 23: installing in his real Codex and Claude Code, and publishing, wait
+   until this branch, Maxwell's corrections and the 1.3.0 package are one final source. Nothing of this branch is
+   installed. His Codex still runs 1.2.1.
+   The first attempt was refused before it changed anything, because the description line of the installed
+   `skills/rtk-output/SKILL.md` was edited on December 23. That line is to be kept:
    `description: "Recover omitted exact terminal output or compressed log evidence with RTK handles; use lossless views for repetitive search, build and test logs. Applies to native Windows Codex with the installed RTK adapter."`
-   After that, daily use with a real model.
 2. A release needs a new version number in `src/main.go`, `scripts/build.ps1`, `scripts/package.ps1` and `scripts/smoke-core.ps1`, updated release documents and a qualified hash.
 3. `scripts/package.ps1` names the files of the Core package. This document is not in that list yet.
-4. On the Director's PC, `Development\RTK-Codex\outputs\builds\claude-test4-corrected-20261223` holds a corrected
-   test 4 by another agent. Nobody has compared it with this branch yet. Do that before a release.
+4. On the Director's PC, branch `fix/rtk-claude-test4-qualification` at 07fc323, in
+   `Development\RTK-Codex-qualification-worktree`, holds Maxwell's own corrections of two of the test 4 failures. One
+   file there is not committed. It has not been compared with this branch yet.
 5. Not built: a Cursor adapter, and shorter first looks into source code and prose. A link with Lodestar waits for the
    Director's word.
 
