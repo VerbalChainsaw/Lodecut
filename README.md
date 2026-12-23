@@ -2,6 +2,8 @@
 
 Current Windows Core release: **1.2.1** ([download and SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1), [qualification and measurements](docs/TERMINAL-1.2.1.md)).
 
+[Release page and splash](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/) | [Installation and operations guide](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/guide.html) | [Research and normalized-impact brief](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/research.html) | [Evidence](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/evidence.html)
+
 A native Windows x64 Codex hook that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
 
 RTK-Codex is built for long, messy investigations: repeated scans, verbose logs, and gap checks. [See what the benchmarks actually measured](docs/LONG-INVESTIGATIONS.md).
