@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -40,6 +42,58 @@ func doctorTargets() []doctorTarget {
 func isDoctorJSONObject(data []byte) bool {
 	_, err := readMembers(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}))
 	return err == nil
+}
+
+// Compare the installed executable to the receipt rather than trusting a filename.
+func doctorBinaryReceipt(t doctorTarget) bool {
+	folder := filepath.Dir(t.binary)
+	record := ".lodecut-install.json"
+	if t.name == "codex" && runtime.GOOS != "windows" {
+		record = ".lodecut-linux-install.json"
+	}
+	b, err := readRegular(filepath.Join(folder, record))
+	if err != nil || len(b) == 0 || len(b) > 1024*1024 {
+		return false
+	}
+	var receipt struct {
+		Version int               `json:"version"`
+		SHA256  string            `json:"sha256"`
+		Binary  string            `json:"binary"`
+		Files   map[string]string `json:"files"`
+		Agents  []string          `json:"agents"`
+	}
+	if json.Unmarshal(b, &receipt) != nil || receipt.Version != 1 {
+		return false
+	}
+	expected := receipt.SHA256
+	if t.name == "codex" {
+		if runtime.GOOS == "windows" {
+			expected = receipt.Files[programName()]
+		} else {
+			expected = receipt.Binary
+		}
+	}
+	if t.name != "codex" && t.name != "claude" {
+		found := false
+		for _, a := range receipt.Agents {
+			if a == t.name {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	f, err := os.Open(t.binary)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	digest := sha256.New()
+	if _, err := io.Copy(digest, f); err != nil {
+		return false
+	}
+	return expected != "" && strings.EqualFold(fmt.Sprintf("%x", digest.Sum(nil)), expected)
 }
 
 // Read-only and intentionally does not echo paths, settings, credentials,
@@ -130,7 +184,12 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 			issues++
 			continue
 		}
-		fmt.Fprintln(out, "Lodecut marker and native executable present; check app hook enable/trust status and open a fresh session. Marker is not proof of active native hooks.")
+		if !doctorBinaryReceipt(t) {
+			fmt.Fprintln(out, "Lodecut marker and binary present, but installation receipt or hash is missing/mismatched. Preserve edits; use the matching package setup preview.")
+			issues++
+			continue
+		}
+		fmt.Fprintln(out, "Lodecut marker and native executable match the installation receipt; check app hook enable/trust status and open a fresh session. Marker is not proof of active native hooks.")
 	}
 	coverage := metricsCoverage{}
 	for _, root := range metricsRoots() {
