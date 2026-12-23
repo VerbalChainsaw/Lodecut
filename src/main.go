@@ -84,6 +84,13 @@ func handleHook(in io.Reader, out io.Writer) {
 }
 
 func run(args []string) int {
+	if len(args) >= 3 && args[0] == "--host" {
+		if !validMetricsApp(args[1]) || (args[2] != "recall" && args[2] != "recall-everywhere") {
+			return 2
+		}
+		metricsCallerApp = args[1]
+		args = args[2:]
+	}
 	if len(args) == 0 {
 		handleHook(os.Stdin, os.Stdout)
 		return 0
@@ -99,6 +106,12 @@ func run(args []string) int {
 		}
 		handleClaudeHook(os.Stdin, os.Stdout)
 		return 0
+	case "setup":
+		return setupCommand(args[1:], os.Stdout, os.Stderr)
+	case "savings":
+		return runSavings(args[1:], os.Stdout, os.Stderr)
+	case "doctor":
+		return runDoctor(args[1:], os.Stdout, os.Stderr)
 	case "agent-hook":
 		if len(args) != 2 {
 			return 2
@@ -107,7 +120,7 @@ func run(args []string) int {
 		return 0
 	case "agent":
 		if len(args) != 3 || args[1] != "install" && args[1] != "uninstall" || agentTargets[args[2]] == nil {
-			fmt.Fprintln(os.Stderr, "usage: agent install|uninstall gemini|qwen|copilot|opencode")
+			fmt.Fprintln(os.Stderr, "usage: agent install|uninstall gemini|qwen|copilot|opencode|pi|omp")
 			return 2
 		}
 		return agentSetup(args[2], args[1] == "install", os.Stdout, os.Stderr)
@@ -217,11 +230,14 @@ func run(args []string) int {
 			data, err = recallAll(args[1:], true)
 		}
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			message := err.Error() + "\n"
+			written, _ := fmt.Fprint(os.Stderr, message)
+			observeRecallCost(args, int64(written), false)
 			return 1
 		}
-		os.Stdout.Write(data)
-		return 0
+		written, writeErr := os.Stdout.Write(data)
+		observeRecallCost(args, int64(written), writeErr == nil)
+		return status(writeErr)
 	case "git", "run":
 		var cmd *exec.Cmd
 		if args[0] == "run" {
@@ -250,7 +266,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], codex install|uninstall (Linux), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use setup [plan|install|remove], doctor, savings, filter, run <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {
