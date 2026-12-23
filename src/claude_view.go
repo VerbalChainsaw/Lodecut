@@ -54,7 +54,7 @@ var (
 // shell would wait for it.
 var claudeDaemon = regexp.MustCompile(`^(?:dotnet|gradle|gradlew|msbuild) `)
 
-func claudeProgramPath() string { return filepath.ToSlash(filepath.Join(appDir(), "lodecut.exe")) }
+func claudeProgramPath() string { return filepath.ToSlash(filepath.Join(appDir(), programName())) }
 func claudeScriptPath() string  { return filepath.ToSlash(filepath.Join(appDir(), claudeViewName)) }
 
 // The same command in the same folder, session and shell. The text goes into
@@ -175,7 +175,7 @@ func claudePiped(event claudeEventInput) string {
 	return command
 }
 
-var claudePipe = regexp.MustCompile(`\| (?:'[^'\r\n]*/lodecut\.exe' claude-view|\S*/view\.ps1) (k[0-9a-f]{16}) (r[0-9a-f]{8})$`)
+var claudePipe = regexp.MustCompile(`\| (?:'[^'\r\n]*/lodecut(?:\.exe)?' claude-view|\S*/view\.ps1) (k[0-9a-f]{16}) (r[0-9a-f]{8})$`)
 
 var claudeExitText = regexp.MustCompile(`^Exit code (\d{1,10})(?:\n|$)`)
 

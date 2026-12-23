@@ -2,7 +2,7 @@
 
 ## Installation and upgrade
 
-See [installation steps](INSTALLATION.md). Download the Core ZIP and checksum from the Lodecut release page. The current download does not bundle the legacy engine. Use Windows x64, PowerShell 7.2+ and Codex with PreToolUse command replacement. Run scripts/install.ps1 from the extracted directory. For a custom profile pass -CodexHome or set CODEX_HOME. Review the exact hook command under /hooks if it is new or modified. Start a new session. No Node.js, Go or vendor engine is required for normal Core operation. An existing managed Full upgrade with Core retains its verified legacy engine and licenses.
+See [installation steps](INSTALLATION.md). Download the platform-specific Core archive and checksum from the Lodecut release page. The current download does not bundle the legacy engine. For Windows use x64, PowerShell 7.2+ and Codex with PreToolUse command replacement. Run scripts/install.ps1 from the extracted directory. For a custom profile pass -CodexHome or set CODEX_HOME. Review the exact hook command under /hooks if it is new or modified. Start a new session. No Node.js, Go or vendor engine is required for normal Core operation. Linux x64 uses the native tar.gz and ./lodecut codex install or ./lodecut claude install, with a separate Linux profile. An existing managed Full upgrade with Core retains its verified legacy engine and licenses.
 
 Repeat the installer command for later releases. -AdoptExisting explicitly takes ownership of a known prior prototype. Changes to managed files and conflicting hook definitions are refused. Installation and uninstall have per-file atomic replacement with rollback on caught errors. Preserve the installation manifest if diagnosing a failed upgrade.
 
@@ -23,7 +23,7 @@ The full-output hint prints the executable path for the actual profile. Use it d
 
 Legacy `CODEX_RTK_` variables remain compatible when the corresponding `LODECUT_` variable is unset.
 
-Invalid limits use defaults. Cleanup runs when entries are accessed/written or through prune. A fifteen-second grace protects recent publications. If capacity cannot accept a verified entry, output remains raw. Interrupted pending records older than 24 hours can be removed. Recall storage uses marked profile directories with a Windows mutex. Native entries are gzip archives with content-derived IDs. Existing SQLite entries remain in the same indexed retention area. No service or separate database server is required.
+Invalid limits use defaults. Cleanup runs when entries are accessed/written or through prune. A fifteen-second grace protects recent publications. If capacity cannot accept a verified entry, output remains raw. Interrupted pending records older than 24 hours can be removed. Recall storage uses marked profile directories with a Windows mutex or native Linux file lock. Native entries are gzip archives with content-derived IDs. Existing SQLite entries remain in the same indexed retention area. No service or separate database server is required.
 
 Test, build and lint commands keep the output of every finished run of about 200 tokens or more, including the first, so that a later run has something to compare with. A shortened result shows its recall command, and `recall --all` lists everything that is kept. It uses the store and limits above. Comparisons expire after 24 hours. Output that contains a recognized password, key or token is not kept. JSON and other structured results are kept only when an explicit mode such as `# lodecut-evidence` asks for it.
 
@@ -34,4 +34,4 @@ Use `# raw` for sensitive material and machine consumers. It skips Lodecut and i
 
 ## Troubleshooting
 
-Re-run the matching package installer for upgrades or remove it via the host-specific uninstall command in [installation](INSTALLATION.md). Keep the install manifest for troubleshooting conflicts. If a result has no recall reference, use the original command or its saved output; unsupported and small output may be raw. For developer operations, see [development and distribution](DEVELOPMENT.md).
+Re-run the matching package installer for upgrades or remove it via the host-specific uninstall command in [installation](INSTALLATION.md). Keep the install manifest for troubleshooting conflicts. If a result has no recall reference, use the original command or its saved output; unsupported and small output may be raw. For developer operations, see [development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md).

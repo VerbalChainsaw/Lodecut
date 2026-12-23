@@ -6,6 +6,10 @@ Use Go 1.26.12+ targeting Windows amd64 and PowerShell 7.2+. Source-only checks 
 
 Verify the ZIP's SHA-256. Use scripts/smoke-core.ps1 -Zip ZIP on the extracted Core, and the installer suite on extracted Full. Test fresh Codex commands against the actual installed version. Download published assets and compare checksums and runtime hashes. To roll back to v1.1 uninstall the current release, install the previous ZIP, and reverify the hook. Existing data remains.
 
+## Native Linux Core
+
+Build with Go 1.26.12+ and `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o outputs/builds/lodecut-linux-amd64 ./src`. Use `python scripts/package-linux.py outputs/builds/lodecut-linux-amd64 SHA256` to package the qualified ELF; the tar carries executable mode and a checksum. Exercise the extracted binary on Linux, its installed Codex and Claude Bash hooks with a noisy real test producer, repeated runs, full recall, failure status, raw bypass, reinstall and uninstall. Verify unrelated hooks and rules remain unchanged. Windows continues to use the existing package smoke.
+
 ## Local 1.2.1-rc.1
 
 Use the RC Core archive from `outputs/builds/` and check its matching SHA-256. For a disposable profile: extract, run `scripts/install.ps1 -CodexHome <disposable>` and use that profile�s actual registered PreToolUse hook. To roll it back, install the original 1.2.0 Core into the same profile. Remove the managed adapter with `scripts/install.ps1 -CodexHome <disposable> -Uninstall`. No automatic migration, public upload, or live-profile change. [Structured command and benchmark instructions](TERMINAL-EVIDENCE-RC.md).

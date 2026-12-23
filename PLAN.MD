@@ -19,3 +19,7 @@ Keep 1.2.1-rc.1 a local Core candidate until the owner chooses a live/public cut
 2. Qualify automatic literal search, exact retrieval, bounded native observation and the optional observer against the integrated binary.
 3. Verify the installed trusted hook in fresh Codex sessions and the extracted Core package. Publish the qualified Core version and verify the downloaded artifact.
 4. Continue local day-to-day observation, including actual recorded recovery costs, and isolate remaining high-volume eligible workloads before adding new codecs. See [1.2.1 evidence](docs/TERMINAL-1.2.1.md).
+
+## 1.5.0 native Linux and open Core
+
+MIT license for original Core; Windows and native Linux x64 packages, independent Codex/Claude adapters, scoped evidence and research. See [release notes](docs/RELEASE-1.5.0.md), [research](docs/RESEARCH.md) and [handoff](docs/HANDOFFS.md). Broader optional integrations, ARM/macOS and matched live-model task research remain separate.

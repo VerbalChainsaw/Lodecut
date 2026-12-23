@@ -108,6 +108,8 @@ A result is left alone when it is under 2,000 characters, when the shorter form 
 
 | Agent | Tests, builds, linters | Other commands and boundaries |
 |---|---|---|
+| Codex (Linux x64 / native WSL) | Passing and failing simple literal runs | Bash native wrapper; compound, quoted and unsupported syntax remains host-controlled. |
+| Claude Code (Linux x64 / native WSL) | Passing and failing supported Bash runs | Separate profile and Bash adapter; optional host hooks are not live-qualified on Linux. |
 | Codex (Windows) | Passing and failing runs | Native Windows command adapter. Unknown syntax remains raw. |
 | Claude Code (PowerShell or Git Bash) | Passing and failing supported runs | Post-command views for eligible successful commands; shell rules still decide whether piping is allowed. |
 | Gemini CLI | Passing and failing runs | Eligible post-command results. |
@@ -127,4 +129,4 @@ These are host adapter capabilities, not a claim that every model, host version 
 
 ## Search and hook observation
 
-Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [local usage accounting](../scripts/usage-monitor/README.md).
+Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [local usage accounting](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor).

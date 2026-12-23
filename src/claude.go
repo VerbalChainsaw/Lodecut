@@ -26,7 +26,7 @@ import (
 
 // A stored view names its recall command in the syntax of the tool that ran.
 func claudeRecallProgram(tool string) func() string {
-	exe := filepath.Join(appDir(), "lodecut.exe")
+	exe := filepath.Join(appDir(), programName())
 	if plain := filepath.ToSlash(exe); tool == "PowerShell" && claudePlainPath.MatchString(plain) {
 		return func() string { return plain }
 	} else if tool == "PowerShell" {

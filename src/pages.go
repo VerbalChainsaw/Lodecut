@@ -109,7 +109,7 @@ func renderTablePage(t *schemaRows, id string, start, end int, dictionary bool) 
 		if dictionary {
 			option = "--table-dict-page"
 		}
-		fmt.Fprintf(&b, "[next rows: & %s recall %s %s %d]\n", quote(filepath.Join(appDir(), "lodecut.exe")), id, option, end+1)
+		fmt.Fprintf(&b, "[next rows: %s recall %s %s %d]\n", recallProgram(), id, option, end+1)
 	}
 	return b.Bytes()
 }
@@ -152,7 +152,7 @@ type tablePagePlan struct {
 }
 
 func pageCommand(id, option string, row int) string {
-	return fmt.Sprintf("& %s recall %s %s %d", quote(filepath.Join(appDir(), "lodecut.exe")), id, option, row)
+	return fmt.Sprintf("%s recall %s %s %d", recallProgram(), id, option, row)
 }
 
 func planTablePages(t *schemaRows, id string, dictionary bool) tablePagePlan {

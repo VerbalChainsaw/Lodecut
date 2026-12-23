@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,13 +10,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
-	"unsafe"
 )
 
 const (
@@ -99,7 +95,7 @@ func runEngine(args []string, input []byte, database, tee string) ([]byte, error
 		"RTK_RECALL":    "1",
 		"RTK_TEE":       "1",
 	})
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	hideChildWindow(cmd)
 	cmd.WaitDelay = 500 * time.Millisecond
 	stdout := &cappedBuffer{max: engineLimit}
 	stderr := &cappedBuffer{max: 4096}
@@ -185,36 +181,17 @@ func entriesDir() (string, error) {
 	return dir, nil
 }
 
-// A Windows named mutex serializes publication, retrieval and pruning for the
-// same profile. The kernel releases it even if the adapter is terminated.
-var kernel32 = syscall.NewLazyDLL("kernel32.dll")
-var createMutex = kernel32.NewProc("CreateMutexW")
-var waitMutex = kernel32.NewProc("WaitForSingleObject")
-var releaseMutex = kernel32.NewProc("ReleaseMutex")
-var closeMutex = kernel32.NewProc("CloseHandle")
-
+// Serialize reads, publication and pruning across adapter processes.
 func withRecallLock(dir string, action func() error) error {
 	canonical, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return err
 	}
-	hash := sha256.Sum256([]byte(strings.ToLower(canonical)))
-	name, err := syscall.UTF16PtrFromString(fmt.Sprintf("Local\\LodecutRecall-%x", hash[:16]))
+	release, err := acquirePlatformLock(canonical, "Recall", 5*time.Second)
 	if err != nil {
 		return err
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	handle, _, err := createMutex.Call(0, 0, uintptr(unsafe.Pointer(name)))
-	if handle == 0 {
-		return err
-	}
-	defer closeMutex.Call(handle)
-	result, _, err := waitMutex.Call(handle, 5000)
-	if result != 0 && result != 0x80 {
-		return errors.New("Lodecut recall store busy")
-	}
-	defer releaseMutex.Call(handle)
+	defer release()
 	return action()
 }
 

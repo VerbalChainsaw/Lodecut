@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -269,7 +268,7 @@ func structuredEvidence(raw []byte, previewed int, mode string, producerOK func(
 	if publishNative(raw, id) != nil {
 		return raw
 	}
-	cmd := "& " + quote(filepath.Join(appDir(), "lodecut.exe")) + " recall " + id
+	cmd := recallProgram() + " recall " + id
 	h := "[Find bounded text: replace --full with --find 'TEXT'.]\n[full output: " + cmd + " --full]\n"
 	if producerOK != nil && !producerOK() {
 		var hdr bytes.Buffer

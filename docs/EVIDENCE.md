@@ -10,6 +10,8 @@ Lodecut is designed to preserve recoverable evidence while presenting less termi
 
 Tokenizer: o200k_base. Zero recall mismatches in the recorded workload. This comparison measures command output text, not model billing, real-model task productivity, overall context usage or Windows-specific savings. The workload is a selected corpus of noisy engineering commands, not a representative sample of every session.
 
+[Full research and competitive comparison](RESEARCH.md) separates the historical recorded-output results from native Linux support in 1.5.0.
+
 ## What improves the odds of a useful reduction?
 
 - Long streams with repeated passing tests, recurring build messages, log patterns or grouped search rows.
@@ -18,4 +20,4 @@ Tokenizer: o200k_base. Zero recall mismatches in the recorded workload. This com
 
 Short commands, unique text, source code, machine-consumed output and unknown command forms often remain unchanged. A narrowly targeted native query can cost less than generating a broad view and retrieving it. Extra recall calls carry their own text cost. If a verified original is unavailable or the view is not worthwhile, Lodecut can fall back to raw output.
 
-Use the [optional local usage monitor](../scripts/usage-monitor/README.md) for your own observed Codex output and retrieval accounting. Do not infer savings from missing measurements. [Release-specific records and historical methodology](HISTORY.md).
+Use the [optional local usage monitor](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor) for your own observed Codex output and retrieval accounting. Do not infer savings from missing measurements. [Release-specific records and historical methodology](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HISTORY.md).

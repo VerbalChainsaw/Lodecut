@@ -4,7 +4,7 @@
 
 Lodecut is a local terminal-output adapter for coding agents. It reduces repetitive command output, preserves meaningful results, and gives the agent a way to retrieve the original eligible output when it needs more detail. The command still runs every time.
 
-[Download Windows Core 1.4.0](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.4.0) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
+[Download Windows or Linux Core 1.5.0](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
 
 ## Who needs it?
 
@@ -28,7 +28,7 @@ Lodecut processes terminal text locally. Core needs no extra AI model, service, 
 
 ## Install
 
-Windows x64: download the Core ZIP and SHA-256 from the [current release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.4.0), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
+Windows x64: download the Core ZIP and SHA-256 from the [current release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
 
 ```powershell
 .\scripts\install.ps1
@@ -41,6 +41,15 @@ Review the three Lodecut hooks in Codex and open a new session. For Claude Code,
 ```
 
 [Setup, upgrade from RTK-Codex, uninstall and additional agents](docs/INSTALLATION.md). Existing legacy marker names and variables remain compatible, but new configuration uses `LODECUT_` and `# lodecut-*`.
+
+Linux x64 / WSL with a native Linux agent: verify the tar.gz SHA-256, extract, and run:
+
+```bash
+./lodecut codex install
+./lodecut claude install
+```
+
+Install only the agent you use. Review its hooks and start a fresh session. Use a separate Linux profile, never the Windows profile.
 
 ## Use it naturally
 
@@ -60,10 +69,10 @@ $lodecut = "$HOME/.codex/skills/lodecut-output/lodecut.exe"
 
 ## Where it works
 
-Codex on Windows and Claude Code with its PowerShell or Git Bash shell tools have distinct adapters. Gemini CLI, Qwen Code, GitHub Copilot CLI and OpenCode offer optional result hooks, with different host capabilities. See [exact host coverage](docs/FEATURES.md#agents). Core does not claim support for every agent, tool, operating system or command.
+Codex on Windows (PowerShell) and native Linux (Bash) and Claude Code on Windows and Linux have distinct adapters. Linux rewrites a narrower literal shell grammar; unsupported forms stay raw. Gemini CLI, Qwen Code, GitHub Copilot CLI and OpenCode offer optional result hooks, with different host capabilities. See [exact host coverage](docs/FEATURES.md#agents). Core does not claim support for every agent, tool, operating system or command.
 
 ## Understand the savings
 
-Lodecut reduces eligible output text, not every context token or your invoice. In a recorded 376-run workload of tests, builds and lint commands (Claude Code Git Bash form on Linux), Core 1.4.0 produces 112,341 output tokens instead of 267,095, a 57.9% reduction; eligible recall has zero mismatches in that workload. [Scope and methodology](docs/EVIDENCE.md). This is not a Windows replay measurement or a prediction for an entire coding session. Small, diverse outputs may see no benefit.
+Lodecut reduces eligible output text, not every context token or your invoice. In a recorded 376-run workload of tests, builds and lint commands (Claude Code Git Bash form on Linux), the historical Core 1.4.0 replay produces 112,341 output tokens instead of 267,095, a 57.9% reduction; eligible recall has zero mismatches in that workload. [Scope and methodology](docs/EVIDENCE.md) and [full research and comparison](docs/RESEARCH.md). This is not a Windows replay measurement or a prediction for an entire coding session. Small, diverse outputs may see no benefit.
 
-[All user documentation](docs/INDEX.md) · [Configuration and retention](docs/RUNBOOK.md) · [Optional local usage monitor](scripts/usage-monitor/README.md) · [Third-party terms and license scope](THIRD_PARTY.md)
+[All user documentation](docs/INDEX.md) · [Configuration and retention](docs/RUNBOOK.md) · [Optional local usage monitor](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor) · [MIT license](LICENSE) · [Third-party terms and license scope](THIRD_PARTY.md)

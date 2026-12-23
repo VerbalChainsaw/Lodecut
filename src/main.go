@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -16,7 +17,7 @@ func appDir() string {
 	if err != nil {
 		return ""
 	}
-	if strings.HasSuffix(exe, ".test.exe") {
+	if strings.HasSuffix(exe, ".test.exe") || strings.HasSuffix(exe, ".test") {
 		if dir, err := os.Getwd(); err == nil {
 			return dir
 		}
@@ -53,7 +54,12 @@ func handleHook(in io.Reader, out io.Writer) {
 	if e.Event != "PreToolUse" || e.Tool != "Bash" || len(data) > 65536 {
 		return
 	}
-	cmd := rewrite(e.Input.Command, e.Session)
+	cmd := ""
+	if runtime.GOOS == "windows" {
+		cmd = rewrite(e.Input.Command, e.Session)
+	} else {
+		cmd = rewritePOSIX(e.Input.Command, e.Session)
+	}
 	receipt := observeHook(e.Session, e.Turn, e.ToolUse, e.Cwd, e.Input.Command, cmd)
 	if cmd == "" {
 		return
@@ -62,7 +68,11 @@ func handleHook(in io.Reader, out io.Writer) {
 	// metadata, into native wrapper modes whose streams we can observe.
 	if receipt != "" {
 		prefix, body, wrapper := strings.Cut(cmd, " -Command {")
-		if wrapper && strings.Contains(prefix, " -Structured ") && !strings.Contains(prefix, " -Structured Git") {
+		if runtime.GOOS != "windows" {
+			if prefix, body, found := strings.Cut(cmd, " -- "); found {
+				cmd = prefix + " --receipt " + posixQuote(receipt) + " -- " + body
+			}
+		} else if wrapper && strings.Contains(prefix, " -Structured ") && !strings.Contains(prefix, " -Structured Git") {
 			cmd = prefix + " -ReceiptId " + quote(receipt) + " -Command {" + body
 		}
 	}
@@ -106,6 +116,12 @@ func run(args []string) int {
 		return 0
 	case "claude-view":
 		return runClaudeView(args[1:], os.Stdin, os.Stdout)
+	case "codex":
+		if len(args) != 2 || args[1] != "install" && args[1] != "uninstall" {
+			fmt.Fprintln(os.Stderr, "usage: codex install | codex uninstall")
+			return 2
+		}
+		return codexSetup(args[1] == "install", os.Stdout, os.Stderr)
 	case "claude":
 		if len(args) != 2 || args[1] != "install" && args[1] != "uninstall" {
 			fmt.Fprintln(os.Stderr, "usage: claude install | claude uninstall")
@@ -175,7 +191,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("Lodecut 1.4.0")
+		fmt.Println("Lodecut 1.5.0")
 		return 0
 	case "adopt":
 		// The Codex installer asks for this after it replaced RTK-Codex.
@@ -234,7 +250,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], codex install|uninstall (Linux), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

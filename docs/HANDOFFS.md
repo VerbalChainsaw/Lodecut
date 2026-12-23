@@ -4,7 +4,7 @@ Source owner: Windows Codex, Director-authorized go-ex fidelity and net-savings 
 
 ## Local 1.2.1-rc.1: terminal recovery
 
-Astra implementation on top of fea3b09. Read [the reconciled contract and benchmark evidence](TERMINAL-EVIDENCE-RC.md), then [the portable receipt](evidence/terminal-gold.json). Keep published 1.2.0 and the owner’s installed adapter distinct from this local candidate. Resume from `src/terminal_evidence.go`, the narrow `rewrite.go` allowlist, and `src/auto.ps1`. Historical SOL 67/21 results are not proof for changed code: rerun `audit.py`, `terminal-evidence.py`, `terminal-controls.py` as described. Use the normal installer in disposable profiles and actual terminal caps, never rerun the producer during lookup. Reopen any missing checked fact, changed machine stream or public/live cutover separately. No source commit, push, public release or license decision by this implementation pass.
+Astra implementation on top of fea3b09. Read [the reconciled contract and benchmark evidence](TERMINAL-EVIDENCE-RC.md), then [the portable receipt](evidence/terminal-gold.json). Keep published 1.2.0 and the ownerâ€™s installed adapter distinct from this local candidate. Resume from `src/terminal_evidence.go`, the narrow `rewrite.go` allowlist, and `src/auto.ps1`. Historical SOL 67/21 results are not proof for changed code: rerun `audit.py`, `terminal-evidence.py`, `terminal-controls.py` as described. Use the normal installer in disposable profiles and actual terminal caps, never rerun the producer during lookup. Reopen any missing checked fact, changed machine stream or public/live cutover separately. No source commit, push, public release or license decision by this implementation pass.
 
 ## Local 1.2.1-rc.2 additional terminal savings
 
@@ -25,3 +25,7 @@ Start with [changes, results, limits and open work](CHANGES-SINCE-1.2.1.md), the
 ## 1.4.0
 
 RTK-Codex is called Lodecut now. Start with the [release notes](RELEASE-1.4.0.md). `src/takeover.go` and `Convert-OldHooks` in `scripts/install.ps1` replace an installed RTK-Codex.
+
+## 1.5.0 native Linux and MIT Core
+
+Director approved MIT for original Core; vendor Full remains separately licensed. Resume from src/platform_windows.go and src/platform_unix.go (mutex/file lock), src/rewrite_posix.go, src/codex_setup.go and separate Claude setup. Windows smoke and native WSL package checks are recorded in RELEASE-1.5.0.md; historical recording estimates and methodology are in RESEARCH.md. Use DEVELOPMENT.md for builds, package-linux.py and package.ps1. Preserve the existing versions and published 1.4.0 archive. No claim of ARM, macOS, optional Linux live-host or fresh model-session verification. Use the normal platform installer rather than editing host hooks by hand; actual host trust remains separate.

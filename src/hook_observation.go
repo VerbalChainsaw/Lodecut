@@ -5,15 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
-	"syscall"
 	"time"
-	"unsafe"
 )
 
 const (
@@ -114,6 +111,18 @@ func hookObservationMode(rewritten string) string {
 			}
 		}
 		return "Legacy"
+	}
+	if runtime.GOOS != "windows" {
+		prefix, _, _ := strings.Cut(rewritten, " -- ")
+		if _, mode, ok := strings.Cut(prefix, "' terminal "); ok && validHookObservationMode(mode) {
+			return mode
+		}
+		if strings.Contains(prefix, "' rerun ") {
+			return "Rerun"
+		}
+		if strings.Contains(prefix, "' snapshot ") {
+			return "Repeat"
+		}
 	}
 	if strings.Contains(rewritten, "lodecut.exe' git ") {
 		return "Git"
@@ -222,23 +231,11 @@ func appendHookObservation(now time.Time, record any) bool {
 	// A separate short-wait kernel mutex keeps each record and the file cap
 	// coherent across hook processes without blocking the recall pipeline.
 	// Failure/contended writes give incomplete coverage, not command failures.
-	hash := sha256.Sum256([]byte(strings.ToLower(filepath.Clean(dir))))
-	name, err := syscall.UTF16PtrFromString(fmt.Sprintf("Local\\LodecutObservation-%x", hash[:16]))
+	release, err := acquirePlatformLock(filepath.Clean(dir), "Observation", time.Millisecond)
 	if err != nil {
 		return false
 	}
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	handle, _, _ := createMutex.Call(0, 0, uintptr(unsafe.Pointer(name)))
-	if handle == 0 {
-		return false
-	}
-	defer closeMutex.Call(handle)
-	result, _, _ := waitMutex.Call(handle, 1)
-	if result != 0 && result != 0x80 {
-		return false
-	}
-	defer releaseMutex.Call(handle)
+	defer release()
 	path := filepath.Join(dir, now.UTC().Format("2006-01-02")+".jsonl")
 	before, err := os.Lstat(path)
 	flags := os.O_APPEND | os.O_WRONLY

@@ -1,6 +1,6 @@
 # Lodecut documentation
 
-Current Windows Core: [1.4.0 download and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.4.0).
+Current Windows and Linux x64 Core: [1.5.0 download and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0).
 
 [Product and use cases](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Quick guide](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/guide.html) · [Evidence and limits](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/evidence.html)
 
@@ -10,9 +10,10 @@ Current Windows Core: [1.4.0 download and SHA-256](https://github.com/VerbalChai
 - [Command reference and host limits](FEATURES.md) — automatic behavior, explicit views, repeated runs and recovery.
 - [Configuration, local storage and privacy](RUNBOOK.md) — operation, retention and troubleshooting.
 - [Evidence and boundaries](EVIDENCE.md) — scoped observed output reduction and what it does not measure.
-- [Optional usage monitor](../scripts/usage-monitor/README.md) — independent local accounting; no requirement to install it.
+- [Full research, verification and competitive comparison](RESEARCH.md)
+- [Optional Windows usage monitor](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor) — independent local accounting; no requirement to install it.
 - [Third-party terms](../THIRD_PARTY.md) — what Core contains and the distinct Full engine terms.
 
 ## Maintainer and historical reference
 
-[Development and distribution](DEVELOPMENT.md) · [Project architecture](DESIGN.md) · [Plan](../PLAN.MD) · [Progress](../PROGRESS.MD) · [Defects](DEFECTS.md) · [Decisions](DECISIONS.md) · [Handoffs](HANDOFFS.md) · [Release and research archive](HISTORY.md)
+[Development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md) · [Project architecture](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DESIGN.md) · [Plan](https://github.com/VerbalChainsaw/Lodecut/blob/main/PLAN.MD) · [Progress](https://github.com/VerbalChainsaw/Lodecut/blob/main/PROGRESS.MD) · [Defects](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEFECTS.md) · [Decisions](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DECISIONS.md) · [Handoffs](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HANDOFFS.md) · [Release and research archive](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HISTORY.md)

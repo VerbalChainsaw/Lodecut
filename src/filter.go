@@ -8,6 +8,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -249,7 +250,14 @@ func recoveryHint(id string) string {
 }
 
 // How the agent's shell starts this executable. Codex runs PowerShell.
-var recallProgram = func() string { return "& " + quote(filepath.Join(appDir(), "lodecut.exe")) }
+var recallProgram = defaultRecallProgram
+
+func defaultRecallProgram() string {
+	if runtime.GOOS == "windows" {
+		return "& " + quote(filepath.Join(appDir(), programName()))
+	}
+	return claudeRecallProgram("Bash")()
+}
 
 func compactLive(buf []byte, previewed int) []byte {
 	return compactGuarded(buf, previewed, structuredOutput)

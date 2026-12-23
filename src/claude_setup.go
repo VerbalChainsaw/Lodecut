@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -109,11 +110,18 @@ func isClaudeHook(raw json.RawMessage, exe string) bool {
 		strings.EqualFold(filepath.ToSlash(hook.Command), filepath.ToSlash(exe))
 }
 
+func claudeShellMatcher() string {
+	if runtime.GOOS == "windows" {
+		return "Bash|PowerShell"
+	}
+	return "Bash"
+}
+
 // The events the program answers, each with one group of its own.
 var claudeEvents = []struct{ event, matcher string }{
-	{"PreToolUse", "Bash|PowerShell"},
-	{"PostToolUse", "Bash|PowerShell"},
-	{"PostToolUseFailure", "Bash|PowerShell"},
+	{"PreToolUse", claudeShellMatcher()},
+	{"PostToolUse", claudeShellMatcher()},
+	{"PostToolUseFailure", claudeShellMatcher()},
 	{"SessionStart", "compact"},
 }
 
@@ -122,7 +130,7 @@ var claudeEvents = []struct{ event, matcher string }{
 // their own. Without them a command that the user allowed would start to ask
 // again. None of these rules covers a command that Claude wrote.
 func claudeRules(folder string) []string {
-	return claudeRulesOf(folder, "lodecut.exe")
+	return claudeRulesOf(folder, programName())
 }
 
 func claudeRulesOf(folder, program string) []string {
@@ -131,7 +139,7 @@ func claudeRulesOf(folder, program string) []string {
 	if claudeQuotedPath.MatchString(exe) {
 		rules = append(rules, "Bash(set -o pipefail)", "Bash('"+exe+"' claude-view *)", "Bash('"+exe+"' recall *)")
 	}
-	if claudePlainPath.MatchString(exe) {
+	if runtime.GOOS == "windows" && claudePlainPath.MatchString(exe) {
 		rules = append(rules, "PowerShell("+script+" *)", "PowerShell("+exe+" recall *)")
 	}
 	return rules
@@ -423,7 +431,12 @@ func oneInstall(folder string, install bool, action func() error) error {
 
 func claudeSetupAlone(home string, install bool) (string, error) {
 	folder := filepath.Join(home, "lodecut-output")
-	target, record := filepath.Join(folder, "lodecut.exe"), filepath.Join(folder, ".lodecut-install.json")
+	target, record := filepath.Join(folder, programName()), filepath.Join(folder, ".lodecut-install.json")
+	if runtime.GOOS != "windows" {
+		if _, err := os.Lstat(filepath.Join(folder, "lodecut.exe")); !os.IsNotExist(err) {
+			return "", errors.New("Windows Lodecut is present; use a separate native Linux CLAUDE_CONFIG_DIR")
+		}
+	}
 	script := filepath.Join(folder, claudeViewName)
 	settingsPath := filepath.Join(home, "settings.json")
 	settings, err := readRegular(settingsPath)
@@ -548,7 +561,7 @@ func claudeSetupAlone(home string, install bool) (string, error) {
 			owned.Rules = append(owned.Rules, rule)
 		}
 	}
-	if !bytes.Equal(oldScript, claudeViewScript) {
+	if runtime.GOOS == "windows" && !bytes.Equal(oldScript, claudeViewScript) {
 		if err := replaceFile(script, claudeViewScript, 0600); err != nil {
 			return "", err
 		}

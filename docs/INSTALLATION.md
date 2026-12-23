@@ -2,7 +2,7 @@
 
 ## Select the correct package
 
-Lodecut Core is a Windows x64 Go executable and installer. Normal use needs
+Lodecut Core offers Windows x64 and native Linux x64 packages. The Windows package contains a Go executable and PowerShell installer. Normal use needs
 PowerShell 7.2+ for the Codex adapter, the relevant host agent, and no separate
 Go, Node or legacy RTK installation. Verify the exact
 archive against the SHA-256 sidecar and extract the whole ZIP into a durable
@@ -10,13 +10,27 @@ folder. Do not mix files between versions. Only the separate Full build carries
 the upstream legacy engine; see [third-party terms](../THIRD_PARTY.md).
 
 ```powershell
-Get-FileHash -LiteralPath .\Lodecut-v1.4.0-core-win-x64.zip -Algorithm SHA256
-Expand-Archive -LiteralPath .\Lodecut-v1.4.0-core-win-x64.zip -DestinationPath .\lodecut-1.4.0
-Set-Location .\lodecut-1.4.0
+Get-FileHash -LiteralPath .\Lodecut-v1.5.0-core-win-x64.zip -Algorithm SHA256
+Expand-Archive -LiteralPath .\Lodecut-v1.5.0-core-win-x64.zip -DestinationPath .\lodecut-1.5.0
+Set-Location .\lodecut-1.5.0
 .\src\lodecut.exe version
 ```
 
-## From RTK-Codex
+## Linux x64 and WSL
+
+Download the Linux tar.gz and its SHA-256 sidecar from the [current release](https://github.com/VerbalChainsaw/Lodecut/releases/latest). Run:
+
+```bash
+sha256sum -c Lodecut-v1.5.0-core-linux-x64.tar.gz.sha256
+tar -xzf Lodecut-v1.5.0-core-linux-x64.tar.gz
+./lodecut version
+./lodecut codex install
+./lodecut claude install
+```
+
+Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Optional Linux host integrations are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
+
+## From RTK-Codex (Windows)
 
 For an existing RTK-Codex 1.3.0 installation, run the Lodecut installer directly; do not uninstall the existing adapter first. For each app the installer
 
@@ -31,7 +45,7 @@ Then trust the three hooks once in Codex, because their command is new, and star
 `# rtk-evidence`, `# rtk-stderr`, `# rtk-pages` or `# rtk-repeat` still work, and so do variables that start with
 `CODEX_RTK_`. An installed usage monitor needs `scripts/usage-monitor/install.ps1` once more; its measurements stay.
 
-## Codex (CLI and Desktop on the same profile)
+## Windows Codex (CLI and Desktop on the same profile)
 
 From the extracted, checksum-verified ZIP:
 
@@ -76,7 +90,7 @@ To uninstall the selected Codex adapter using the matching installer:
 
 Unrelated hooks and retained output remain intact.
 
-## Claude Code
+## Windows Claude Code
 
 ```powershell
 .\src\lodecut.exe claude install
@@ -92,7 +106,7 @@ fresh session. On Windows PowerShell the configured folder should not contain
 spaces; use Git Bash or raw output for unsupported paths. The uninstall
 retains stored output. See [the adapter's existing behavior and limits](FEATURES.md#claude-code).
 
-## Additional agents
+## Additional agents (Windows)
 
 ```powershell
 .\src\lodecut.exe agent install gemini

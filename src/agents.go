@@ -52,13 +52,13 @@ func otherAgent(event []byte) bool {
 
 func agentRecallProgram(shell string) func() string {
 	if shell == "cmd" {
-		return func() string { return `"` + filepath.Join(appDir(), "lodecut.exe") + `"` }
+		return func() string { return `"` + filepath.Join(appDir(), programName()) + `"` }
 	}
 	return claudeRecallProgram(shell)
 }
 
 // A command that Lodecut wrapped or that reads its store is finished already.
-var ownCommand = regexp.MustCompile(`(?i)(?:lodecut|rtk-codex)\.exe|(?:lodecut|rtk)-output[\\/]|[\\/](?:auto|view)\.ps1\b`)
+var ownCommand = regexp.MustCompile(`(?i)(?:lodecut(?:\.exe)?|rtk-codex\.exe)|(?:lodecut|rtk)-output[\\/]|[\\/](?:auto|view)\.ps1\b`)
 
 // The shorter text for one ended command, or "" to leave it.
 func (r agentRun) view() string {

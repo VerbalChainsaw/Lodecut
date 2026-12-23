@@ -115,7 +115,7 @@ func agentSetupAlone(user, name string, install bool) (string, error) {
 		return "", fmt.Errorf("%s was not found (no folder %s)", agent.label, home)
 	}
 	folder, path := filepath.Join(user, agentFolder), filepath.Join(home, filepath.FromSlash(agent.file))
-	target, record := filepath.Join(folder, "lodecut.exe"), filepath.Join(folder, ".lodecut-install.json")
+	target, record := filepath.Join(folder, programName()), filepath.Join(folder, ".lodecut-install.json")
 	digest := func(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 	var owned struct {
 		Version int      `json:"version"`
