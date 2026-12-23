@@ -272,6 +272,13 @@ func TestRepeatedFailuresKeepTheirMessage(t *testing.T) {
 	if view := run("a.ts(3,7): error TS2304: x\nb.ts(1,1): error TS2322: y\n", "b.ts(1,1): error TS2322: y\n"); strings.Contains(view, "same as before") || !strings.Contains(view, "1 failure lines of the last run are gone") {
 		t.Errorf("a fixed compile error went unmentioned:\n%s", view)
 	}
+	// The error that moved up is not a new one, and one whose text changed did not go away.
+	if view := run("a.ts(3,7): error TS2304: x\nb.ts(1,1): error TS2322: y\nc.ts(2,2): error TS2322: z\n", "c.ts(2,2): error TS2322: z\n"); !strings.Contains(view, "2 failure lines of the last run are gone") {
+		t.Errorf("two fixed compile errors went unmentioned:\n%s", view)
+	}
+	if view := run("a.ts(3,7): error TS2304: x\nb.ts(1,1): error TS2322: y\n", "a.ts(4,7): error TS2304: x\nb.ts(1,1): error TS2322: y\n"); strings.Contains(view, "are gone") {
+		t.Errorf("a moved compile error was taken for progress:\n%s", view)
+	}
 	if view := run("--- FAIL: TestA (0.00s)\nFAIL\tshop\t0.012s\n", "--- FAIL: TestA (0.01s)\nFAIL\tshop\t0.013s\n"); !strings.Contains(view, "same as before") {
 		t.Errorf("a changed duration was taken for progress:\n%s", view)
 	}

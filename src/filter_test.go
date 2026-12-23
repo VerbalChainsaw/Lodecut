@@ -348,7 +348,8 @@ func TestUnprofitableLongSuccessGroupStillFoldsRepeats(t *testing.T) {
 		}
 	}
 	result := foldLog(raw.Bytes())
-	if !bytes.Contains(result, []byte("[x10]")) || !bytes.Contains(result, []byte("module_4999")) {
+	// The rows after the repeats are named as one range.
+	if !bytes.Contains(result, []byte("module_2500\t0.001s\n[x10]")) || !bytes.Contains(result, []byte("module_{2501..4999}")) {
 		t.Fatal("unprofitable factored group lost a later repetition or unique line")
 	}
 }

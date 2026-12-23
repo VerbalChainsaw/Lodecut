@@ -348,7 +348,6 @@ type rerunStream struct {
 	place     rerunPlace
 	restored  int // hidden lines that the last run lacked, but the last passing one had
 	failed    map[string]int
-	newError  bool
 	seenOther map[string]int
 	inStack   bool // the previous line belonged to a stack trace
 	after     int
@@ -522,7 +521,6 @@ func (s *rerunStream) line() {
 	}
 	if !hide && !known && len(core) > 0 {
 		s.changed = true
-		s.newError = s.newError || kind == rerunOther && errorLine.Match(core)
 	}
 	if kind == rerunOther && skipLine.Match(core) && len(s.skipped) < 256*1024 {
 		s.skipped = append(append(s.skipped, core...), '\n')
@@ -744,15 +742,11 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 	// is missing now means that the result is not the same.
 	missing := gone > 0
 	for text, n := range s.last.other {
-		line := textOf(text)
-		if core := []byte(strings.TrimSpace(line)); s.seenOther[text] < n && !noiseLine.Match(core) && !noiseFrame.Match(core) {
+		if core := []byte(strings.TrimSpace(textOf(text))); s.seenOther[text] < n && !noiseLine.Match(core) && !noiseFrame.Match(core) {
 			missing = true
-			// An error whose text changed is not one that went away.
-			if errorLine.Match(core) && !s.newError {
-				gone += n - s.seenOther[text]
-			}
 		}
 	}
+	gone += goneErrors(s.last.other, s.green.other, s.seenOther)
 	same := !base.open && !s.changed && len(absent) == 0 && !missing && s.restored == 0
 	outcome := fmt.Sprintf("exit %d, was %d", code, base.exit)
 	if base.exit < 0 {
@@ -804,6 +798,32 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 	footer.WriteString(shortHint(id))
 	footer.WriteByte('\n')
 	s.emit(footer.Bytes())
+}
+
+// goneErrors counts the error lines of the last run that did not come back.
+// Fixing the first of two compile errors moves the second one, so this goes by
+// the text alone and not by its place. An error whose text changed is not one
+// that went away, so any new error text makes the count zero.
+func goneErrors(last, green, now map[string]int) (gone int) {
+	count := func(lines map[string]int) map[string]int {
+		errors := map[string]int{}
+		for key, n := range lines {
+			if text := textOf(key); errorLine.MatchString(text) && !noiseLine.MatchString(strings.TrimSpace(text)) && !noiseFrame.MatchString(strings.TrimSpace(text)) {
+				errors[text] += n
+			}
+		}
+		return errors
+	}
+	before, passing, after := count(last), count(green), count(now)
+	for text, n := range after {
+		if n > max(before[text], passing[text]) {
+			return 0
+		}
+	}
+	for text, n := range before {
+		gone += max(0, n-after[text])
+	}
+	return gone
 }
 
 // Tests that passed last time and did not report a pass now. A crash or a
