@@ -42,7 +42,24 @@ A bare test command (npm, pnpm, yarn or bun test, Jest, Vitest run, node --test,
 - Tests that passed last time and report no pass now are listed.
 - If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
 
-A first run, and any stream under 1 KiB, looks the same as before. `# raw` bypasses one command.
+A first run shows everything, followed by a line that says the output was kept and how to recall it. Output under 1 KiB is not kept. `# raw` bypasses one command and keeps nothing.
+
+Commands that run some of the tests are covered too, for example `npm test -- src/cart.test.ts`, `npm run test:unit`, `npx jest src/cart.test.ts -t 'adds tax'`, `go test ./src -run TestLogin`, `pytest tests/test_cart.py::test_total`, `cargo test cart::adds_tax` and `dotnet test --filter 'Name~Cart'`. Every command is compared only with earlier runs of exactly the same command. An option that is not on the list in `src/targeted.go` leaves the command alone. Commands that mention words such as auth, token or json are skipped, as before.
+
+## Output while a command runs
+
+Output is held back only briefly so that repeats can be folded. After 2 seconds without new output, or 10 seconds of steady output, everything so far is shown. A command that hangs or is stopped has therefore shown what it printed, except for the last few seconds of steady output.
+
+A plain command returns normal and error output as one stream in the original order. The explicit modes `# rtk-evidence`, `# rtk-stderr`, `# rtk-pages` and `# rtk-repeat`, verbose unittest and search still keep the two apart. Two seconds after a command ends, output from processes it left running is no longer waited for, and the result says so.
+
+## Claude Code
+
+`rtk-codex.exe claude install` adds a PostToolUse hook for the Bash and PowerShell tools. Folding, comparison, storage and recall are the same code as for Codex. The hook sees the output only after the command succeeded, so it never changes a command, a permission decision or a timeout.
+
+- Failing commands are not shortened, because Claude Code accepts replacement output only for successful ones.
+- Results over 30,000 characters are left alone, because Claude Code already replaces them with a preview and a file.
+- `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are left alone, since their exit status may not be that of the tests.
+
 
 ## 1.2.1 automatic search and hook observation
 

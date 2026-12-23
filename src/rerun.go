@@ -522,7 +522,7 @@ func rerunStorable(raw []byte) bool { return eligibleNative(raw) && !hasFoldMark
 type rerunBaseline struct {
 	found      bool
 	exit       int
-	last, pass [2][]byte // stdout, stderr
+	last, pass []byte
 }
 
 func rerunLoad(key, passKey string) rerunBaseline {
@@ -546,54 +546,46 @@ func rerunLoad(key, passKey string) rerunBaseline {
 			return nil
 		}
 		base.found, base.exit = true, entry.Exit
-		read := func(entry snapshotEntry) (streams [2][]byte) {
-			for i, id := range []string{entry.Stdout, entry.Stderr} {
-				path := filepath.Join(dir, id+".gz")
-				info, err := os.Lstat(path)
-				if id == "" || err != nil || !info.Mode().IsRegular() {
-					continue
-				}
-				// An evicted or damaged entry only means less is hidden.
-				if raw, err := readNative(path, id); err == nil {
-					streams[i] = raw
-					now := time.Now()
-					_ = os.Chtimes(path, now, now)
-				}
+		read := func(id string) []byte {
+			path := filepath.Join(dir, id+".gz")
+			info, err := os.Lstat(path)
+			if id == "" || err != nil || !info.Mode().IsRegular() {
+				return nil
 			}
-			return streams
+			// An evicted or damaged entry only means less is hidden.
+			raw, err := readNative(path, id)
+			if err != nil {
+				return nil
+			}
+			now := time.Now()
+			_ = os.Chtimes(path, now, now)
+			return raw
 		}
-		base.last = read(entry)
+		base.last = read(entry.Stdout)
 		if green, ok := index[passKey]; ok && green.Exit == 0 {
-			base.pass = read(green)
+			base.pass = read(green.Stdout)
 		}
 		return nil
 	})
 	return base
 }
 
-// Record this run for the next comparison. Output that cannot be kept also
-// removes the previous record, so "last run" always means the last run.
-func rerunRemember(key, passKey string, known bool, stdout, stderr []byte, code int, complete bool) {
-	storable := complete && rerunStorable(stdout) && rerunStorable(stderr)
-	if !known && (!storable || len(stdout) < rerunStreamMinimum && len(stderr) < rerunStreamMinimum) {
-		return
+// Record this run for the next comparison and return its recall ID. Output
+// that cannot be kept also removes the previous record, so a later run is
+// never compared with something older than the last recorded run.
+func rerunRemember(key, passKey string, known bool, raw []byte, code int, complete bool) string {
+	storable := complete && rerunStorable(raw)
+	if !known && (!storable || len(raw) < rerunStreamMinimum) {
+		return ""
 	}
 	entry := snapshotEntry{Exit: code, Time: time.Now().UnixNano()}
-	for _, stream := range []struct {
-		raw []byte
-		id  *string
-	}{{stdout, &entry.Stdout}, {stderr, &entry.Stderr}} {
-		if !storable || len(stream.raw) < rerunStreamMinimum {
-			continue
-		}
-		*stream.id = nativeID(stream.raw)
-		if publishNative(stream.raw, *stream.id) != nil {
-			storable = false
-		}
+	if storable && len(raw) >= rerunStreamMinimum {
+		entry.Stdout = nativeID(raw)
+		storable = publishNative(raw, entry.Stdout) == nil
 	}
 	dir, err := entriesDir()
 	if err != nil {
-		return
+		return ""
 	}
 	_ = withRecallLock(dir, func() error {
 		index, err := snapshotReadIndex(dir)
@@ -611,26 +603,70 @@ func rerunRemember(key, passKey string, known bool, stdout, stderr []byte, code 
 		snapshotTrim(index, time.Now(), key)
 		return snapshotWriteIndex(dir, index)
 	})
+	if !storable {
+		return ""
+	}
+	return entry.Stdout
+}
+
+// Say so whenever output is kept and the view does not already show how to
+// recall it. Nothing is stored without the reader being told.
+func rerunNotice(raw []byte, id string) []byte {
+	if id == "" {
+		return nil
+	}
+	notice := "[RTK rerun: output kept so the next run can show only changes. End a command with # raw to keep nothing.]\n" + recoveryHint(id) + "\n"
+	if !bytes.HasSuffix(raw, []byte("\n")) {
+		notice = "\n" + notice
+	}
+	return []byte(notice)
 }
 
 // Keep a bounded copy of a first run while it is presented as usual.
-type rerunCopy struct {
-	raw  []byte
-	over bool
+type rerunTap struct {
+	mu     sync.Mutex
+	raw    []byte
+	over   bool
+	exited bool
 }
 
-func (c *rerunCopy) Write(data []byte) (int, error) {
-	if c.over || len(c.raw)+len(data) > filterLimit {
-		c.raw, c.over = nil, true
+func (t *rerunTap) Write(data []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.over || len(t.raw)+len(data) > filterLimit {
+		t.raw, t.over = nil, true
 	} else {
-		c.raw = append(c.raw, data...)
+		t.raw = append(t.raw, data...)
 	}
 	return len(data), nil
 }
 
-type rerunTap struct {
-	stdout, stderr rerunCopy
-	exited         bool
+// Notices whether a view already carries a recall command.
+type hintWatch struct {
+	io.Writer
+	mu  sync.Mutex
+	ids map[string]bool
+}
+
+var shownRecall = regexp.MustCompile(`\[full output: [^\n]* recall ([0-9a-f]{32}) --full\]`)
+
+func (h *hintWatch) Write(data []byte) (int, error) {
+	h.mu.Lock()
+	for _, match := range shownRecall.FindAllSubmatch(data, -1) {
+		h.ids[string(match[1])] = true
+	}
+	h.mu.Unlock()
+	return h.Writer.Write(data)
+}
+
+// notice tells about a stored copy unless a view already named that copy.
+func (h *hintWatch) notice(raw []byte, id string) {
+	h.mu.Lock()
+	shown := h.ids[id]
+	h.mu.Unlock()
+	if !shown {
+		_, _ = h.Writer.Write(rerunNotice(raw, id))
+	}
 }
 
 func isConsole(w io.Writer) bool {
@@ -655,21 +691,20 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 	}
 	base := rerunLoad(key, passKey)
 	if !base.found {
+		watch := &hintWatch{Writer: stdout, ids: map[string]bool{}}
 		tap := &rerunTap{}
-		code := runTerminalTapped(mode, "Rerun", receipt, argv, stdin, stdout, stderr, tap)
-		if tap.exited {
-			rerunRemember(key, passKey, false, tap.stdout.raw, tap.stderr.raw, code, !tap.stdout.over && !tap.stderr.over)
-		}
+		code := runTerminalTapped(mode, "Rerun", receipt, argv, stdin, watch, stderr, tap)
+		watch.notice(tap.raw, rerunRemember(key, passKey, false, tap.raw, code, tap.exited && !tap.over))
 		return code
 	}
 	measure := receipt != "" && !hookObservationDisabled()
-	stdout, viewOut := countObserved(stdout, measure)
-	stderr, viewErr := countObserved(stderr, measure)
-	out := newRerunStream(stdout, base.last[0], base.pass[0])
-	errs := newRerunStream(stderr, base.last[1], base.pass[1])
-	childOut, rawOut := countObserved(out, measure)
-	childErr, rawErr := countObserved(errs, measure)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, childOut, childErr
+	view, viewOut := countObserved(stdout, measure)
+	watch := &hintWatch{Writer: view, ids: map[string]bool{}}
+	out := newRerunStream(watch, base.last, base.pass)
+	feed := newPump(out)
+	child, rawOut := countObserved(feed, measure)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, child, child
+	cmd.WaitDelay = childWait
 	done, stopped := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -679,24 +714,29 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 			select {
 			case now := <-ticker.C:
 				out.progress(now)
-				errs.progress(now)
 			case <-done:
 				return
 			}
 		}
 	}()
 	producerErr := cmd.Run()
+	_ = feed.Close()
 	close(done)
 	<-stopped
+	leftRunning := errors.Is(producerErr, exec.ErrWaitDelay)
+	if leftRunning {
+		producerErr = nil
+	}
 	code := status(producerErr)
 	var exit *exec.ExitError
 	exited := producerErr == nil || errors.As(producerErr, &exit)
 	out.finish(code, base.exit)
-	errs.finish(code, base.exit)
-	complete := exited && out.err == nil && errs.err == nil
-	rerunRemember(key, passKey, true, out.raw, errs.raw, code, exited && !out.gaveBack && !errs.gaveBack)
-	observeCompletion(receipt, "Rerun", code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(),
-		complete && completeCounts(rawOut, rawErr, viewOut, viewErr))
+	if leftRunning {
+		_, _ = io.WriteString(watch, childWaitNotice)
+	}
+	complete := exited && out.err == nil
+	watch.notice(out.raw, rerunRemember(key, passKey, true, out.raw, code, exited && !out.gaveBack))
+	observeCompletion(receipt, "Rerun", code, rawOut.bytes(), 0, viewOut.bytes(), 0, complete && completeCounts(rawOut, viewOut))
 	if producerErr == nil && !complete {
 		return 1
 	}

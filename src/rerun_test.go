@@ -278,10 +278,10 @@ func TestRerunRecords(t *testing.T) {
 	if rerunLoad("k", "p").found {
 		t.Fatal("found a run that never happened")
 	}
-	rerunRemember("k", "p", false, pass, nil, 0, true)
-	rerunRemember("k", "p", true, fail, nil, 1, true)
+	rerunRemember("k", "p", false, pass, 0, true)
+	rerunRemember("k", "p", true, fail, 1, true)
 	base := rerunLoad("k", "p")
-	if !base.found || base.exit != 1 || !bytes.Equal(base.last[0], fail) || !bytes.Equal(base.pass[0], pass) {
+	if !base.found || base.exit != 1 || !bytes.Equal(base.last, fail) || !bytes.Equal(base.pass, pass) {
 		t.Fatal("last and last passing run were not both kept")
 	}
 	if rerunLoad("other", "p").found {
@@ -292,10 +292,10 @@ func TestRerunRecords(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, nativeID(pass)+".gz")); err != nil {
 		t.Fatal(err)
 	}
-	if base = rerunLoad("k", "p"); !base.found || base.pass[0] != nil {
+	if base = rerunLoad("k", "p"); !base.found || base.pass != nil {
 		t.Fatal("evicted passing run still used")
 	}
-	rerunRemember("k", "p", true, append(pass, "token: abc\n"...), nil, 0, true)
+	rerunRemember("k", "p", true, append(pass, "token: abc\n"...), 0, true)
 	if rerunLoad("k", "p").found {
 		t.Fatal("an unstorable run must clear the last run")
 	}
@@ -310,6 +310,13 @@ func TestRerunChild(t *testing.T) {
 		code = 3
 	}
 	os.Stdout.WriteString("banner\n")
+	if os.Getenv("RTK_RERUN_TEST_ORDER") == "1" {
+		for i := range 40 {
+			fmt.Fprintf(os.Stdout, "suite %d\n", i)
+			fmt.Fprintf(os.Stderr, "suite %d: FAILED\n", i)
+		}
+		os.Exit(1)
+	}
 	os.Stderr.Write(jestRun(time.Now().Nanosecond()%900+1, failing))
 	os.Exit(code)
 }
@@ -338,16 +345,39 @@ func TestRerunProcesses(t *testing.T) {
 		t.Setenv("RTK_RERUN_TEST_FAILING", step.failing)
 		var stdout, stderr bytes.Buffer
 		code := runRerun(step.session, "", []string{exe, "-test.run=^TestRerunChild$"}, nil, &stdout, &stderr)
-		view := stderr.String()
-		if code != step.code || stdout.String() != "banner\n" || !strings.Contains(view, "480 total") {
-			t.Fatalf("step %d: exit %d, stdout %q, stderr:\n%s", i, code, stdout.String(), view)
+		view := stdout.String()
+		if code != step.code || stderr.Len() != 0 || !strings.HasPrefix(view, "banner\n") && !step.short || !strings.Contains(view, "480 total") {
+			t.Fatalf("step %d: exit %d, stderr %q, stdout:\n%s", i, code, stderr.String(), view)
 		}
-		if short := strings.Contains(view, "[RTK rerun:") && len(view) < 1200; short != step.short {
+		if !step.short && !strings.Contains(view, "[RTK rerun: output kept") || !strings.Contains(view, "[full output: ") {
+			t.Fatalf("step %d: kept output without saying so:\n%s", i, view)
+		}
+		if short := strings.Contains(view, "unchanged lines]") && len(view) < 1200; short != step.short {
 			t.Fatalf("step %d: short=%t, %d bytes:\n%s", i, short, len(view), view)
 		}
 		if step.failing != "" && !strings.Contains(view, "Received: -1") {
 			t.Fatalf("step %d: failure hidden:\n%s", i, view)
 		}
+	}
+}
+
+// The review's case: errors must stay below the suite that caused them.
+func TestStreamsStayInOrder(t *testing.T) {
+	snapshotTestEnv(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RTK_RERUN_TEST_CHILD", "1")
+	t.Setenv("RTK_RERUN_TEST_ORDER", "1")
+	want := "banner\n"
+	for i := range 40 {
+		want += fmt.Sprintf("suite %d\nsuite %d: FAILED\n", i, i)
+	}
+	var stdout, stderr bytes.Buffer
+	code := runTerminalStreams("Store", []string{exe, "-test.run=^TestRerunChild$"}, nil, &stdout, &stderr)
+	if code != 1 || stdout.String() != want || stderr.Len() != 0 {
+		t.Fatalf("exit %d, stderr %q, stdout:\n%s", code, stderr.String(), stdout.String())
 	}
 }
 
@@ -360,6 +390,59 @@ func TestRerunCommands(t *testing.T) {
 	for _, command := range []string{"npm run build", "go build ./...", "cargo check", "npx tsc --noEmit", "make build", "git status", "npm run lint"} {
 		if testCommand(command) {
 			t.Errorf("wrongly recognized as a test command: %s", command)
+		}
+	}
+}
+
+type slowWriter struct{ bytes.Buffer }
+
+func (w *slowWriter) Write(data []byte) (int, error) {
+	time.Sleep(20 * time.Millisecond)
+	return w.Buffer.Write(data)
+}
+
+// A review found that a command's last lines were lost while the filter was
+// still busy with a large earlier part. The command must not wait for it.
+func TestPumpDoesNotHoldUpTheCommand(t *testing.T) {
+	out, want := &slowWriter{}, ""
+	p := newPump(out)
+	start := time.Now()
+	for i := range 40 {
+		line := fmt.Sprintf("line %d\n", i)
+		want += line
+		if _, err := io.WriteString(p, line); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if took := time.Since(start); took > 200*time.Millisecond {
+		t.Fatalf("writing took %v", took)
+	}
+	if err := p.Close(); err != nil || out.String() != want {
+		t.Fatalf("%v, got %q", err, out.String())
+	}
+}
+
+func TestTargetedCommands(t *testing.T) {
+	for _, command := range []string{
+		"npm test -- src/cart.test.ts", "npm test src/cart.test.ts", "npm run test:unit -- src/cart.test.ts", "pnpm test src/a.test.ts", "yarn test src/a.test.ts",
+		"npx jest src/cart.test.ts -t 'adds tax (10%)'", "npx vitest run src/a.test.ts -t \"adds tax\"", "node --test --test-name-pattern=total a.test.cjs",
+		"pytest tests/test_cart.py::TestCart::test_total", "pytest tests/test_cart.py::test_total[1-2] -x -q", "python -m pytest -k 'cart and not slow' --tb=short",
+		"python -m unittest tests.test_cart.CartTest.test_total", "go test ./src -run TestLogin -count=1 -v", "go test ./src -run '^TestLogin$/^expired$'",
+		"cargo test cart::tests::adds_tax", "cargo test -p shop adds_tax", "dotnet test --filter 'FullyQualifiedName~Cart&Category!=Slow'", "gradle test --tests 'shop.CartTest.adds*'",
+	} {
+		if !targetedTest(command) || !testCommand(command) {
+			t.Errorf("not covered: %s", command)
+		}
+	}
+	for _, command := range []string{
+		"npm test; whoami", "npm test -- a.ts; whoami", "npm test -- $env:X", "npm test -- \"$env:X\"", "npm test -- \"$(whoami)\"", "npm test -- `whoami`", "npm test -- a.ts | iex",
+		"npm test -- 'a' + 'b'", "npm test -- 'a''b'", "npm test -- 'a’; whoami; ‘b'", "npm test -- \"a”; whoami; “b\"", "npm test -- @args", "npm test -- a,b", "npm test -- (whoami)",
+		"npm test -- {a}", "npm test -- a > b", "npm test -- a\nwhoami", "npm test --  a", "npm test -- --token abc", "npm test --prefix ..", "npm run deploy", "npm run test:unit; ls",
+		"pytest 'a' whoami;", "pytest --collect-only", "pytest -p plugin", "pytest a.py&whoami", "go test ./src -exec evil", "go test -json ./...", "go test -run=a.b", "go test ./src -run",
+		"node --test --test-reporter=tap", "npx jest --json", "npx vitest", "vitest --watch", "pytest 'unterminated", "pytest \"--%\" -k \"a b\"", "pytest '--%'", "node --test \"a; b\"", "pytest ''x", "go test \"a\"\"b\"", "cargo run", "go testing",
+	} {
+		if targetedTest(command) {
+			t.Errorf("wrongly covered: %s", command)
 		}
 	}
 }

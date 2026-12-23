@@ -26,11 +26,22 @@ Literal `rg -n` searches may automatically group repeated file paths with exact 
 
 The [optional local usage monitor](scripts/usage-monitor/README.md) tracks verified output comparisons, observed recovery costs, and bounded native hook decisions and stream-byte counters.
 
-From its second run in a session, the same test command shows only what earlier runs did not: failures with their details, new lines, totals and the exit status, plus a command that recalls the full output. The tests still run every time.
+From its second run in a session, the same test command shows only what earlier runs did not: failures with their details, new lines, totals and the exit status, plus a command that recalls the full output. The tests still run every time. To make that possible the full output is kept on your PC, and the result says so.
 
-Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. Supported bare executables can keep stderr separate. Existing explicitly combined pipelines still follow their original PowerShell semantics.
+Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. A plain supported command returns normal and error output as one stream, in the order they were printed. Existing explicitly combined pipelines still follow their original PowerShell semantics.
 
 For a long structured terminal result you expect to inspect rather than pipe, use `npm test # rtk-evidence` to request a recoverable view. Follow its real recall command, replacing `--full` with `--find 'ID'`. Normal structured stdout stays raw; the explicit view is not machine data. If you already intend to archive and inspect a file, native redirection and a local query can be cheaper.
+
+## Claude Code
+
+The same executable has a separate adapter for Claude Code, on Windows with either its PowerShell or its Git Bash tool:
+
+~~~powershell
+./src/rtk-codex.exe claude install
+./src/rtk-codex.exe claude uninstall
+~~~
+
+It adds one PostToolUse hook to `~/.claude/settings.json` and its own folder, `~/.claude/rtk-output`. It never changes or approves a command, so your permission rules, prompts and timeouts work as before. Claude Code does not let a hook shorten the output of a failing command, so failing runs arrive in full. The Codex installation is not touched.
 
 ## Recovery
 

@@ -377,3 +377,93 @@ func TestNodeAssertionTrailerIsNotCSV(t *testing.T) {
 		}
 	}
 }
+
+// The review's case: 50 results, then a test that hangs until it is stopped.
+func TestFilterShowsHeldOutputWhenQuiet(t *testing.T) {
+	snapshotTestEnv(t)
+	quiet, hold := filterQuiet, filterHold
+	defer func() { filterQuiet, filterHold = quiet, hold }()
+	for _, steady := range []bool{false, true} {
+		filterQuiet, filterHold = 60*time.Millisecond, time.Hour
+		if steady {
+			filterQuiet, filterHold = time.Hour, 60*time.Millisecond
+		}
+		r, w := io.Pipe()
+		out := make(chan []byte, 200)
+		done := make(chan error, 1)
+		go func() { done <- filterAutomatic(r, previewWriter{out}) }()
+		var hung strings.Builder
+		for i := range 50 {
+			fmt.Fprintf(&hung, "PASS case-%d with its own name\n", i)
+		}
+		hung.WriteString(strings.Repeat("waiting for the lock to be released\n", 100) + "RUNNING deadlock.test\n")
+		io.WriteString(w, hung.String())
+		seen := ""
+		for !strings.HasSuffix(seen, "RUNNING deadlock.test\n") {
+			seen += string(nextWrite(t, out))
+		}
+		if strings.Count(seen, "PASS case-") != 50 || !strings.Contains(seen, "[x100]\n") {
+			t.Fatalf("steady=%t, held output shown wrongly:\n%s", steady, seen)
+		}
+		// Had it finished, the original is still recoverable exactly.
+		io.WriteString(w, "done\n")
+		w.Close()
+		filterDone(t, done)
+		for len(out) > 0 {
+			seen += string(<-out)
+		}
+		restored, err := engine([]string{"recall", nativeHintID(t, seen), "--full"}, nil)
+		if err != nil || string(restored) != hung.String()+"done\n" {
+			t.Fatalf("recall after an early view: %v", err)
+		}
+	}
+}
+
+func TestStructuredOutputIsNotKeptQuietly(t *testing.T) {
+	snapshotTestEnv(t)
+	raw := "[" + strings.Repeat("{\"email\":\"a@example.com\"},", 600) + "{}]"
+	var out bytes.Buffer
+	if err := filterPresentation(strings.NewReader(raw), &out, "--terminal-store", nil); err != nil || out.String() != raw {
+		t.Fatal("JSON changed")
+	}
+	if list, err := runRecall([]string{"recall", "--list"}); err != nil || !bytes.Contains(list, []byte("no recall entries")) {
+		t.Fatalf("a copy was kept: %s %v", list, err)
+	}
+}
+
+func TestSecretFormats(t *testing.T) {
+	long := strings.Repeat("a1B2", 12)
+	for _, secret := range []string{
+		"postgres://admin:hunter2@db.example.com/shop", "redis://:hunter2@cache:6379", "DB_PASS=hunter2", "\"MYSQL_PWD\": \"hunter2\"",
+		"AKIAIOSFODNN7EXAMPLE", "npm_" + long[:36], "glpat-" + long[:20], "xoxb-" + long[:24], "AIza" + long[:35],
+		"sk_live_" + long[:24], "hf_" + long[:34], "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.sig", "AccountKey = abc", "password: hunter2",
+		"sk_test_" + long[:24], "-----BEGIN PGP PRIVATE KEY BLOCK-----", "mysql --password hunter2", "PASS=hunter2", "db_pass: hunter2", "\"token\": \"abc\"", "Unexpected token: 'x', password=abc",
+	} {
+		if eligibleNative([]byte("line\n" + secret + "\n")) {
+			t.Errorf("not recognized: %s", secret)
+		}
+	}
+	for _, plain := range []string{
+		"--- PASS: TestLogin (0.00s)", "# pass 319", "http://localhost:4873/@scope/pkg", "test_pass PASSED", "https://example.com/a:b", "at Object.<anonymous> (src/a.js:3:1)",
+		"npm_config_cache is set", "user@example.com: 3 mails", "bypass: 3", "xbox-controller",
+		"tests_pass=12", "num_pass: 12", "first_pass: true", "PWD=/home/u/app", "PWD=C:\\work", "test parser::token::next ... ok", "test secret::tests::roundtrip ... ok",
+		"SyntaxError: Unexpected token: 'x'", "task-manager-integration-tests.spec.ts",
+	} {
+		if !eligibleNative([]byte("line\n" + plain + "\n")) {
+			t.Errorf("wrongly treated as a secret: %s", plain)
+		}
+	}
+}
+
+func TestSecretScanIsFast(t *testing.T) {
+	raw := []byte(strings.Repeat("PASS src/api/access/token/session-secrets.test.ts passes https://localhost/a (12 ms)\n", 8<<20/86))
+	start := time.Now()
+	if hasSecret(raw) {
+		t.Fatal("false positive")
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("scan of 8 MiB took %v", took)
+	} else {
+		t.Log(took)
+	}
+}

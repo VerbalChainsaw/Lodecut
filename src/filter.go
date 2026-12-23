@@ -20,6 +20,13 @@ const (
 	nextPreview  = 5 * time.Second
 )
 
+// Output is held back so that repeats can be folded, but never for long. A
+// command that hangs or is stopped must already have shown what it printed.
+var (
+	filterQuiet = 2 * time.Second  // no new output for this long
+	filterHold  = 10 * time.Second // steady output, oldest held line this old
+)
+
 // RTK may normalize CRLF to LF. A preview already displayed the original
 // newline, so compare complete line text and consume the equivalent newline
 // without redisplaying a line.
@@ -213,11 +220,14 @@ func filterPresentation(in io.Reader, out io.Writer, mode string, producerOK fun
 // force an entire large build back to raw. The recovery hash always covers the
 // complete original stream. Eligibility checks run before any persistent write.
 func eligibleNative(buf []byte) bool {
-	return len(buf) <= filterLimit && !recallDisabled() && !bytes.ContainsRune(buf, 0) && utf8.Valid(buf) && !sensitiveLine.Match(buf)
+	return len(buf) <= filterLimit && !recallDisabled() && !bytes.ContainsRune(buf, 0) && utf8.Valid(buf) && !hasSecret(buf)
 }
 func recoveryHint(id string) string {
-	return "[full output: & " + quote(filepath.Join(appDir(), "rtk-codex.exe")) + " recall " + id + " --full]"
+	return "[full output: " + recallProgram() + " recall " + id + " --full]"
 }
+
+// How the agent's shell starts this executable. Codex runs PowerShell.
+var recallProgram = func() string { return "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) }
 
 func compactLive(buf []byte, previewed int) []byte {
 	if len(buf) < 512 || !eligibleNative(buf) || structuredOutput(buf) || hasFoldMarkers(buf) {
@@ -334,10 +344,18 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 		timer.Stop()
 		timerTick = nil
 	}
+	var holdTick <-chan time.Time
+	if initial > 0 {
+		hold := time.NewTicker(min(filterQuiet, filterHold) / 4)
+		defer hold.Stop()
+		holdTick = hold.C
+	}
 	previewDue := false
 	previewed := 0
 	passthrough := false
 	var buf []byte
+	var lastRead, heldSince time.Time
+	var folded [][2]int // parts of buf already shown folded
 
 	write := func(data []byte) error {
 		if len(data) == 0 {
@@ -394,8 +412,58 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 		return nil
 	}
 
+	// Show what is held so far. A profitable part may be folded; the hint that
+	// recovers the original follows at the end of the output.
+	flush := func(end int) error {
+		segment := buf[previewed:end]
+		if len(segment) == 0 {
+			return nil
+		}
+		view := segment
+		if allowExpanded && len(segment) >= 512 && eligibleNative(buf) && !structuredOutput(buf) && !hasFoldMarkers(buf) {
+			short := foldLog(segment)
+			before, after := estimatedTokens(segment), estimatedTokens(short)
+			if before-after >= 24 && after*100 <= before*85 {
+				view = short
+				folded = append(folded, [2]int{previewed, end})
+			}
+		}
+		previewed = end
+		heldSince = time.Now()
+		return write(view)
+	}
+	// The original could not be stored, so repeat the folded parts in full.
+	unfold := func() error {
+		if len(folded) == 0 {
+			return nil
+		}
+		if err := write([]byte("\n[RTK: the full output could not be stored. The folded parts follow in full.]\n")); err != nil {
+			return err
+		}
+		for _, part := range folded {
+			if err := write(buf[part[0]:part[1]]); err != nil {
+				return err
+			}
+		}
+		folded = nil
+		return write([]byte("[RTK: end of folded parts]\n"))
+	}
+
 	for {
 		select {
+		case now := <-holdTick:
+			if passthrough || len(buf) == previewed {
+				continue
+			}
+			var err error
+			if now.Sub(lastRead) >= filterQuiet {
+				err = flush(len(buf))
+			} else if now.Sub(heldSince) >= filterHold {
+				err = flush(max(previewed, bytes.LastIndexByte(buf, '\n')+1))
+			}
+			if err != nil {
+				return err
+			}
 		case <-timerTick:
 			timerTick = nil
 			previewDue = true
@@ -403,8 +471,15 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 				return err
 			}
 		case read := <-reads:
+			lastRead = time.Now()
+			if len(buf) == previewed {
+				heldSince = lastRead
+			}
 			if !passthrough && len(buf)+len(read.data) > filterLimit {
 				if err := write(buf[previewed:]); err != nil {
+					return err
+				}
+				if err := unfold(); err != nil {
 					return err
 				}
 				buf = nil
@@ -441,6 +516,19 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 				}
 				if err := write(result); err != nil {
 					return err
+				}
+				if len(folded) > 0 {
+					id := nativeID(buf)
+					hint := []byte(recoveryHint(id))
+					if !eligibleNative(buf) || publishNative(buf, id) != nil {
+						if err := unfold(); err != nil {
+							return err
+						}
+					} else if !bytes.Contains(result, hint) {
+						if err := write(append(append([]byte("\n"), hint...), '\n')); err != nil {
+							return err
+						}
+					}
 				}
 				if compressed {
 					prune()

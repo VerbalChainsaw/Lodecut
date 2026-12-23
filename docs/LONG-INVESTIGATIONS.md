@@ -21,15 +21,17 @@ Six runs of one test command in a row: passing, passing again, one bug, the same
 
 | Command | Raw | 1.2.1 | With run comparison | Reduction from raw |
 | --- | ---: | ---: | ---: | ---: |
-| node --test | 87,540 | 89,109 | 16,047 | 82% |
-| go test -v ./... | 54,160 | 54,788 | 9,711 | 82% |
-| pytest -v | 36,336 | 36,690 | 6,924 | 81% |
-| npx jest | 45,012 | 45,012 | 12,385 | 72% |
-| go test ./... | 2,834 | 2,834 | 1,020 | 64% |
-| npx vitest run | 23,626 | 23,626 | 8,650 | 63% |
-| pytest | 3,180 | 3,180 | 1,297 | 59% |
+| node --test | 87,540 | 89,109 | 16,051 | 82% |
+| go test -v ./... | 54,160 | 54,788 | 9,708 | 82% |
+| pytest -v | 36,336 | 36,690 | 6,932 | 81% |
+| npx jest | 45,012 | 45,012 | 12,498 | 72% |
+| go test ./... | 2,834 | 2,834 | 1,093 | 61% |
+| npx vitest run | 23,626 | 23,626 | 8,240 | 65% |
+| pytest | 3,180 | 3,180 | 1,365 | 57% |
 
-The output came from the real test runners, on a made-up project of 40 test files with 320 tests, a quarter of which log a warning in the JavaScript suites. The first run is never shorter, so longer sequences save more and a single run saves nothing. Every failing run still showed the failing test and its values.
+The output came from the real test runners, on a made-up project of 40 test files with 320 tests, a quarter of which log a warning in the JavaScript suites. The first run costs about 70 tokens more, for the line that says its output was kept, so longer sequences save more and a single run saves nothing. Every failing run still showed the failing test and its values.
+
+In Claude Code the same six `pytest -v` runs went from 28,750 to 11,040 tokens, 62% less, measured in Claude Code 2.1.356 with scripted model replies. Passing runs shrink as above. Failing runs do not, because Claude Code does not accept replacement output for them. It already cuts those to about 10,000 characters itself.
 
 Limits: these ran on Linux with the Windows mutex replaced by a stub, and without the PowerShell wrapper. Results were counted in full, although Codex clips very long ones. Current Jest and Vitest versions detect Codex and print only totals for passing tests, so they leave little to save.
 

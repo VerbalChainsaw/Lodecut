@@ -18,7 +18,6 @@ import (
 // including package names, times, coverage and original order.
 var goPass = regexp.MustCompile(`^ok[ \t]+[A-Za-z0-9_./@+~:-]+[ \t]+(?:[0-9]+(?:\.[0-9]+)?s|\(cached\))(?:[ \t]+coverage: [0-9.]+% of statements)?$`)
 var cargoPass = regexp.MustCompile(`^test [A-Za-z0-9_:.<>-]+ \.\.\. ok$`)
-var sensitiveLine = regexp.MustCompile("(?i)-----BEGIN [\\w ]*PRIVATE KEY-----|(?:authorization|cookie|password|passwd|secret|access[_-]?key|api[_-]?key|token)\\s*[\"']?\\s*[:=]|(?:gh[pousr]_|github_pat_|sk-|Bearer )[a-zA-Z0-9_-]{16,}")
 
 func recordType(s []byte) string {
 	if len(s) > 2048 {

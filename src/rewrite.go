@@ -24,8 +24,12 @@ func job(c string) bool {
 // Commands whose job is to run tests. A repeat in the same session shows only
 // what differs from earlier runs.
 func testCommand(c string) bool {
-	return matches("(?:npm|pnpm|yarn|bun) (?:run )?test|(?:mvn|gradle|gradlew) test|make (?:test|check)|(?:node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|(?:cargo|go|dotnet) test|(?:npx )?(?:vitest run|jest))(?: .*)?", c)
+	return matches("(?:npm|pnpm|yarn|bun) (?:run )?test|(?:mvn|gradle|gradlew) test|make (?:test|check)|(?:node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|(?:cargo|go|dotnet) test|(?:npx )?(?:vitest run|jest))(?: .*)?", c) || targetedTest(c)
 }
+
+// Commands that may handle secrets, produce machine data or never finish.
+var privateCommand = regexp.MustCompile("(?i)secret|passwd|password|token|credential|auth|api[-_]?key|\\.env|json|xml|junit|sarif|watch|reporter|interactive|\\.pem")
+
 func rewrite(input, session string) string {
 	if len(input) > 2048 {
 		return ""
@@ -48,7 +52,8 @@ func rewrite(input, session string) string {
 		return ""
 	}
 	search := explicitMode == "" && searchCommand(input)
-	if !search && strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
+	targeted := !search && targetedTest(input)
+	if !search && !targeted && strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
 		return ""
 	}
 	c := strings.Trim(input, " ")
@@ -72,18 +77,24 @@ func rewrite(input, session string) string {
 		default:
 			return ""
 		}
-		if regexp.MustCompile("(?i)secret|passwd|password|token|credential|auth|api[-_]?key|\\.env|json|xml|junit|sarif|watch|reporter|interactive|\\.pem").MatchString(c) {
+		if privateCommand.MatchString(c) {
 			return ""
 		}
 		// A terminal summary may follow one known, non-short-circuiting consumer.
 		// Tee sees the original stream. Never rewrite an upstream element in isolation.
 		producer, sink, piped := strings.Cut(c, " | ")
+		if targeted { // any " | " is inside quotes
+			producer, sink, piped = c, "", false
+		}
 		if piped && !matches("Select-Object -Last [1-9][0-9]{0,5}|Tee-Object -FilePath (?:[a-zA-Z0-9_./-]+|'[a-zA-Z0-9_.][a-zA-Z0-9_./ -]*')", sink) {
 			return ""
 		}
 		stages := strings.Split(producer, " && ")
 		if len(stages) > 2 || (piped && len(stages) > 1) {
 			return ""
+		}
+		if targeted {
+			stages = nil
 		}
 		for _, s := range stages {
 			// An explicit human evidence request can run a bare literal local
@@ -100,7 +111,7 @@ func rewrite(input, session string) string {
 			return ""
 		}
 	}
-	bare := search || (!git || explicitMode == "Repeat") && !strings.ContainsAny(c, "|&<>")
+	bare := search || (!git || explicitMode == "Repeat") && (targeted || !strings.ContainsAny(c, "|&<>"))
 	if explicitMode != "" && !bare {
 		return ""
 	}

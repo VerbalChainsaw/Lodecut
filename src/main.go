@@ -69,6 +69,18 @@ func run(args []string) int {
 		return 0
 	}
 	switch args[0] {
+	case "claude-hook":
+		if len(args) != 1 {
+			return 2
+		}
+		handleClaudeHook(os.Stdin, os.Stdout)
+		return 0
+	case "claude":
+		if len(args) != 2 || args[1] != "install" && args[1] != "uninstall" {
+			fmt.Fprintln(os.Stderr, "usage: claude install | claude uninstall")
+			return 2
+		}
+		return claudeSetup(args[1] == "install", os.Stdout, os.Stderr)
 	case "git-resolved":
 		if len(args) < 4 || args[2] != "--" || !filepath.IsAbs(args[1]) ||
 			!matches("git (?:status|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", "git "+strings.Join(args[3:], " ")) {
@@ -173,7 +185,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use filter, run <exe> [args], claude install|uninstall, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

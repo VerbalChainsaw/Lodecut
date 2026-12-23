@@ -23,7 +23,9 @@ The new full-output hint prints the executable path for the actual profile. Use 
 
 Invalid limits use defaults. Cleanup runs when entries are accessed/written or through prune. A fifteen-second grace protects recent publications. If capacity cannot accept a verified entry, output remains raw. Interrupted pending records older than 24 hours can be removed. Recall storage uses marked profile directories with a Windows mutex. Native entries are gzip archives with content-derived IDs. Existing SQLite entries remain in the same indexed retention area. No service or separate database server is required.
 
-Test commands keep the output of every finished run, including the first, so that a later run has something to compare with. It uses the store and limits above. Comparisons expire after 24 hours.
+Test commands keep the output of every finished run, including the first, so that a later run has something to compare with. The first result that is kept, and every later one, shows a line with its recall command. It uses the store and limits above. Comparisons expire after 24 hours. Output that contains a recognized password, key or token is not kept. JSON and other structured results are kept only when an explicit mode such as `# rtk-evidence` asks for it.
+
+For Claude Code the store is `~/.claude/rtk-output/.rtk-output-state`. `claude uninstall` removes the hook and the program and leaves kept output there; delete the folder to remove it.
 
 Use # raw for sensitive material and machine consumers. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
 
