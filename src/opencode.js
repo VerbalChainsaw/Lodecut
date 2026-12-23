@@ -27,7 +27,7 @@ const ask = (message) =>
 
 export const RtkCodex = async ({ directory }) => ({
   "tool.execute.after": async (input, output) => {
-    if (input.tool !== "bash" || typeof output?.output !== "string" || output.output.length < 400 || output.metadata?.truncated) return
+    if (input.tool !== "bash" || typeof output?.output !== "string" || output.output.length < 400) return
     const answer = await ask({
       event: "after",
       session: input.sessionID,
@@ -35,6 +35,7 @@ export const RtkCodex = async ({ directory }) => ({
       command: input.args?.command,
       output: output.output,
       exit: output.metadata?.exit,
+      file: output.metadata?.truncated ? output.metadata.outputPath || "?" : undefined,
     })
     if (typeof answer.output === "string") output.output = answer.output
   },

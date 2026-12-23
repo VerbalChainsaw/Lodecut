@@ -115,6 +115,29 @@ func (r agentRun) view() string {
 	return string(view)
 }
 
+// A result that the agent cut and saved. The hook names the file, and what the
+// agent shows of it has to be in there.
+func (r agentRun) tooLarge(path, shown string) string {
+	if !filepath.IsAbs(path) || recallDisabled() || ownCommand.MatchString(r.command) {
+		return ""
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > filterLimit {
+		return ""
+	}
+	raw, err := os.ReadFile(path)
+	if end := shown[len(shown)-min(len(shown), 200):]; err != nil || !strings.Contains(shown, path) || !bytes.Contains(raw, []byte(strings.TrimSpace(end))) {
+		return ""
+	}
+	recallProgram = agentRecallProgram(r.shell)
+	producing = labelFor(r.session, r.shell, r.folder, r.command)
+	view := oversized(r.command, raw)
+	if view != nil {
+		pruneRecall()
+	}
+	return string(view)
+}
+
 // Gemini CLI and Qwen Code wrap the output in lines of their own. They stay.
 var (
 	geminiResult  = regexp.MustCompile(`(?s)^((?:<untrusted_context>\n)?(?:Command: [^\n]*\n)?(?:Directory: [^\n]*\n)?Output(?: \(stdout and stderr combined\))?: )(.*?)((?:\n(?:Error|Execution Error|Exit Code|Signal|Background PIDs|Process Group PGID): [^\n]*)*(?:\n</untrusted_context>)?\n?)$`)
@@ -247,6 +270,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			Command string `json:"command"`
 			Output  string `json:"output"`
 			Exit    *int   `json:"exit"`
+			File    string `json:"file"` // the complete text of a result that OpenCode cut
 		}
 		if json.Unmarshal(data, &event) != nil {
 			return
@@ -262,7 +286,13 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		if event.Exit != nil {
 			run.code, run.known = *event.Exit, true
 		}
-		if view := run.view(); view != "" {
+		view := ""
+		if event.File != "" {
+			view = run.tooLarge(event.File, event.Output)
+		} else {
+			view = run.view()
+		}
+		if view != "" {
 			answer(map[string]string{"output": view})
 		}
 	}
