@@ -323,7 +323,14 @@ func factorPasses(lines [][]byte, start int) ([]byte, int) {
 		defer func() { out.WriteString(tail) }()
 		for _, heading := range headings {
 			if group := names[heading]; len(group) >= passGroupMinimum {
-				fmt.Fprintf(&out, "[%d passing, each as: %s]\n%s\n", len(group), heading, strings.Join(numbered(group), "\n"))
+				shown := numbered(group)
+				// Keep the newest completed test identity explicit. A numeric range
+				// is reversible, but its final endpoint is otherwise not a literal
+				// name for a following message or investigation to refer to.
+				if shown[len(shown)-1] != group[len(group)-1] {
+					shown = append(numbered(group[:len(group)-1]), group[len(group)-1])
+				}
+				fmt.Fprintf(&out, "[%d passing, each as: %s]\n%s\n", len(group), heading, strings.Join(shown, "\n"))
 			} else {
 				for _, name := range group {
 					out.WriteString(strings.ReplaceAll(heading, "NAME", name) + "\n")

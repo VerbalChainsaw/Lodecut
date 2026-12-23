@@ -19,3 +19,7 @@ Prior [1.2.1-rc.1 structured terminal recovery](TERMINAL-EVIDENCE-RC.md) and [po
 ## Local usage accounting
 
 [Usage monitor and accounting contract](../scripts/usage-monitor/README.md). The local user task runs every 15 minutes and writes the current rolling and deployment-cohort report under the ignored outputs/reports/usage directory. Native decision receipts distinguish bypasses from measurable stream transformations; the observer reconciles them separately from model-visible token comparisons.
+
+[Claude Test 4 qualification and source recovery](evidence/claude-test4-20261223/README.md) (newer binary-only candidate; not installed).
+
+[Industry comparison and matched investigation benchmark direction (2026-12-23)](evidence/industry-comparison-20261223.md).
