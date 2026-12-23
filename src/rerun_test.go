@@ -124,6 +124,14 @@ func TestRerunAccountsForEveryLine(t *testing.T) {
 		}
 		return []byte(b.String())
 	}
+	printed := func(index rerunLines, text string) (n int) {
+		for key, times := range index.other {
+			if key[strings.LastIndexByte(key, 1)+1:] == text {
+				n += times
+			}
+		}
+		return n
+	}
 	marker := regexp.MustCompile(`^\[(?:\d+ unchanged lines|x(\d+))\]$`)
 	for range 60 {
 		raw, last, green := make1(), make1(), make1()
@@ -152,10 +160,10 @@ func TestRerunAccountsForEveryLine(t *testing.T) {
 					t.Fatalf("hid new passing line %q", line)
 				}
 			case rerunOther:
-				if hidOther[text]++; hidOther[text] > max(lastIndex.other[text], greenIndex.other[text]) {
+				if hidOther[text]++; hidOther[text] > printed(lastIndex, text)+printed(greenIndex, text) {
 					t.Fatalf("hid %q more often than an earlier run printed it", line)
 				}
-				if greenIndex.other[text] == 0 && !noiseLine.MatchString(strings.TrimSpace(line)) {
+				if printed(greenIndex, text) == 0 && !noiseLine.MatchString(strings.TrimSpace(line)) {
 					t.Fatalf("hid a detail of a repeated failure: %q", line)
 				}
 			default:
@@ -804,5 +812,116 @@ func TestPassingSuites(t *testing.T) {
 	foldLog([]byte(strings.Repeat("▶ a\n▶ b\n  ✔ c (1ms)\n", 20000)))
 	if time.Since(start) > 3*time.Second {
 		t.Fatal(time.Since(start))
+	}
+}
+
+// What an adversarial review found: the view must say where a line stands and
+// must not call a run the same when a value moved, came back or was swapped.
+func TestRerunPlaces(t *testing.T) {
+	snapshotTestEnv(t)
+	goRun := func(values map[int]int) []byte {
+		var b strings.Builder
+		for i := range 14 {
+			v := 100 + i
+			if new, ok := values[i]; ok {
+				v = new
+			}
+			fmt.Fprintf(&b, "=== RUN   TestCase%d\n    case_test.go:9: computed total = %d\n--- PASS: TestCase%d (0.00s)\n", i, v, i)
+		}
+		return []byte(b.String() + "PASS\nok  \texample.com/shop\t0.01s\n")
+	}
+	green := goRun(nil)
+	_, view := rerunView(t, goRun(map[int]int{3: 107}), green, green, 0, 0)
+	if !strings.Contains(view, "TestCase3\n    case_test.go:9: computed total = 107\n") || strings.Contains(view, "TestCase7\n") {
+		t.Fatalf("the changed value is not under its test:\n%s", view)
+	}
+	_, view = rerunView(t, goRun(map[int]int{3: 107, 7: 103}), green, green, 0, 0)
+	if strings.Contains(view, "same as before") || strings.Count(view, "computed total") != 2 {
+		t.Fatalf("swapped values:\n%s", view)
+	}
+	// The same without tests.
+	plain := func(a, b int) []byte {
+		return []byte(strings.Repeat("reading a file with a rather long name\n", 1) + passes(40) + fmt.Sprintf("stock A\n%d\nstock B\n%d\n", a, b))
+	}
+	_, view = rerunView(t, plain(107, 103), plain(103, 107), plain(103, 107), 0, 0)
+	if strings.Contains(view, "same as before") || !strings.Contains(view, "stock A\n107\n") {
+		t.Fatalf("swapped lines:\n%s", view)
+	}
+
+	// A value that is back is not unchanged.
+	shop := func(total, extra, tail string) []byte {
+		return []byte("PASS src/cart.test.js\ncart total after discount = " + total + "\n" + extra + passes(40) + tail)
+	}
+	warning := "(node) DeprecationWarning: old call\n"
+	first, second := shop("100", warning, ""), shop("0", "", "FAIL src/a.test.js\n")
+	_, view = rerunView(t, shop("100", warning, "FAIL src/b.test.js\n"), second, first, 1, 1)
+	if !strings.Contains(view, "discount = 100") || !strings.Contains(view, "DeprecationWarning") {
+		t.Fatalf("hid what the last run did not print:\n%s", view)
+	}
+
+	// Only TAP and Playwright number their tests.
+	_, view = rerunView(t, []byte("ok 500 responses checked\n"+passes(40)), []byte("ok 200 responses checked\n"+passes(40)), nil, 0, 0)
+	if !strings.Contains(view, "ok 500 responses checked") {
+		t.Fatal(view)
+	}
+	_, view = rerunView(t, []byte("✓ ok\n"+passes(40)), []byte("✓ ok\n✓ 200 ok\n"+passes(40)), nil, 0, 0)
+	if !strings.Contains(view, "(1): ✓ 200 ok]") {
+		t.Fatal(view)
+	}
+
+	// A test that stopped running is named, also when it failed before.
+	cargo := func(names string) string {
+		var b strings.Builder
+		for _, name := range strings.Fields(names) {
+			b.WriteString("test cart::" + name + " ... ok\n")
+		}
+		for i := range 30 {
+			fmt.Fprintf(&b, "test cart::case_number_%d ... ok\n", i)
+		}
+		return b.String()
+	}
+	_, view = rerunView(t, []byte("warning: unused variable: `total`\n"+strings.ReplaceAll(cargo("adds"), "cart::", "")),
+		[]byte(strings.ReplaceAll(cargo("adds total"), "cart::", "")), nil, 0, 0)
+	if !strings.Contains(view, "no pass line this time (1): test total ... ok") {
+		t.Fatal(view)
+	}
+	for _, runner := range []struct{ fail, pass, other string }{
+		{"tests/test_a.py::test_seven FAILED [ 50%]", "tests/test_a.py::test_seven PASSED [ 50%]", "tests/test_a.py::test_%d PASSED [ 50%%]"},
+		{"--- FAIL: TestSeven (0.00s)", "--- PASS: TestSeven (0.00s)", "--- PASS: TestNumber%d (0.00s)"},
+		{"test cart::seven ... FAILED", "test cart::seven ... ok", "test cart::number_%d ... ok"},
+	} {
+		var others strings.Builder
+		for i := range 40 {
+			fmt.Fprintf(&others, runner.other+"\n", i)
+		}
+		last := []byte(others.String() + runner.fail + "\n")
+		_, view = rerunView(t, []byte(others.String()), last, nil, 0, 1)
+		if !strings.Contains(view, "failed last time and did not report now (1): ") {
+			t.Fatalf("%s:\n%s", runner.fail, view)
+		}
+		_, view = rerunView(t, []byte(others.String()+runner.pass+"\n"), last, nil, 0, 1)
+		if strings.Contains(view, "did not report") {
+			t.Fatal(view)
+		}
+	}
+}
+
+func passes(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "PASS src/feature-%d.test.js\n", i)
+	}
+	return b.String()
+}
+
+func TestSlowTapTestKeepsItsOwnTime(t *testing.T) {
+	var b strings.Builder
+	for i := 1; i <= 30; i++ {
+		fmt.Fprintf(&b, "ok %d - quick test number %d of the cart\n", i, i)
+	}
+	b.WriteString("  ---\n  duration_ms: 5321.5\n  ...\n")
+	view := string(foldLog([]byte(b.String())))
+	if strings.Count(view, "5321 ms") != 1 || !strings.Contains(view, "ok 30 - quick test number 30 of the cart # 5321 ms") {
+		t.Fatal(view)
 	}
 }

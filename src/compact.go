@@ -357,6 +357,9 @@ func factorPasses(lines [][]byte, start int) ([]byte, int) {
 		if tapPass.MatchString(text) {
 			// TAP gives the time on one of the next lines.
 			for _, detail := range lines[start+i+1 : min(start+i+4, end)] {
+				if tapPass.Match(bytes.TrimRight(detail, "\r\n")) {
+					break
+				}
 				if match := tapSlow.FindSubmatch(detail); match != nil {
 					slow = true
 					text += " # " + string(match[1]) + " ms"
