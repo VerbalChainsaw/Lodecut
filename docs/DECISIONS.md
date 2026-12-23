@@ -15,3 +15,7 @@ The measured stderr replay provides the largest new payoff. Positive-format reve
 ## 1.2.1 coverage and conservative search
 
 Choose native pre-execution eligibility and verified path-grouped output for literal ripgrep. Leave arbitrary shell composition and machine pipelines intact. Favor planned native heading or narrow capture/query when the task already identifies the evidence. Count native decision and stream-byte observations separately from observed model-facing token and recovery comparisons. The [qualification report](TERMINAL-1.2.1.md) includes the measured payoff, limits and alternatives.
+
+## After 1.2.1
+
+What was tried and dropped, with the reason, is in [changes since 1.2.1](CHANGES-SINCE-1.2.1.md#tried-and-dropped).
