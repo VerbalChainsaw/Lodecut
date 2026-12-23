@@ -158,7 +158,7 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 				code, _ = strconv.Atoi(exit[1])
 				known = true
 			}
-			observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(event.Error), nil, code, known)
+			observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(event.Error), nil, code, known, true)
 		}
 	}
 }

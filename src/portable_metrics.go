@@ -114,7 +114,7 @@ func observedReason(command string, shortened bool) string {
 // Call only for completed app-visible output, with the actual view returned by
 // the host adapter (nil = raw). A previously wrapped command isn't a second
 // producer; its native accounting already exists.
-func observeAgentView(app, session, toolUse, folder, command string, raw, view []byte, code int, known bool) {
+func observeAgentView(app, session, toolUse, folder, command string, raw, view []byte, code int, known bool, hostFailure ...bool) {
 	if ownCommand.MatchString(command) {
 		return
 	}
@@ -123,7 +123,7 @@ func observeAgentView(app, session, toolUse, folder, command string, raw, view [
 	if view == nil || len(view) == 0 {
 		shown = original
 	}
-	observePortableResult(app, session, toolUse, folder, command, "host", original, shown, true, code, known)
+	observePortableResult(app, session, toolUse, folder, command, "host", original, shown, true, code, known, hostFailure...)
 }
 
 // The pipe route counts bytes from the actual stream, not the host's later
@@ -138,13 +138,21 @@ func observePipeOutcome(event claudeEventInput, run string, code int) {
 	now := time.Now().UTC()
 	_ = appendPortable(now, portableObservation{Kind: "outcome", ID: portableIdentity("claude", sessionHash(event.Session), run), At: now.Format(time.RFC3339Nano), App: "claude", Project: projectIdentity(event.Cwd), Known: true, Status: code, Reason: "pipe_exit"})
 }
-func observePortableResult(app, session, toolUse, folder, command, source string, raw, view int64, complete bool, code int, known bool) {
+func observePortableResult(app, session, toolUse, folder, command, source string, raw, view int64, complete bool, code int, known bool, hostFailure ...bool) {
 	if hookObservationDisabled() || raw < 0 || view < 0 {
 		return
 	}
 	now := time.Now().UTC()
+	reason := observedReason(command, view < raw)
+	if len(hostFailure) > 0 && hostFailure[0] {
+		reason = "host_failure"
+	} else if !complete {
+		reason = "incomplete"
+	} else if known && code != 0 {
+		reason = "producer_failed"
+	}
 	_ = appendPortable(now, portableObservation{Kind: "result", ID: portableIdentity(app, session, toolUse), At: now.Format(time.RFC3339Nano),
-		App: app, Project: projectIdentity(folder), Source: source, Reason: observedReason(command, view < raw), Raw: raw, View: view,
+		App: app, Project: projectIdentity(folder), Source: source, Reason: reason, Raw: raw, View: view,
 		Complete: complete, Known: known, Status: code})
 }
 
@@ -475,7 +483,11 @@ func runSavings(args []string, out, errOut io.Writer) int {
 		if n.post != nil {
 			delete(post, "codex"+id)
 			v := n.post
-			addMetricResult(get(metricKey{v.App, v.Project}), v.Raw, v.View, v.Complete, v.Known, v.Status)
+			t := get(metricKey{v.App, v.Project})
+			addMetricResult(t, v.Raw, v.View, v.Complete, v.Known, v.Status)
+			if !v.Known && v.Reason == "host_failure" {
+				t.failures++
+			}
 			continue
 		}
 		t := get(metricKey{"codex", project})
@@ -493,7 +505,11 @@ func runSavings(args []string, out, errOut io.Writer) int {
 			v.Status, v.Known = o.Status, o.Known
 			delete(outcomes, key)
 		}
-		addMetricResult(get(metricKey{v.App, v.Project}), v.Raw, v.View, v.Complete, v.Known, v.Status)
+		t := get(metricKey{v.App, v.Project})
+		addMetricResult(t, v.Raw, v.View, v.Complete, v.Known, v.Status)
+		if !v.Known && v.Reason == "host_failure" {
+			t.failures++
+		}
 	}
 	for _, o := range outcomes {
 		t := get(metricKey{o.App, o.Project})

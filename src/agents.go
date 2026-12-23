@@ -234,7 +234,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		}
 		before, output, after, code, ok := geminiParts(text)
 		if !ok {
-			observeAgentView(name, event.Session, event.ToolUse, event.Cwd, event.command(), []byte(text), nil, 0, false)
+			observeAgentView(name, event.Session, event.ToolUse, event.Cwd, event.command(), []byte(text), nil, 0, false, event.Event == "PostToolUseFailure")
 			return
 		}
 		folder := event.Cwd
@@ -284,7 +284,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			return
 		}
 		if event.Error != "" {
-			observeAgentView(name, event.Session, "", event.Cwd, command, []byte(event.Error), nil, 0, false)
+			observeAgentView(name, event.Session, "", event.Cwd, command, []byte(event.Error), nil, 0, false, true)
 			return
 		}
 		if json.Unmarshal(event.Result["textResultForLlm"], &text) != nil {

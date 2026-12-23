@@ -60,7 +60,7 @@ export default function lodecut(pi: any) {
     let status = details.exitCode ?? structured?.exit_code
     if (!Number.isInteger(status)) status = undefined
     const raw = async () => {
-      await request({event:"raw", session, folder, command, output:text, shell, exit:status, call:event.toolCallId})
+      await request({event:"raw", session, folder, command, output:text, shell, exit:status, failed:event.isError===true, call:event.toolCallId})
       return undefined
     }
     if (event.isError || text.length < 400) return raw()

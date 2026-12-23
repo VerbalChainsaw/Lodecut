@@ -39,6 +39,7 @@ func piFinished(name string, data []byte, out io.Writer) {
 		Shell   string `json:"shell"`
 		Call    string `json:"call"`
 		Exit    *int   `json:"exit"`
+		Failed  bool   `json:"failed"`
 	}
 	if json.Unmarshal(data, &event) != nil {
 		return
@@ -61,7 +62,7 @@ func piFinished(name string, data []byte, out io.Writer) {
 		if event.Exit != nil {
 			code = *event.Exit
 		}
-		observeAgentView(name, session, event.Call, event.Folder, event.Command, []byte(event.Output), nil, code, event.Exit != nil)
+		observeAgentView(name, session, event.Call, event.Folder, event.Command, []byte(event.Output), nil, code, event.Exit != nil, event.Failed)
 		return
 	}
 	view := (agentRun{shell: event.Shell, session: session, folder: event.Folder, command: event.Command, output: event.Output, known: true, code: 0}).view()
