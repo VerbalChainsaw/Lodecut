@@ -31,6 +31,7 @@ export const Lodecut = async ({ directory }) => ({
     const answer = await ask({
       event: "after",
       session: input.sessionID,
+      call: input.callID,
       folder: input.args?.workdir || directory,
       command: input.args?.command,
       output: output.output,

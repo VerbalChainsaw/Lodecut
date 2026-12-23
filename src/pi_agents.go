@@ -47,7 +47,7 @@ func piFinished(name string, data []byte, out io.Writer) {
 		forgetShown(name + ":" + event.Session)
 		return
 	}
-	if event.Event != "after" || event.Exit == nil || *event.Exit != 0 || (event.Shell != "Bash" && (event.Shell != "PowerShell" || name != "pi")) {
+	if (event.Event != "after" && event.Event != "raw") || (event.Shell != "Bash" && (event.Shell != "PowerShell" || name != "pi")) {
 		return
 	}
 	// Prefix the session to isolate repeat state even if two hosts emit the same ID.
@@ -56,7 +56,17 @@ func piFinished(name string, data []byte, out io.Writer) {
 		return
 	}
 	handledCall = callID(session, event.Call)
-	if view := (agentRun{shell: event.Shell, session: session, folder: event.Folder, command: event.Command, output: event.Output, known: true, code: 0}).view(); view != "" {
+	if event.Event == "raw" || event.Exit == nil || *event.Exit != 0 {
+		var code int
+		if event.Exit != nil {
+			code = *event.Exit
+		}
+		observeAgentView(name, session, event.Call, event.Folder, event.Command, []byte(event.Output), nil, code, event.Exit != nil)
+		return
+	}
+	view := (agentRun{shell: event.Shell, session: session, folder: event.Folder, command: event.Command, output: event.Output, known: true, code: 0}).view()
+	observeAgentView(name, session, event.Call, event.Folder, event.Command, []byte(event.Output), []byte(view), 0, true)
+	if view != "" {
 		_ = json.NewEncoder(out).Encode(map[string]string{"output": view})
 	}
 }

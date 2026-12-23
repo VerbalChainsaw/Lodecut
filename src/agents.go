@@ -51,10 +51,15 @@ func otherAgent(event []byte) bool {
 }
 
 func agentRecallProgram(shell string) func() string {
+	program := claudeRecallProgram(shell)
 	if shell == "cmd" {
-		return func() string { return `"` + filepath.Join(appDir(), programName()) + `"` }
+		program = func() string { return `"` + filepath.Join(appDir(), programName()) + `"` }
 	}
-	return claudeRecallProgram(shell)
+	app := metricsCallerApp
+	if validMetricsApp(app) && app != "codex" && app != "claude" {
+		return func() string { return program() + " --host " + app }
+	}
+	return program
 }
 
 // A command that Lodecut wrapped or that reads its store is finished already.
@@ -182,6 +187,9 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 	if os.Getenv("LODECUT_DISABLE") == "1" {
 		return
 	}
+	prior := metricsCallerApp
+	metricsCallerApp = name
+	defer func() { metricsCallerApp = prior }()
 	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
 	if err != nil || len(data) > 2*filterLimit {
 		return
@@ -221,8 +229,12 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		} else if json.Unmarshal(event.Response.Text, &text) != nil {
 			return
 		}
+		if event.Tool != "run_shell_command" || background(event.Input["is_background"]) {
+			return
+		}
 		before, output, after, code, ok := geminiParts(text)
-		if !ok || event.Tool != "run_shell_command" || background(event.Input["is_background"]) {
+		if !ok {
+			observeAgentView(name, event.Session, event.ToolUse, event.Cwd, event.command(), []byte(text), nil, 0, false)
 			return
 		}
 		folder := event.Cwd
@@ -236,6 +248,11 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		}
 		handledCall = callID(event.Session, event.ToolUse)
 		view := agentRun{name == "gemini", agentShell(name), event.Session, event.Agent, folder, event.command(), output, code, true}.view()
+		var shown []byte
+		if view != "" && event.Event != "PostToolUseFailure" {
+			shown = []byte(before + strings.TrimRight(view, "\n") + after)
+		}
+		observeAgentView(name, event.Session, event.ToolUse, folder, event.command(), []byte(text), shown, code, true)
 		switch {
 		case view == "" || event.Event == "PostToolUseFailure": // only recorded for the next run
 		case name == "gemini":
@@ -252,6 +269,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			Args    map[string]json.RawMessage `json:"toolArgs"`
 			Result  map[string]json.RawMessage `json:"toolResult"`
 			Trigger string                     `json:"trigger"`
+			Error   string                     `json:"error"`
 		}
 		if json.Unmarshal(data, &event) != nil {
 			return
@@ -262,18 +280,30 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		}
 		shell := map[string]string{"bash": "Bash", "powershell": "PowerShell"}[event.Tool]
 		var text, command string
-		if shell == "" || json.Unmarshal(event.Result["textResultForLlm"], &text) != nil || json.Unmarshal(event.Args["command"], &command) != nil {
+		if shell == "" || json.Unmarshal(event.Args["command"], &command) != nil {
+			return
+		}
+		if event.Error != "" {
+			observeAgentView(name, event.Session, "", event.Cwd, command, []byte(event.Error), nil, 0, false)
+			return
+		}
+		if json.Unmarshal(event.Result["textResultForLlm"], &text) != nil {
 			return
 		}
 		parts := copilotResult.FindStringSubmatch(text)
 		if parts == nil {
+			observeAgentView(name, event.Session, "", event.Cwd, command, []byte(text), nil, 0, false)
 			return // still running, or another form
 		}
 		code, _ := strconv.Atoi(parts[3])
-		if view := (agentRun{false, shell, event.Session, "", event.Cwd, command, parts[1], code, true}).view(); view != "" {
-			event.Result["textResultForLlm"] = encodeRaw(strings.TrimRight(view, "\n") + "\n" + strings.TrimLeft(parts[2], "\n"))
+		view := (agentRun{false, shell, event.Session, "", event.Cwd, command, parts[1], code, true}).view()
+		var shown []byte
+		if view != "" {
+			shown = []byte(strings.TrimRight(view, "\n") + "\n" + strings.TrimLeft(parts[2], "\n"))
+			event.Result["textResultForLlm"] = encodeRaw(string(shown))
 			answer(map[string]any{"modifiedResult": event.Result})
 		}
+		observeAgentView(name, event.Session, "", event.Cwd, command, []byte(text), shown, code, true)
 	case "opencode":
 		var event struct {
 			Event   string `json:"event"`
@@ -283,6 +313,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			Output  string `json:"output"`
 			Exit    *int   `json:"exit"`
 			File    string `json:"file"` // the complete text of a result that OpenCode cut
+			Call    string `json:"call"`
 		}
 		if json.Unmarshal(data, &event) != nil {
 			return
@@ -307,6 +338,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		if view != "" {
 			answer(map[string]string{"output": view})
 		}
+		observeAgentView(name, event.Session, event.Call, event.Folder, event.Command, []byte(event.Output), []byte(view), run.code, run.known)
 	}
 }
 
@@ -374,17 +406,24 @@ func codexFinished(data []byte, out io.Writer) {
 	if cut := codexCut.FindStringIndex(event.Response); cut != nil {
 		raw := printedFile(event.Input.Command, event.Cwd, event.Response[cut[1]:])
 		if raw == nil || recallDisabled() || ownCommand.MatchString(event.Input.Command) {
+			observeAgentView("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, []byte(event.Response), nil, 0, false)
 			return
 		}
 		recallProgram = agentRecallProgram(shell)
 		producing = labelFor(event.Session, shell, event.Cwd, event.Input.Command)
-		if view := oversized(event.Input.Command, raw); view != nil {
+		view := oversized(event.Input.Command, raw)
+		if view != nil {
 			pruneRecall()
 			_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": string(view)})
 		}
+		observeAgentView("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, []byte(event.Response), view, 0, false)
 		return
 	}
-	if view := (agentRun{shell: shell, session: event.Session, agent: event.Agent, folder: event.Cwd, command: event.Input.Command, output: event.Response}).view(); view != "" {
-		_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": fmt.Sprintf("%s\n%s", strings.TrimRight(view, "\n"), codexNoStatus)})
+	view := (agentRun{shell: shell, session: event.Session, agent: event.Agent, folder: event.Cwd, command: event.Input.Command, output: event.Response}).view()
+	var shown []byte
+	if view != "" {
+		shown = []byte(fmt.Sprintf("%s\n%s", strings.TrimRight(view, "\n"), codexNoStatus))
+		_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": string(shown)})
 	}
+	observeAgentView("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, []byte(event.Response), shown, 0, false)
 }

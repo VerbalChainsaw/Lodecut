@@ -46,12 +46,24 @@ function request(message: object): Promise<{ output?: string }> {
 export default function lodecut(pi: any) {
   pi.on("tool_result", async (event: any, ctx: any) => {
     if (event.toolName !== "bash" && !(host === "pi" && event.toolName === "powershell")) return
-    if (event.isError || event.parentToolCallId) return
+    if (event.parentToolCallId) return
     if (event.content?.length !== 1 || event.content[0]?.type !== "text") return
     const command = event.input?.command
     const text = event.content[0]?.text
     const details = event.details || {}
     const structured = event.structuredContent
+    if (typeof command !== "string" || typeof text !== "string" || text.length > limit) return
+    const session = ctx.sessionManager?.getSessionId?.()
+    const folder = details.cwd || event.input?.cwd || ctx.cwd
+    if (typeof session !== "string" || typeof folder !== "string") return
+    const shell = event.toolName === "powershell" ? "PowerShell" : "Bash"
+    let status = details.exitCode ?? structured?.exit_code
+    if (!Number.isInteger(status)) status = undefined
+    const raw = async () => {
+      await request({event:"raw", session, folder, command, output:text, shell, exit:status, call:event.toolCallId})
+      return undefined
+    }
+    if (event.isError || text.length < 400) return raw()
     // Recent Pi returns a second copy of ordinary shell text for the structured
     // tool API. For direct top-level calls only, replace both identical copies
     // together, leaving status/timing intact; never change arbitrary structured
@@ -59,21 +71,17 @@ export default function lodecut(pi: any) {
     if (structured !== undefined && (host !== "pi" || !structured ||
         structured.output !== text || structured.truncated !== false ||
         structured.exit_code !== 0 ||
-        Object.keys(structured).some(key => !["output", "truncated", "exit_code", "wall_time_seconds"].includes(key)))) return
-    if (typeof command !== "string" || typeof text !== "string" || text.length < 400 || text.length > limit) return
+        Object.keys(structured).some(key => !["output", "truncated", "exit_code", "wall_time_seconds"].includes(key)))) return raw()
     // A truncated, background, cancelled, already-minimized, or incomplete
     // host result cannot be represented as an exact whole command result.
     if (details.truncation?.truncated || details.fullOutputPath || details.fullOutputError ||
         details.outputIncomplete || details.timedOut || details.async || details.service ||
         details.backgroundJobs?.length || details.meta?.truncation || details.meta?.artifactError ||
         details.meta?.minimized || details.meta?.pagedSource || details.spotlight ||
-        (details.exitCode !== undefined && details.exitCode !== 0)) return
-    const session = ctx.sessionManager?.getSessionId?.()
-    const folder = details.cwd || event.input?.cwd || ctx.cwd
-    if (typeof session !== "string" || typeof folder !== "string") return
+        (details.exitCode !== undefined && details.exitCode !== 0)) return raw()
     const result = await request({
       event: "after", session, folder, command, output: text,
-      shell: event.toolName === "powershell" ? "PowerShell" : "Bash",
+      shell,
       exit: 0, call: event.toolCallId,
     })
     // Do not replace details or isError. Other extension handlers, rendering,
@@ -85,4 +93,5 @@ export default function lodecut(pi: any) {
     if (typeof session === "string") await request({event: "compact", session})
   })
 }
+
 
