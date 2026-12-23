@@ -151,6 +151,14 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 		if piped != nil && exit != nil {
 			code, _ := strconv.Atoi(exit[1])
 			claudeEnded(piped[1], piped[2], code)
+			observePipeOutcome(event, piped[2], code)
+		} else if piped == nil {
+			code, known := 0, false
+			if exit != nil {
+				code, _ = strconv.Atoi(exit[1])
+				known = true
+			}
+			observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(event.Error), nil, code, known)
 		}
 	}
 }
@@ -174,7 +182,9 @@ func claudeEveryday(event claudeEventInput, response map[string]json.RawMessage,
 	}
 	recallProgram = claudeRecallProgram(event.Tool)
 	producing = labelFor(event.Session, event.Tool, event.Cwd, command)
-	if view := everyday(session, key, command, raw); !bytes.Equal(view, raw) {
+	view := everyday(session, key, command, raw)
+	observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, command, raw, view, 0, true)
+	if !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
 		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
 		pruneRecall()
@@ -196,7 +206,11 @@ func claudeOversized(event claudeEventInput, response map[string]json.RawMessage
 	}
 	recallProgram = claudeRecallProgram(event.Tool)
 	producing = labelFor(event.Session, event.Tool, event.Cwd, event.command())
-	if view := oversized(event.command(), raw); view != nil {
+	view := oversized(event.command(), raw)
+	var preview string
+	_ = json.Unmarshal(response["stdout"], &preview)
+	observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(preview), view, 0, true)
+	if view != nil {
 		response["stdout"], _ = json.Marshal(string(view))
 		delete(response, "persistedOutputPath")
 		delete(response, "persistedOutputSize")
@@ -222,13 +236,17 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 		return
 	}
 	if value := string(response["exitCode"]); value != "" && value != "0" {
+		code, err := strconv.Atoi(value)
+		observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(stdout+stderr), nil, code, err == nil)
 		return
 	}
 	if piped := claudePipe.FindStringSubmatch(event.command()); piped != nil {
 		claudeEnded(piped[1], piped[2], 0) // already shortened
+		observePipeOutcome(event, piped[2], 0)
 		return
 	}
 	if stderr != "" || !filepath.IsAbs(event.Cwd) {
+		observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(stdout+stderr), nil, 0, true)
 		return
 	}
 	// A result over Claude Code's own limit reaches the hook cut short, and
@@ -256,7 +274,9 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 	recallProgram = claudeRecallProgram(event.Tool)
 	producing = labelFor(event.Session, event.Tool, folder, command)
 	raw := []byte(stdout)
-	if view := claudeView(command, last, pass, raw, 0); !bytes.Equal(view, raw) {
+	view := claudeView(command, last, pass, raw, 0)
+	observeAgentView("claude", event.Session, event.ToolUse, folder, event.command(), raw, view, 0, true)
+	if !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
 		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
 		pruneRecall()

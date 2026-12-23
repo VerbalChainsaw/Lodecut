@@ -285,6 +285,16 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 	if follows {
 		source.status = []byte("[Lodecut status " + run + " ")
 	}
+	countsEnabled := !hookObservationDisabled()
+	var rawCount *observedReader
+	var viewCount *observedWriter
+	originalReader := io.Reader(source)
+	if countsEnabled {
+		rawCount = &observedReader{source: source}
+		originalReader = rawCount
+		stdout, viewCount = countObserved(stdout, true)
+	}
+	finished := false
 	base := rerunLoad(last, pass)
 	base.exit = max(base.exit, exitUnknown)
 	stream := newRerunStream(stdout, base.last, base.pass)
@@ -316,19 +326,25 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 		if left.Load() {
 			_, _ = io.WriteString(stdout, childWaitNotice)
 		}
+		if countsEnabled {
+			observePipe("claude", producing.Session, run, producing.Folder, producing.Command, rawCount.n, viewCount.bytes(), finished && rawCount.eof && !rawCount.bad && completeCounts(viewCount) && !left.Load(), source.code, source.code >= 0)
+		}
 	}()
-	input := io.Reader(source)
+	input := originalReader
 	if !stream.compare {
 		tap := &rerunTap{}
 		err := filterHeld(io.TeeReader(input, tap), stdout, "--terminal-tests", func() bool { return source.code == 0 }, 500*time.Millisecond, time.Second)
 		if !stopped.Load() {
 			remember(tap.raw, !tap.over && err == nil)
+			finished = err == nil
 			return 0
 		}
 		return 143
 	}
 	done := make(chan struct{})
+	progressEnded := make(chan struct{})
 	go func() {
+		defer close(progressEnded)
 		ticker := time.NewTicker(rerunQuiet / 4)
 		defer ticker.Stop()
 		for {
@@ -340,14 +356,16 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 			}
 		}
 	}()
-	_, _ = io.Copy(stream, input)
+	_, copyErr := io.Copy(stream, input)
 	close(done)
+	<-progressEnded
 	if stopped.Load() {
 		stream.finish(exitStopped, base)
 		return 143
 	}
 	stream.finish(source.code, base)
 	remember(stream.raw, !stream.gaveBack || stream.whole)
+	finished = copyErr == nil
 	return 0
 }
 

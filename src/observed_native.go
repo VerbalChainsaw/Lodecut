@@ -1,6 +1,9 @@
 package main
 
-import "io"
+import (
+	"io"
+	"sync/atomic"
+)
 
 // Native command arguments keep their original boundaries. A receipt is
 // optional metadata, never inserted in the resolved child's argument list.
@@ -21,15 +24,15 @@ func observedNativeArgs(args []string) (string, []string, bool) {
 
 type observedWriter struct {
 	target io.Writer
-	n      int64
-	bad    bool
+	n      atomic.Int64
+	bad    atomic.Bool
 }
 
 func (w *observedWriter) Write(p []byte) (int, error) {
 	n, err := w.target.Write(p)
-	w.n += int64(n)
+	w.n.Add(int64(n))
 	if err != nil || n != len(p) {
-		w.bad = true
+		w.bad.Store(true)
 	}
 	return n, err
 }
@@ -48,14 +51,34 @@ func (w *observedWriter) bytes() int64 {
 	if w == nil {
 		return 0
 	}
-	return w.n
+	return w.n.Load()
 }
 
 func completeCounts(counters ...*observedWriter) bool {
 	for _, w := range counters {
-		if w != nil && w.bad {
+		if w != nil && w.bad.Load() {
 			return false
 		}
 	}
 	return true
+}
+
+// Counts the actual pipe input without retaining bytes; an EOF is required
+// before claiming that the full stream was measured.
+type observedReader struct {
+	source io.Reader
+	n      int64
+	eof    bool
+	bad    bool
+}
+
+func (r *observedReader) Read(p []byte) (int, error) {
+	n, err := r.source.Read(p)
+	r.n += int64(n)
+	if err == io.EOF {
+		r.eof = true
+	} else if err != nil {
+		r.bad = true
+	}
+	return n, err
 }

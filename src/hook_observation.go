@@ -196,6 +196,7 @@ func observeHook(session, turn, toolUse, cwd, command, rewritten string) string 
 	if !appendHookObservation(now, record) {
 		return ""
 	}
+	_ = appendPortable(now, portableObservation{Kind: "project", ID: id, At: now.Format(time.RFC3339Nano), App: "codex", Project: projectIdentity(cwd)})
 	return id
 }
 
@@ -205,20 +206,31 @@ func observeCompletion(id, mode string, status int, rawOut, rawErr, viewOut, vie
 		return
 	}
 	now := time.Now().UTC()
-	_ = appendHookObservation(now, hookCompletionObservation{
+	row := hookCompletionObservation{
 		Kind: "completion", ID: id, At: now.Format(time.RFC3339Nano), Mode: mode,
 		Status: status, RawOut: rawOut, RawErr: rawErr, ViewOut: viewOut, ViewErr: viewErr, Complete: complete,
-	})
+	}
+	if !appendHookObservation(now, row) && validateNativeStatePath(recallDir()) == nil {
+		if other := storeDir(); other != recallDir() {
+			_ = appendLocalObservation(other, "hook-observations", now, row)
+		}
+	}
 }
 
 func appendHookObservation(now time.Time, record any) bool {
+	return appendLocalObservation(recallDir(), "hook-observations", now, record)
+}
+
+func appendLocalObservation(root, ledger string, now time.Time, record any) bool {
+	if validateNativeStatePath(root) != nil {
+		return false
+	}
 	data, err := json.Marshal(record)
 	if err != nil || len(data) > 1024 {
 		return false
 	}
 	data = append(data, '\n')
-	root := recallDir()
-	dir := filepath.Join(root, "hook-observations")
+	dir := filepath.Join(root, ledger)
 	for _, path := range []string{root, dir} {
 		if err := os.MkdirAll(path, 0700); err != nil {
 			return false
@@ -240,6 +252,7 @@ func appendHookObservation(now time.Time, record any) bool {
 	before, err := os.Lstat(path)
 	flags := os.O_APPEND | os.O_WRONLY
 	if os.IsNotExist(err) {
+		pruneLocalObservations(dir, now)
 		flags |= os.O_CREATE | os.O_EXCL
 	} else if err != nil || !before.Mode().IsRegular() {
 		return false
