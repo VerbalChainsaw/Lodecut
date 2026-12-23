@@ -1,4 +1,4 @@
-"""Package a qualified native Linux x64 Core binary with executable mode."""
+"""Package native Linux/macOS Core binaries with executable mode."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -7,6 +7,8 @@ import tarfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path)
 parser.add_argument("sha256")
+parser.add_argument("--platform", choices=("linux","macos"), default="linux")
+parser.add_argument("--arch", choices=("x64","arm64"), default="x64")
 parser.add_argument("--output", type=Path, default=Path("outputs/builds"))
 args = parser.parse_args()
 root = Path(__file__).resolve().parent.parent
@@ -15,10 +17,16 @@ def digest(path):
 if digest(args.binary) != args.sha256.lower():
     raise SystemExit("Qualified binary digest mismatch")
 header = args.binary.read_bytes()[:20]
-if header[:6] != b"\x7fELF\x02\x01" or header[18:20] != b"\x3e\x00":
-    raise SystemExit("Expected Linux x86-64 ELF binary")
+if args.platform == "linux":
+    machine = {"x64": b"\x3e\x00", "arm64": b"\xb7\x00"}[args.arch]
+    valid = header[:6] == b"\x7fELF\x02\x01" and header[18:20] == machine
+else:
+    cpu = {"x64": 0x01000007, "arm64": 0x0100000c}[args.arch]
+    valid = header[:4] == b"\xcf\xfa\xed\xfe" and int.from_bytes(header[4:8], "little") == cpu
+if not valid:
+    raise SystemExit(f"Binary does not match requested {args.platform} {args.arch}")
 args.output.mkdir(parents=True, exist_ok=True)
-archive = args.output / "Lodecut-v1.5.0-core-linux-x64.tar.gz"
+archive = args.output / f"Lodecut-v1.5.0-core-{args.platform}-{args.arch}.tar.gz"
 names = ["LICENSE", "README.md", "THIRD_PARTY.md", "docs/INDEX.md",
          "docs/INSTALLATION.md", "docs/FEATURES.md", "docs/RUNBOOK.md",
          "docs/EVIDENCE.md", "docs/RESEARCH.md", "docs/RELEASE-1.5.0.md",
