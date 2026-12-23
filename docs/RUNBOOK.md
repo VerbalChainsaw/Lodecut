@@ -15,7 +15,7 @@ The new full-output hint prints the executable path for the actual profile. Use 
 | CODEX_RTK_DISABLE | unset | 1 disables hook rewrites |
 | CODEX_RTK_OBSERVE_DISABLE | unset | 1 disables native hook observation receipts |
 | CODEX_RTK_RECALL_DISABLE | unset | 1 disables new recoverable output views |
-| CODEX_RTK_RERUN_DISABLE | unset | 1 stops comparing repeated test commands with earlier runs |
+| CODEX_RTK_RERUN_DISABLE | unset | 1 stops comparing repeated commands with earlier runs |
 | CODEX_RTK_STATE_DIR | profile path | Absolute parent directory for rtk-output-state |
 | CODEX_RTK_RECALL_MAX_ENTRIES | 200 | 1 to 10,000 entries |
 | CODEX_RTK_RECALL_MAX_MB | 256 | 1 to 16,384 MiB of completed entries |
@@ -23,7 +23,7 @@ The new full-output hint prints the executable path for the actual profile. Use 
 
 Invalid limits use defaults. Cleanup runs when entries are accessed/written or through prune. A fifteen-second grace protects recent publications. If capacity cannot accept a verified entry, output remains raw. Interrupted pending records older than 24 hours can be removed. Recall storage uses marked profile directories with a Windows mutex. Native entries are gzip archives with content-derived IDs. Existing SQLite entries remain in the same indexed retention area. No service or separate database server is required.
 
-Test commands keep the output of every finished run, including the first, so that a later run has something to compare with. The first result that is kept, and every later one, shows a line with its recall command. It uses the store and limits above. Comparisons expire after 24 hours. Output that contains a recognized password, key or token is not kept. JSON and other structured results are kept only when an explicit mode such as `# rtk-evidence` asks for it.
+Test, build and lint commands keep the output of every finished run of about 200 tokens or more, including the first, so that a later run has something to compare with. Each such result says that it was kept or shows its recall command. It uses the store and limits above. Comparisons expire after 24 hours. Output that contains a recognized password, key or token is not kept. JSON and other structured results are kept only when an explicit mode such as `# rtk-evidence` asks for it.
 
 For Claude Code the store is `~/.claude/rtk-output/.rtk-output-state`. `claude uninstall` removes the hook and the program and leaves kept output there; delete the folder to remove it.
 

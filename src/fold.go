@@ -72,9 +72,15 @@ func factorSuccess(lines [][]byte, start int) ([]byte, int) {
 	return out.Bytes(), end
 }
 
+var repeatMarker = regexp.MustCompile(`\[x\d+\]`)
+
 // Existing display markers could be mistaken for our frame syntax.
 func hasFoldMarkers(raw []byte) bool {
-	for _, marker := range []string{"[x", "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
+	// Not just "[x": every failing .NET test prints [xUnit.net 00:00:00.12].
+	if bytes.Contains(raw, []byte("[x")) && repeatMarker.Match(raw) {
+		return true
+	}
+	for _, marker := range []string{"[same ", " passing, each as: ", "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
 		if bytes.Contains(raw, []byte(marker)) {
 			return true
 		}
@@ -89,12 +95,14 @@ func foldLog(raw []byte) []byte {
 	if bytes.Count(raw, []byte("\n")) > 65536 {
 		return raw
 	}
-	lines := bytes.SplitAfter(raw, []byte("\n"))
+	// Colors cost many tokens and tell a model nothing.
+	lines := bytes.SplitAfter(ansiCode.ReplaceAll(raw, nil), []byte("\n"))
 	if len(lines) > 0 && len(lines[len(lines)-1]) == 0 {
 		lines = lines[:len(lines)-1]
 	}
 	var out bytes.Buffer
-	skipNumericUntil, skipSuccessUntil := 0, 0
+	echo := &echoWriter{emit: func(line []byte) { out.Write(line) }}
+	skipNumericUntil, skipSuccessUntil, skipPassesUntil := 0, 0, 0
 	for i := 0; i < len(lines); {
 		// An exact block is lossless apart from terminal newline spelling, which
 		// recall preserves. Pick the shortest period, and never reorder records.
@@ -120,13 +128,14 @@ func foldLog(raw []byte) []byte {
 			if n < 3 {
 				continue
 			}
+			echo.release()
 			for _, l := range lines[i : i+width] {
-				out.Write(l)
+				echo.show(l)
 			}
 			if width == 1 {
-				fmt.Fprintf(&out, "[x%d]\n", n)
+				echo.mark([]byte(fmt.Sprintf("[x%d]\n", n)))
 			} else {
-				fmt.Fprintf(&out, "[previous %d lines x%d total]\n", width, n)
+				echo.mark([]byte(fmt.Sprintf("[previous %d lines x%d total]\n", width, n)))
 			}
 			i += width * n
 			folded = true
@@ -140,7 +149,7 @@ func foldLog(raw []byte) []byte {
 		if i >= skipNumericUntil {
 			encoded, next := factorNumeric(lines, i)
 			if next > i && len(encoded) > 0 {
-				out.Write(encoded)
+				echo.mark(encoded)
 				i = next
 				continue
 			}
@@ -148,16 +157,29 @@ func foldLog(raw []byte) []byte {
 		}
 		if i >= skipSuccessUntil {
 			encoded, next := factorSuccess(lines, i)
+			if other, end := factorPasses(lines, i); end >= next && len(other) > 0 && (len(encoded) == 0 || estimatedTokens(other) < estimatedTokens(encoded)) {
+				encoded, next = other, end
+			}
 			if next > i && len(encoded) > 0 {
-				out.Write(encoded)
+				echo.mark(encoded)
 				i = next
 				continue
 			}
 			skipSuccessUntil = next
 		}
-		out.Write(lines[i])
+		if i >= skipPassesUntil {
+			encoded, next := factorPasses(lines, i)
+			if next > i && len(encoded) > 0 {
+				echo.mark(encoded)
+				i = next
+				continue
+			}
+			skipPassesUntil = next
+		}
+		echo.line(lines[i])
 		i++
 	}
+	echo.release()
 	return out.Bytes()
 }
 

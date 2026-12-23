@@ -20,7 +20,8 @@ const ps = cmd=>spawnSync('pwsh',['-NoProfile','-NonInteractive','-Command',cmd]
 // A live preview can show some records before the remaining run is folded.
 // Count the visible records plus the additional occurrences in each fold.
 function representedRepeats(view, record) {
-  const lines = view.split(/\r?\n/);
+  // Node's TAP reporter puts "# " before what a test prints.
+  const lines = view.split(/\r?\n/).map(line => line.replace(/^# /, ''));
   let count = 0;
   for (let i = 0; i < lines.length; i++) {
     if (lines[i] !== record) continue;
@@ -47,8 +48,8 @@ test('new human evidence modes preserve automatic and machine boundaries',()=>{
   assert.match(rewrite('python -B -m unittest --verbose test.test_textwrap'), /-Structured Stderr/);
   assert.match(rewrite('python -m unittest test.test_textwrap'), /-Structured Store/);
   assert.match(rewrite('npm test'), /-Structured Store/);
-  assert.match(rewrite('npm test', session), /-Structured Rerun -SnapshotSession '01a299c7-8680-7a33-ac40-8363ddae9b7e' -Command/);
-  assert.match(rewrite('npm run build', session), /-Structured Store -Command/);
+  assert.match(rewrite('npm test', session), /-Structured Rerun -SnapshotSession '01a299c7-8680-7a33-ac40-8363ddae9b7e' /);
+  assert.match(rewrite('npm run build', session), /-Structured Rerun -SnapshotSession 'check:01a299c7-8680-7a33-ac40-8363ddae9b7e' /);
   assert(!rewrite('npm test # raw', session));
   assert.match(rewrite('node fixture.cjs # rtk-stderr'), /-Structured Stderr/);
   assert.match(rewrite('python producer.py # rtk-pages'), /-Structured Pages/);

@@ -26,7 +26,7 @@ Literal `rg -n` searches may automatically group repeated file paths with exact 
 
 The [optional local usage monitor](scripts/usage-monitor/README.md) tracks verified output comparisons, observed recovery costs, and bounded native hook decisions and stream-byte counters.
 
-From its second run in a session, the same test command shows only what earlier runs did not: failures with their details, new lines, totals and the exit status, plus a command that recalls the full output. The tests still run every time. To make that possible the full output is kept on your PC, and the result says so.
+From its second run in a session, the same test, build or lint command shows only what earlier runs did not: failures, new lines, totals and the exit status, plus a command that recalls the full output. The tests still run every time. To make that possible the full output is kept on your PC, and the result says so.
 
 Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. A plain supported command returns normal and error output as one stream, in the order they were printed. Existing explicitly combined pipelines still follow their original PowerShell semantics.
 

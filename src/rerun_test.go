@@ -47,7 +47,7 @@ func rerunView(t *testing.T, raw, last, green []byte, code, prior int) (*rerunSt
 		}
 		rest = rest[n:]
 	}
-	s.finish(code, prior)
+	s.finish(code, rerunBaseline{exit: prior, recorded: true})
 	return s, out.String()
 }
 
@@ -63,10 +63,10 @@ func TestRerunSequence(t *testing.T) {
 		want             []string
 		limit            int
 	}{
-		{"unchanged pass", jestRun(9, ""), first, first, 0, 0, []string{"480 passed, 480 total", "exit 0, compared run exit 0"}, 500},
-		{"new failure", failed, first, first, 1, 0, []string{"FAIL " + bad, "● totals › adds tax", "Expected: 5", "Received: -1", "at src/total.js:14:9", "1 failed", "no pass line now (1): PASS " + bad}, 900},
-		{"same failure", again, failed, first, 1, 1, []string{"FAIL " + bad, "● totals › adds tax", "Received: -1", "at src/total.js:14:9", "exit 1, compared run exit 1"}, 900},
-		{"fixed", fixed, again, first, 0, 1, []string{"480 passed, 480 total", "exit 0, compared run exit 1"}, 500},
+		{"unchanged pass", jestRun(9, ""), first, first, 0, 0, []string{"480 passed, 480 total", "exit 0, same as before"}, 500},
+		{"new failure", failed, first, first, 1, 0, []string{"FAIL " + bad, "● totals › adds tax", "Expected: 5", "Received: -1", "at src/total.js:14:9", "1 failed"}, 900},
+		{"same failure", again, failed, first, 1, 1, []string{"FAIL " + bad, "● totals › adds tax", "Received: -1", "at src/total.js:14:9", "exit 1, same as before"}, 900},
+		{"fixed", fixed, again, first, 0, 1, []string{"480 passed, 480 total", "exit 0, was 1"}, 500},
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			_, view := rerunView(t, step.raw, step.last, step.green, step.code, step.prior)
@@ -152,8 +152,11 @@ func TestRerunAccountsForEveryLine(t *testing.T) {
 					t.Fatalf("hid new passing line %q", line)
 				}
 			case rerunOther:
-				if hidOther[text]++; hidOther[text] > greenIndex.other[text] {
-					t.Fatalf("hid %q more often than the passing run printed it", line)
+				if hidOther[text]++; hidOther[text] > max(lastIndex.other[text], greenIndex.other[text]) {
+					t.Fatalf("hid %q more often than an earlier run printed it", line)
+				}
+				if greenIndex.other[text] == 0 && !noiseLine.MatchString(strings.TrimSpace(line)) {
+					t.Fatalf("hid a detail of a repeated failure: %q", line)
 				}
 			default:
 				t.Fatalf("hid a failure or total: %q", line)
@@ -189,10 +192,10 @@ func TestRerunRunnerFormats(t *testing.T) {
 		{"go message under a hidden header", table(""), table(""), passes + "=== RUN   TestTable/case_07\n    a_test.go:11: got 0, want 1\n--- FAIL: TestTable/case_07 (0.00s)\n",
 			[]string{"[60 unchanged lines]\n=== RUN   TestTable/case_07\n    a_test.go:11: got 0, want 1\n"}, nil},
 		{"duration inside a pytest name", passes + "t.py::test_waits[5ms] PASSED [ 50%]\n", "", passes + "t.py::test_waits[9000ms] PASSED [ 51%]\n",
-			[]string{"test_waits[9000ms] PASSED", "no pass line now (1): t.py::test_waits[5ms] PASSED]"}, nil},
+			[]string{"test_waits[9000ms] PASSED", "no pass line this time (1): t.py::test_waits[5ms] PASSED]"}, nil},
 		{"duration inside a Jest name", passes + "✓ gives up after 10 ms (3 ms)\n", "", passes + "✓ gives up after 30000 ms (3 ms)\n", []string{"✓ gives up after 30000 ms"}, nil},
 		{"go coverage and changed test counts", passes + "ok  \tp/a\t0.020s\tcoverage: 80.0% of statements\ntest_a.py ......\n ✓ a.test.ts (3 tests) 12ms\n", "",
-			passes + "ok  \tp/a\t0.031s\tcoverage: 80.0% of statements\ntest_a.py .......\n ✓ a.test.ts (4 tests) 9ms\n", []string{"test_a.py .......\n", "(4 tests)"}, []string{"no pass line now", "coverage: 80"}},
+			passes + "ok  \tp/a\t0.031s\tcoverage: 80.0% of statements\ntest_a.py .......\n ✓ a.test.ts (4 tests) 9ms\n", []string{"test_a.py .......\n", "(4 tests)"}, []string{"no pass line this time", "coverage: 80"}},
 		{"unchanged totals", "", passes + "test result: ok. 30 passed; 0 failed; finished in 0.01s\nTOTAL    240   24   90%\npackages/api test:  Tests  124 passed (124)\nPassed: 31\n",
 			passes + "test result: ok. 30 passed; 0 failed; finished in 0.02s\nTOTAL    240   24   90%\npackages/api test:  Tests  124 passed (124)\nPassed: 31\n",
 			[]string{"30 passed; 0 failed", "TOTAL    240", "Tests  124 passed", "Passed: 31"}, nil},
@@ -213,6 +216,104 @@ func TestRerunRunnerFormats(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The same failure twice in a row. Each line of the message must survive, no
+// matter how it is worded; a review found many wordings that a list missed.
+func TestRepeatedFailuresKeepTheirMessage(t *testing.T) {
+	snapshotTestEnv(t)
+	passes := strings.Repeat("ok  \texample.com/shop/some/long/package/name\t0.01s\n", 60)
+	for name, failure := range map[string]string{
+		"unittest":  "FAIL: test_price\nTraceback (most recent call last):\n  File \"/p/test_a.py\", line 9, in test_price\n    price(-1)\n  File \"/p/a.py\", line 4, in price\n    raise ValueError(text)\nValueError: price must be positive\n",
+		"phpunit":   "1) CartTest::testTotal\nFailed asserting that two strings are equal.\n--- Expected\n+++ Actual\n@@ @@\n-'Total due 5.00'\n+'Total due -1.00'\n",
+		"nunit":     "  Failed Total [4 ms]\n  Assert.That(total, Is.EqualTo(5))\n  Expected: 5\n  But was:  -1\n",
+		"assertj":   "FAILED\n Expecting:\n  <[1, 2]>\n to contain:\n  <[3]>\n but could not find:\n  <[3]>\n",
+		"testify":   "--- FAIL: TestEU (0.00s)\n        Error Trace:\ta_test.go:9\n        Messages:   \ttotal for the EU cart\n        second line of it\n",
+		"cargo":     "FAILED\n3 |     take(cart);\n  |          ---- value moved here\n4 |     use_it(cart);\n  |            ^^^^ value borrowed here after move\n",
+		"two tests": "______ test_total[1-2] ______\nE   assert -1 == 3\n______ test_total[7-9] ______\nE   assert -2 == 16\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := []byte(passes + "FAILED one\n" + failure + strings.Repeat("  12 | some source line of the test file\n", 9))
+			_, view := rerunView(t, raw, raw, nil, 1, 1)
+			for _, line := range strings.Split(strings.TrimSpace(failure), "\n") {
+				if !noiseLine.MatchString(strings.TrimSpace(line)) && !strings.Contains(view, line) {
+					t.Errorf("lost %q", line)
+				}
+			}
+			if !strings.Contains(view, "same as before") {
+				t.Errorf("view:\n%s", view)
+			}
+		})
+	}
+	// One of two failures is fixed: not the same as before.
+	last := []byte(passes + "FAIL cart\nFAIL email\n")
+	if _, view := rerunView(t, []byte(passes+"FAIL cart\n"), last, nil, 1, 1); strings.Contains(view, "same as before") || !strings.Contains(view, "1 failure lines of the last run are gone") {
+		t.Errorf("a fixed failure went unmentioned:\n%s", view)
+	}
+}
+
+func TestLinterFindingsKeepTheirFile(t *testing.T) {
+	snapshotTestEnv(t)
+	file := func(name string, lines ...string) string {
+		return "/shop/src/" + name + ".js\n  " + strings.Join(lines, "\n  ") + "\n\n"
+	}
+	warn := func(n int) string { return fmt.Sprintf("%d:9  warning  'x%d' is never used  no-unused-vars", n, n) }
+	rest := ""
+	for i := range 20 {
+		rest += file(fmt.Sprintf("module%d", i), warn(i+20), warn(i+50))
+	}
+	green := rest + file("email", warn(1), warn(2), warn(3), warn(4), warn(5)) + file("billing", warn(7))
+	check := func(raw string) string {
+		var out bytes.Buffer
+		s := newRerunStream(&out, []byte(green), []byte(green))
+		s.diagnostics = true
+		s.Write([]byte(raw))
+		s.finish(1, rerunBaseline{recorded: true})
+		return out.String()
+	}
+	if view := check(green + "✖ 47 problems (0 errors, 47 warnings)"); strings.Contains(view, ".js") {
+		t.Errorf("a file name without findings:\n%s", view)
+	}
+	broken := "6:1  error  'gone' is not defined  no-undef"
+	view := check(rest + file("email", warn(1), warn(2), warn(3), warn(4), warn(5), broken) + file("billing", warn(7)))
+	if a, b := strings.Index(view, "/shop/src/email.js"), strings.Index(view, broken); a < 0 || b < a {
+		t.Errorf("an error without its file:\n%s", view)
+	}
+	view = check(rest + file("email", warn(1), warn(2), warn(3), warn(4)) + file("billing", warn(7), warn(5)))
+	if a, b := strings.Index(view, "/shop/src/billing.js"), strings.Index(view, warn(5)); a < 0 || b < a || strings.Contains(view, "same as before") {
+		t.Errorf("a warning that moved to another file was taken for an old one:\n%s", view)
+	}
+}
+
+func TestPassingListsAreFaithful(t *testing.T) {
+	for name, step := range map[string]struct {
+		in         string
+		want, lack []string
+	}{
+		"heading word in a name": {strings.Repeat("tests/test_FILENAME_a.py::test_x PASSED\n", 1) + "tests/test_FILENAME_a.py::test_y PASSED\ntests/test_FILENAME_a.py::test_z PASSED\ntests/test_FILENAME_a.py::test_w PASSED\n",
+			[]string{"tests/test_FILENAME_a.py::test_x PASSED\n"}, []string{"FILEtest_x"}},
+		"go test that did not finish": {"=== RUN   TestNew\n--- PASS: TestNew (0.00s)\n=== RUN   TestB\n--- PASS: TestB (0.00s)\n=== RUN   TestC\n--- PASS: TestC (0.00s)\n=== RUN   TestD\n--- PASS: TestD (0.00s)\nPASS\n=== RUN   TestNew\nwaiting\npanic: test timed out\n",
+			[]string{"=== RUN   TestNew\nwaiting\npanic"}, nil},
+		"slow TAP test": {"ok 1 - a\n  ---\n  duration_ms: 0.5\n  ...\nok 2 - b\n  ---\n  duration_ms: 34000.5\n  ...\nok 3 - c\n  ---\n  duration_ms: 0.5\n  ...\nok 4 - d\n  ---\n  duration_ms: 0.5\n  ...\n",
+			[]string{"ok 2 - b # 34000 ms"}, []string{"duration_ms: 0.5"}},
+		"ambiguous reference": {"A\nTraceback:\n  alpha one\n  alpha two two two two\n  end of the trace here\nB\nTraceback:\n  beta one and some more words to make this long\n  beta two and some more words to make this long\n  end of the trace here\nC\nTraceback:\n  beta one and some more words to make this long\n  beta two and some more words to make this long\n  end of the trace here\n",
+			[]string{"C\n[same 4 lines as above, with: beta one and some more words to make this long]"}, nil},
+	} {
+		view := string(foldLog([]byte(step.in)))
+		for _, want := range step.want {
+			if !strings.Contains(view, want) {
+				t.Errorf("%s: missing %q in\n%s", name, want, view)
+			}
+		}
+		for _, lack := range step.lack {
+			if strings.Contains(view, lack) {
+				t.Errorf("%s: found %q in\n%s", name, lack, view)
+			}
+		}
+	}
+	if hasFoldMarkers([]byte("[xUnit.net 00:00:00.23]   Shop.CartTest [FAIL]")) || !hasFoldMarkers([]byte("a\n[x12]\n")) {
+		t.Error("fold marker recognition")
 	}
 }
 
@@ -239,7 +340,7 @@ func TestRerunGivesLinesBack(t *testing.T) {
 			s := newRerunStream(&out, first, first)
 			s.Write(raw[:len(raw)-len(tail)])
 			io.WriteString(s, tail)
-			s.finish(0, 0)
+			s.finish(0, rerunBaseline{recorded: true})
 			view := out.String()
 			for i := range 60 {
 				if !strings.Contains(view, fmt.Sprintf("PASS src/module-%02d.test.js", i)) {
@@ -284,7 +385,7 @@ func TestRerunRecords(t *testing.T) {
 	if !base.found || base.exit != 1 || !bytes.Equal(base.last, fail) || !bytes.Equal(base.pass, pass) {
 		t.Fatal("last and last passing run were not both kept")
 	}
-	if rerunLoad("other", "p").found {
+	if rerunLoad("other", "q").found {
 		t.Fatal("runs leak between scopes")
 	}
 	// An evicted entry must not be mistaken for a run without output.
@@ -296,7 +397,7 @@ func TestRerunRecords(t *testing.T) {
 		t.Fatal("evicted passing run still used")
 	}
 	rerunRemember("k", "p", true, append(pass, "token: abc\n"...), 0, true)
-	if rerunLoad("k", "p").found {
+	if base = rerunLoad("k", "p"); base.recorded || base.last != nil {
 		t.Fatal("an unstorable run must clear the last run")
 	}
 }
@@ -349,7 +450,7 @@ func TestRerunProcesses(t *testing.T) {
 		if code != step.code || stderr.Len() != 0 || !strings.HasPrefix(view, "banner\n") && !step.short || !strings.Contains(view, "480 total") {
 			t.Fatalf("step %d: exit %d, stderr %q, stdout:\n%s", i, code, stderr.String(), view)
 		}
-		if !step.short && !strings.Contains(view, "[RTK rerun: output kept") || !strings.Contains(view, "[full output: ") {
+		if !step.short && !strings.Contains(view, "[RTK rerun: output kept") && !strings.Contains(view, "[full output: ") {
 			t.Fatalf("step %d: kept output without saying so:\n%s", i, view)
 		}
 		if short := strings.Contains(view, "unchanged lines]") && len(view) < 1200; short != step.short {

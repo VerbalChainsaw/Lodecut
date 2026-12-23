@@ -201,19 +201,29 @@ func filter(in io.Reader, out io.Writer) error {
 func filterAutomatic(in io.Reader, out io.Writer) error { return filterPresentation(in, out, "", nil) }
 func filterPresentation(in io.Reader, out io.Writer, mode string, producerOK func() bool) error {
 	// Exact folds preserve failures as well as successes.
-	return filterCoreWithExpansion(in, out, func(buf []byte, n int) []byte {
-		folded := compactLive(buf, n)
+	machineData := structuredOutput
+	if mode == "--terminal-tests" {
+		machineData = isDocument
+	}
+	return filterCoreGuarded(in, out, func(buf []byte, n int) []byte {
+		folded := compactGuarded(buf, n, machineData)
 		if len(folded) < len(buf) {
 			return frontloadRecovery(buf, folded, n)
 		}
 		if !eligibleNative(buf) || hasFoldMarkers(buf) {
 			return buf
 		}
-		if structuredOutput(buf) {
+		if machineData(buf) {
 			return structuredEvidence(buf, n, mode, producerOK)
 		}
 		return supplementLong(buf, n)
-	}, pruneRecall, firstPreview, nextPreview, true)
+	}, pruneRecall, firstPreview, nextPreview, true, machineData)
+}
+
+// Tests, builds and linters print code, tables and messages full of commas and
+// angle brackets. Nothing but a complete document is data in their case.
+func isDocument(buf []byte) bool {
+	return evidenceFormat(buf) != "" && len(indexRerun(buf).pass) == 0
 }
 
 // Work on the not-yet-displayed suffix so an earlier progress message cannot
@@ -230,7 +240,11 @@ func recoveryHint(id string) string {
 var recallProgram = func() string { return "& " + quote(filepath.Join(appDir(), "rtk-codex.exe")) }
 
 func compactLive(buf []byte, previewed int) []byte {
-	if len(buf) < 512 || !eligibleNative(buf) || structuredOutput(buf) || hasFoldMarkers(buf) {
+	return compactGuarded(buf, previewed, structuredOutput)
+}
+
+func compactGuarded(buf []byte, previewed int, machineData func([]byte) bool) []byte {
+	if len(buf) < 512 || !eligibleNative(buf) || machineData(buf) || hasFoldMarkers(buf) {
 		return buf
 	}
 	return publishIfUseful(buf, previewed, foldLog(buf[previewed:]))
@@ -319,6 +333,10 @@ func filterCore(in io.Reader, out io.Writer, compact func([]byte, int) []byte, p
 }
 
 func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool) error {
+	return filterCoreGuarded(in, out, compact, prune, initial, interval, allowExpanded, structuredOutput)
+}
+
+func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool, machineData func([]byte) bool) error {
 	reads := make(chan filterRead)
 	done := make(chan struct{})
 	defer close(done)
@@ -420,7 +438,7 @@ func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, i
 			return nil
 		}
 		view := segment
-		if allowExpanded && len(segment) >= 512 && eligibleNative(buf) && !structuredOutput(buf) && !hasFoldMarkers(buf) {
+		if allowExpanded && len(segment) >= 512 && eligibleNative(buf) && !machineData(buf) && !hasFoldMarkers(buf) {
 			short := foldLog(segment)
 			before, after := estimatedTokens(segment), estimatedTokens(short)
 			if before-after >= 24 && after*100 <= before*85 {

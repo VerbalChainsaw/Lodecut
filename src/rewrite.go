@@ -52,11 +52,17 @@ func rewrite(input, session string) string {
 		return ""
 	}
 	search := explicitMode == "" && searchCommand(input)
-	targeted := !search && targetedTest(input)
+	targeted, _ := targetedCommand(strings.TrimSuffix(input, " 2>&1"))
+	targeted = targeted && !search
 	if !search && !targeted && strings.ContainsAny(input, "\r\n\t$%#;{}()=*!"+string(rune(96))) {
 		return ""
 	}
-	c := strings.Trim(input, " ")
+	// Both streams already share one pipe, so a final 2>&1 changes nothing. It
+	// stays in the wrapped text for commands that the wrapper runs itself.
+	c, merge := strings.CutSuffix(strings.Trim(input, " "), " 2>&1")
+	if merge && (explicitMode != "" || search || strings.ContainsAny(c, "|&<>") && !targeted) {
+		c, merge = c+" 2>&1", false
+	}
 	if c == "" {
 		return ""
 	}
@@ -72,6 +78,9 @@ func rewrite(input, session string) string {
 	}
 	if !git && !search {
 		first, _, _ := strings.Cut(c, " ")
+		if targeted {
+			first = "npm"
+		}
 		switch first {
 		case "npm", "pnpm", "yarn", "bun", "mvn", "gradle", "gradlew", "ninja", "make", "node", "python", "python3", "pytest", "unittest", "cargo", "go", "dotnet", "npx", "tsc", "eslint", "vitest", "jest", "ruff", "cmake", "msbuild":
 		default:
@@ -125,14 +134,20 @@ func rewrite(input, session string) string {
 			mode = " -Structured " + explicitMode
 		} else if search {
 			mode = " -Structured Search"
-		} else if testCommand(c) && validSnapshotSession(session) && os.Getenv("CODEX_RTK_RERUN_DISABLE") != "1" {
+		} else if !search && validSnapshotSession(session) && os.Getenv("CODEX_RTK_RERUN_DISABLE") != "1" {
 			mode = " -Structured Rerun"
 		} else if verboseUnittest(c) {
 			mode = " -Structured Stderr"
 		}
+		if strings.HasSuffix(mode, " Rerun") && !testCommand(c) {
+			session = rerunCheck + session
+		}
 		if strings.HasSuffix(mode, " Repeat") || strings.HasSuffix(mode, " Rerun") {
 			mode += " -SnapshotSession " + quote(session)
 		}
+	}
+	if merge {
+		c += " 2>&1"
 	}
 	return "& " + quote(filepath.Join(dir, "auto.ps1")) + mode + " -Command { " + c + "; $rtkResult.Code = if (!$? -and !$LASTEXITCODE) { 1 } else { $LASTEXITCODE } }; exit $LASTEXITCODE"
 }

@@ -11,12 +11,17 @@ if ($Structured) {
     $prefix = @()
     if ($resolved.CommandType -eq 'Application' -and $resolved.Path -like '*.exe') {
         $exe = $resolved.Path
-    } elseif ($resolved.CommandType -eq 'ExternalScript' -and $resolved.Name -in @('npm.ps1','npx.ps1','tsc.ps1','eslint.ps1','jest.ps1','vitest.ps1') -and
+    } elseif ($resolved.CommandType -eq 'ExternalScript' -and $resolved.Name -in @('npm.ps1','npx.ps1','pnpm.ps1','yarn.ps1','tsc.ps1','eslint.ps1','jest.ps1','vitest.ps1','mocha.ps1','playwright.ps1','pyright.ps1') -and
               (Test-Path -LiteralPath (Join-Path (Split-Path $resolved.Path) 'node_modules'))) {
         # npm's generated CLI shim needs PowerShell. Run its actual file, not
         # npm.cmd or an assumed node entry point. Unknown scripts use the original.
         $exe = Join-Path $PSHOME 'pwsh.exe'
         $prefix = @('-NoLogo','-NonInteractive','-NoProfile','-File',$resolved.Path)
+    } elseif ($resolved.CommandType -eq 'Application' -and $resolved.Path -match '\.(cmd|bat)$' -and
+              !($elements | Select-Object -Skip 1 | Where-Object { $_.Extent.Text -notmatch '^[A-Za-z0-9_./\\:=-]+$' })) {
+        # Maven, Gradle and others. cmd.exe reads special characters in an
+        # argument a second time, so accept plain words only.
+        $exe = $resolved.Path
     }
     if ($exe) {
         $nativeArgs = @(foreach ($arg in ($elements | Select-Object -Skip 1)) {

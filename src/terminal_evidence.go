@@ -117,6 +117,8 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		modeFlag := "--terminal-store"
 		if mode == "View" {
 			modeFlag = "--terminal-view"
+		} else if observedMode == "Rerun" {
+			modeFlag = "--terminal-tests"
 		}
 		err := filterPresentation(r, stdout, modeFlag, ok.Load)
 		_ = r.CloseWithError(err)

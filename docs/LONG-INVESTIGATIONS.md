@@ -15,25 +15,36 @@ RTK-Codex is for that kind of work. It gives Codex a compact view of supported o
 
 The first two rows count task-required recovery requests and responses. The build row measures the initial view, not the cost after retrieval. The RC2 fidelity matrix also matched all 67 exit statuses, preserved 3,548 checked fact instances, and passed 18 required byte-exact controls. See the [RC2 benchmark protocol and results](TERMINAL-SAVINGS-RC2.md), [installed-hook receipt](evidence/rc2-local-deployment.json), and [RC1 comparison](TERMINAL-EVIDENCE-RC.md).
 
-## Repeated test runs (not yet released)
+## Tests, builds and linters (not yet released)
 
-Six runs of one test command in a row: passing, passing again, one bug, the same bug again, fixed, passing again. Tokens for all six results together, counted in o200k_base:
+47 real commands in 9 languages were each recorded in 8 states: passing, passing again, one bug, the same bug again, a second bug, fixed, a compile error, and passing once more. The 376 recordings were then replayed in that order through both versions. Tokens are counted in o200k_base.
 
-| Command | Raw | 1.2.1 | With run comparison | Reduction from raw |
-| --- | ---: | ---: | ---: | ---: |
-| node --test | 87,540 | 89,109 | 16,051 | 82% |
-| go test -v ./... | 54,160 | 54,788 | 9,708 | 82% |
-| pytest -v | 36,336 | 36,690 | 6,932 | 81% |
-| npx jest | 45,012 | 45,012 | 12,498 | 72% |
-| go test ./... | 2,834 | 2,834 | 1,093 | 61% |
-| npx vitest run | 23,626 | 23,626 | 8,240 | 65% |
-| pytest | 3,180 | 3,180 | 1,365 | 57% |
+| Output | Tokens | Reduction |
+| --- | ---: | ---: |
+| Original | 284,348 | |
+| 1.2.1 | 283,752 | 0.2% |
+| This version | 104,590 | 63% |
 
-The output came from the real test runners, on a made-up project of 40 test files with 320 tests, a quarter of which log a warning in the JavaScript suites. The first run costs about 70 tokens more, for the line that says its output was kept, so longer sequences save more and a single run saves nothing. Every failing run still showed the failing test and its values.
+First runs shrink by 32%, repeated passing runs by 80%, runs with a bug by about 60%, the same bug again by 69%, and compile errors by 53%.
 
-In Claude Code the same six `pytest -v` runs went from 28,750 to 11,040 tokens, 62% less, measured in Claude Code 2.1.356 with scripted model replies. Passing runs shrink as above. Failing runs do not, because Claude Code does not accept replacement output for them. It already cuts those to about 10,000 characters itself.
+| Example, all 8 states together | Original | This version | Reduction |
+| --- | ---: | ---: | ---: |
+| go test -v ./... | 13,749 | 1,685 | 88% |
+| node --test | 29,521 | 4,826 | 84% |
+| npx vitest run | 16,335 | 3,662 | 78% |
+| pytest -v | 16,128 | 4,018 | 75% |
+| cargo test | 10,338 | 3,266 | 68% |
+| npm test (Jest) | 10,762 | 3,557 | 67% |
+| npm run lint (ESLint) | 5,702 | 1,740 | 69% |
+| mvn test | 9,396 | 3,503 | 63% |
+| pytest | 6,841 | 3,127 | 54% |
+| ruff check | 25,916 | 14,921 | 42% |
+| dotnet test | 2,903 | 2,013 | 31% |
+| make | 876 | 898 | -3% |
 
-Limits: these ran on Linux with the Windows mutex replaced by a stub, and without the PowerShell wrapper. Results were counted in full, although Codex clips very long ones. Current Jest and Vitest versions detect Codex and print only totals for passing tests, so they leave little to save.
+Short results cannot shrink, and each one that is kept for comparison costs 11 tokens for the line that says so. In Claude Code the passing runs shrink by 70% and all runs together by 28%, because Claude Code does not accept replacement output for a failing command.
+
+Limits: the project is made up, with 12 test files and 72 tests per language, and the tools ran on Linux. Results were counted in full, although an agent may clip very long ones. Current Jest and Vitest versions detect a coding agent and then print only totals for passing tests. They were recorded without that.
 
 ## When to reach for it
 

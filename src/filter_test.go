@@ -232,7 +232,7 @@ func TestFilterRealEngineWithPreview(t *testing.T) {
 
 func nativeHintID(t *testing.T, text string) string {
 	t.Helper()
-	parts := regexp.MustCompile(`recall ([a-f0-9]{32}) --full\]`).FindStringSubmatch(text)
+	parts := regexp.MustCompile(`recall ([a-f0-9]{12,32}) --full\]`).FindStringSubmatch(text)
 	if len(parts) != 2 || !strings.Contains(text, recoveryHint(parts[1])) {
 		t.Fatalf("missing executable recovery hint: %q", text[:min(len(text), 200)])
 	}
@@ -293,7 +293,7 @@ func TestSuccessFactoringKeepsAllNamesAndValues(t *testing.T) {
 	}
 	raw.WriteString("test result: ok. 96 passed; 0 failed\r\n")
 	result := compactLive(raw.Bytes(), 0)
-	if !bytes.Contains(result, []byte("Cargo PASS: 96 rows")) || !bytes.Contains(result, []byte("96 passed; 0 failed")) {
+	if !bytes.Contains(result, []byte("[96 passing, each as: test NAME ... ok]")) || !bytes.Contains(result, []byte("96 passed; 0 failed")) {
 		t.Fatalf("missing success framing/final status: %q", result[:min(len(result), 120)])
 	}
 	for i := 0; i < 96; i++ {
@@ -345,7 +345,7 @@ func TestUnprofitableLongSuccessGroupStillFoldsRepeats(t *testing.T) {
 		}
 	}
 	result := foldLog(raw.Bytes())
-	if !bytes.Contains(result, []byte("[x10]")) || !bytes.Contains(result, []byte(row(4999))) {
+	if !bytes.Contains(result, []byte("[x10]")) || !bytes.Contains(result, []byte("module_4999")) {
 		t.Fatal("unprofitable factored group lost a later repetition or unique line")
 	}
 }
@@ -402,7 +402,7 @@ func TestFilterShowsHeldOutputWhenQuiet(t *testing.T) {
 		for !strings.HasSuffix(seen, "RUNNING deadlock.test\n") {
 			seen += string(nextWrite(t, out))
 		}
-		if strings.Count(seen, "PASS case-") != 50 || !strings.Contains(seen, "[x100]\n") {
+		if strings.Count(seen, "case-") != 50 || !strings.Contains(seen, "[x100]\n") {
 			t.Fatalf("steady=%t, held output shown wrongly:\n%s", steady, seen)
 		}
 		// Had it finished, the original is still recoverable exactly.

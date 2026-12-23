@@ -52,7 +52,8 @@ func TestClaudeHook(t *testing.T) {
 	cwd := t.TempDir()
 	first, second := string(jestRun(3, "")), string(jestRun(9, ""))
 	view, context, _ := claudeReply(t, claudeEvent(t, cwd, "Bash", "npm test", first, ""))
-	if view != "" || !strings.Contains(context, "output kept") || !strings.Contains(context, "'/") && !strings.Contains(context, ":/") || strings.Contains(context, "& '") {
+	if !strings.Contains(view, "[10 passing, each as: PASS NAME]") || !strings.Contains(view, "'/") && !strings.Contains(view, ":/") ||
+		strings.Contains(view, "& '") || context != "" {
 		t.Fatalf("first run: view %q, notice %q", view, context)
 	}
 	view, _, response := claudeReply(t, claudeEvent(t, cwd, "Bash", "npm test", second, ""))
@@ -70,8 +71,17 @@ func TestClaudeHook(t *testing.T) {
 		claudeEvent(t, cwd, "PowerShell", "npm test", second, ""),
 		claudeEvent(t, t.TempDir(), "Bash", "npm test", second, ""),
 	} {
-		if view, _, _ := claudeReply(t, event); view != "" {
+		if view, _, _ := claudeReply(t, event); strings.Contains(view, "unchanged lines]") {
 			t.Fatalf("compared different commands: %s", view)
+		}
+	}
+	// After "cd FOLDER && ..." the shell stays there, so the folder changes.
+	inside := t.TempDir()
+	move := "cd " + filepath.ToSlash(inside) + " && npm test"
+	claudeReply(t, claudeEvent(t, cwd, "Bash", move, first, ""))
+	for _, command := range []string{move, "npm test"} {
+		if view, _, _ := claudeReply(t, claudeEvent(t, inside, "Bash", command, second, "")); !strings.Contains(view, "unchanged lines]") {
+			t.Fatalf("%s was not compared: %s", command, view)
 		}
 	}
 	// Tests that vanished are named even if that makes the result longer.
@@ -85,7 +95,7 @@ func TestClaudeHook(t *testing.T) {
 	}
 	claudeReply(t, claudeEvent(t, cwd, "Bash", "pytest -v", many.String()+strings.Repeat("x", 600), ""))
 	view, context, _ = claudeReply(t, claudeEvent(t, cwd, "Bash", "pytest -v", few.String()+strings.Repeat("x", 600), ""))
-	if !strings.Contains(view, "no pass line now (11)") || !strings.Contains(view, "[full output: ") {
+	if !strings.Contains(view, "11 of the 20 passing lines") || !strings.Contains(view, "[full output: ") {
 		t.Fatalf("vanished tests or a stored copy went unmentioned: %q %q", view, context)
 	}
 	// Leave everything else exactly as Claude Code delivered it.

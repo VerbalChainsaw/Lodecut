@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -34,6 +36,33 @@ func claudeRecallProgram(tool string) func() string {
 
 var claudeDirectory = regexp.MustCompile(`^cd (?:[A-Za-z0-9_./:\\~-]+|"[^"$` + "`" + `\r\n]*"|'[^'\r\n]*') && `)
 
+// Claude often writes "cd FOLDER && npm test". Its shell stays in that folder,
+// so the folder reported with the next, identical command is a different one.
+// Take the folder from the command, and the rest as what ran there.
+func claudeFolder(tool, cwd, command string) (folder, rest string) {
+	command = strings.TrimSpace(command)
+	change := claudeDirectory.FindString(command)
+	if change == "" {
+		return cwd, command
+	}
+	folder = strings.Trim(strings.TrimSuffix(strings.TrimPrefix(change, "cd "), " && "), `"'`)
+	if home, err := os.UserHomeDir(); err == nil && (folder == "~" || strings.HasPrefix(folder, "~/")) {
+		folder = home + folder[1:]
+	}
+	if tool == "Bash" && runtime.GOOS == "windows" && gitBashDrive.MatchString(folder) {
+		folder = folder[1:2] + ":" + folder[2:]
+	}
+	if !filepath.IsAbs(folder) {
+		folder = filepath.Join(cwd, folder)
+	}
+	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
+		return cwd, command
+	}
+	return folder, command[len(change):]
+}
+
+var gitBashDrive = regexp.MustCompile(`^/[A-Za-z]/`)
+
 // The command whose output this is, or "" when the output is not one plain
 // supported command. A pipe or "|| true" hides the status of the tests, and
 // the output would then be recorded as a passing run.
@@ -46,7 +75,7 @@ func claudeCommand(tool, command string) string {
 	if tool == "Bash" && strings.Contains(command, `\`) || len(command) > 2048 || privateCommand.MatchString(command) {
 		return ""
 	}
-	if targetedTest(command) || !strings.ContainsAny(command, "\r\n\t$%#;{}()=*!|&<>`") && job(command) ||
+	if covered, _ := targetedCommand(command); covered || !strings.ContainsAny(command, "\r\n\t$%#;{}()=*!|&<>`") && job(command) ||
 		matches("git log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?", command) || searchCommand(command) {
 		return command
 	}
@@ -55,18 +84,19 @@ func claudeCommand(tool, command string) string {
 
 func claudeView(command, key, passKey string, raw []byte) (view, notice []byte) {
 	switch {
-	case testCommand(command):
+	case !strings.HasPrefix(command, "git ") && !searchCommand(command):
 		base := rerunLoad(key, passKey)
 		var out bytes.Buffer
 		stream := newRerunStream(&out, base.last, base.pass)
+		stream.diagnostics = !testCommand(command)
 		_, _ = stream.Write(raw)
-		stream.finish(0, base.exit)
+		stream.finish(0, base)
 		id := rerunRemember(key, passKey, base.found, raw, 0, !stream.gaveBack)
 		if bytes.Contains(out.Bytes(), []byte("[full output: ")) {
 			return out.Bytes(), nil
 		}
 		// Nothing was hidden. A first run can still have repeats to fold.
-		if folded := compactLive(raw, 0); len(folded) < len(raw) {
+		if folded := compactGuarded(raw, 0, isDocument); len(folded) < len(raw) {
 			return folded, nil
 		}
 		return raw, rerunNotice(nil, id)
@@ -120,9 +150,9 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 	if command == "" || !filepath.IsAbs(event.Cwd) {
 		return
 	}
-	// The key holds the complete command as written, so only the very same
-	// command in the same folder and session is compared.
-	run := &exec.Cmd{Path: event.Tool, Args: []string{event.Input.Command}, Dir: event.Cwd}
+	// Only the very same command in the same folder and session is compared.
+	folder, rest := claudeFolder(event.Tool, event.Cwd, event.Input.Command)
+	run := &exec.Cmd{Path: event.Tool, Args: []string{rest}, Dir: folder}
 	key, err := snapshotKey("rerun:"+event.Session, run)
 	passKey, passErr := snapshotKey("rerun-pass:"+event.Session, run)
 	if err != nil || passErr != nil {

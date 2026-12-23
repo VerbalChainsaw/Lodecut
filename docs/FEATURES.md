@@ -9,11 +9,12 @@ The native hook accepts complete commands in a restricted literal PowerShell gra
 | npm test, npm run build, node --test, python -m pytest, go test ./..., cargo test, ninja | Execute once, preserve status, fold exact repeats and verified ordered progress templates when profitable |
 | node --test "space name.cjs" | Literal quoted relative path |
 | npm run build && npm test | Original PowerShell short-circuit behavior |
+| npm test 2>&1 | Same as npm test, since both streams are read in order anyway |
 | node --test 2>&1 followed by a pipe to Tee-Object -FilePath full.txt | File receives original pipeline data. The terminal result alone can compact |
 | cargo build 2>&1 followed by a pipe to Select-Object -Last 250 | Apply the original consumer first, then filter its terminal result |
 | Complex or machine-consumed pipelines, unknown flags, source reads, shell expansions | Leave unchanged |
 
-The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, Gradle, TypeScript, ESLint, Vitest run, Jest, Ruff, CMake, Make and MSBuild commands. Append # raw to bypass.
+The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, Gradle, TypeScript, ESLint, Vitest run, Jest, Ruff, CMake, Make and MSBuild commands, and Mocha, Playwright, CTest, RSpec, PHPUnit, mypy and Pyright. Append # raw to bypass.
 
 ## Native commands
 
@@ -32,17 +33,28 @@ Local RC 1.2.1 adds an explicit bare-command structured terminal view, bounded l
 
 Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# rtk-stderr`, complete reversible JSON/NDJSON pages with `# rtk-pages`, or a session-scoped exact comparison with `# rtk-repeat`. Every comparison reexecutes the producer. Existing exact recall and native machine bypass remain available. See [the measured contract](TERMINAL-SAVINGS-RC2.md).
 
-## Repeated test runs
+## First runs of tests, builds and linters
 
-A bare test command (npm, pnpm, yarn or bun test, Jest, Vitest run, node --test, pytest, unittest, go test, cargo test, dotnet test, mvn, gradle or make test) is compared with earlier runs of the same command, executable, folder and session. The comparison is not a command cache: the tests run every time.
+- Passing tests that differ only by name are listed under one heading, such as `[6 passing, each as: tests/test_cart.py::NAME PASSED]`. Every name stays. A test that took a second or more keeps its own line with the time.
+- Lines that only announce a passing test, or give details of one, are left out (`=== RUN`, `# Subtest`, TAP duration blocks).
+- A block that already appeared above, word for word, becomes `[same 31 lines as above, from: ...]`. A broken import, for example, makes some runners print the same page of help once per test file.
+- Color codes are removed.
 
-- A passing-test line is hidden if the last finished run or the last passing run printed it. Durations and order are ignored.
-- Any other line is hidden only if the last passing run printed it, at least as many times.
-- Failure lines, the details below them, totals and new lines are always shown, as soon as they are printed. The view does not rely on the earlier output still being in context.
-- Tests that passed last time and report no pass now are listed.
+The printed recall command returns the exact original.
+
+## Repeated runs
+
+A bare test, build, lint or type-check command is compared with earlier runs of the same command, executable, folder and session. The comparison is not a command cache: the command runs every time.
+
+- A passing-test line is hidden if the last recorded run or the last passing run printed it. Durations and order are ignored.
+- Any other line is hidden if the last passing run printed it, at least as many times. For builds and linters, lines that mention an error are never hidden this way.
+- When a failure repeats, details that the last run printed too may be hidden. The failing test, its message, compared values, file locations and lint rules always show.
+- Failure lines, totals and new lines are always shown, as soon as they are printed. The view does not rely on the earlier output still being in context.
+- The last line says whether the result is the same as before, how many lines were hidden and how many of those mention warnings.
+- Tests that passed last time and neither pass nor fail now are listed.
 - If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
 
-A first run shows everything, followed by a line that says the output was kept and how to recall it. Output under 1 KiB is not kept. `# raw` bypasses one command and keeps nothing.
+A result that is kept for comparison without being shortened ends with `[RTK rerun: output kept for comparison]`. Results under about 200 tokens are not kept. `# raw` bypasses one command and keeps nothing.
 
 Commands that run some of the tests are covered too, for example `npm test -- src/cart.test.ts`, `npm run test:unit`, `npx jest src/cart.test.ts -t 'adds tax'`, `go test ./src -run TestLogin`, `pytest tests/test_cart.py::test_total`, `cargo test cart::adds_tax` and `dotnet test --filter 'Name~Cart'`. Every command is compared only with earlier runs of exactly the same command. An option that is not on the list in `src/targeted.go` leaves the command alone. Commands that mention words such as auth, token or json are skipped, as before.
 
