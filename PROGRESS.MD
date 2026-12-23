@@ -30,4 +30,4 @@ The published Core tag [v1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/rele
 
 ## Unreleased work after 1.2.1
 
-Repeated tests, builds and linters, results of any command, adapters for Claude Code, Gemini CLI, Qwen Code, Copilot CLI and OpenCode, and the fixes of an adversarial scan are built on the branch `repeated-test-savings`. Checked on Linux; Windows test 4 for the current program is open. [Changes, results and open work](docs/CHANGES-SINCE-1.2.1.md).
+Repeated tests, builds and linters, results of any command, adapters for Claude Code, Gemini CLI, Qwen Code, Copilot CLI and OpenCode, and the fixes of an adversarial scan are built on the branch `repeated-test-savings`. The producer checked this on Linux; Windows Test 4 had three failing checks. Test 5 is a later binary-only fix candidate with a separate source export still needed before final qualification. Release preparation is isolated from runtime fixes. [Changes, results and open work](docs/CHANGES-SINCE-1.2.1.md).

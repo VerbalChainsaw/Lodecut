@@ -1,8 +1,8 @@
-# Operations for 1.2.0
+# Operations (1.3.0 release candidate)
 
 ## Installation and upgrade
 
-Download the Core ZIP and checksum from the RTK-Codex release page. The current download does not bundle the legacy engine. Use Windows x64, PowerShell 7.2+ and Codex with PreToolUse command replacement. Run scripts/install.ps1 from the extracted directory. For a custom profile pass -CodexHome or set CODEX_HOME. Review the exact hook command under /hooks if it is new or modified. Start a new session. No Node.js, Go or vendor engine is required for normal Core operation. An existing managed Full upgrade with Core retains its verified legacy engine and licenses.
+Use the 1.3.0 local trial archive only in an isolated profile until qualification and release authorization. The current public release is 1.2.1. See [installation steps](INSTALLATION-1.3.0.md). Download the intended Core ZIP and checksum from the RTK-Codex release page after publication. The current download does not bundle the legacy engine. Use Windows x64, PowerShell 7.2+ and Codex with PreToolUse command replacement. Run scripts/install.ps1 from the extracted directory. For a custom profile pass -CodexHome or set CODEX_HOME. Review the exact hook command under /hooks if it is new or modified. Start a new session. No Node.js, Go or vendor engine is required for normal Core operation. An existing managed Full upgrade with Core retains its verified legacy engine and licenses.
 
 Repeat the installer command for later releases. -AdoptExisting explicitly takes ownership of a known prior prototype. Changes to managed files and conflicting hook definitions are refused. Installation and uninstall have per-file atomic replacement with rollback on caught errors. Preserve the installation manifest if diagnosing a failed upgrade.
 

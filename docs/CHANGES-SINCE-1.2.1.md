@@ -1,6 +1,6 @@
 # Changes since 1.2.1
 
-State of the branch `repeated-test-savings` on December 23, 2026. It starts at 2932e62, the public main after release 1.2.1. It is not released, and the program still reports version 1.2.1.
+State of the branch `repeated-test-savings` on December 23, 2026. It starts at 2932e62, the public main after release 1.2.1. It is not released. The original handoff reported version 1.2.1; the separate release-prep branch now reports 1.3.0.
 
 ## What is new
 

@@ -1,16 +1,16 @@
 # RTK-Codex
 
-Current Windows Core release: **1.2.1** ([download and SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1), [qualification and measurements](docs/TERMINAL-1.2.1.md)).
+**Release candidate: 1.3.0 (unpublished, qualification pending).** Current published Windows Core release: **1.2.1** ([download and SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1), [qualification and measurements](docs/TERMINAL-1.2.1.md)).
 
 [Release page and splash](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/) | [Installation and operations guide](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/guide.html) | [Research and normalized-impact brief](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/research.html) | [Evidence](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/evidence.html)
 
-A native Windows x64 Codex hook that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
+A native Windows x64 terminal-output adapter for Codex, Claude Code and additional supported agents that reduces repetitive terminal output while preserving the facts needed to diagnose a build or inspect Git history. Runs locally with no daemon, model call or extra runtime installation.
 
 RTK-Codex is built for long, messy investigations: repeated scans, verbose logs, and gap checks. [See what the benchmarks actually measured](docs/LONG-INVESTIGATIONS.md).
 
 ## Install
 
-Download the Windows Core ZIP and SHA-256 from [the release](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
+For the current public version use [v1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). For a verified 1.3.0 local candidate use its own ZIP and matching SHA-256, not the public 1.2.1 file. See [1.3.0 installation and upgrade](docs/INSTALLATION-1.3.0.md). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
 
 ~~~powershell
 ./scripts/install.ps1
@@ -20,7 +20,7 @@ The public release has one download: Core, the independent native adapter. Older
 
 ## Use
 
-Run normal supported commands such as npm test, go test ./..., git log -20 and git status. The hook preserves exit status, every distinct diagnostic, and the original order and fields of repeat/template records. It checks estimated savings before adding recovery metadata. Unknown and structured output remains raw. Long automatic terminal logs may include a small original diagnostic excerpt and a direct recovery command near the start to help when Codex clips tool results.
+Run normal supported commands such as npm test, go test ./..., git log -20 and git status. The hook keeps the command exit status and is designed to preserve distinct diagnostics, original order and fields of repeat/template records. A short view is not raw machine-readable output; verify important facts by recalling the actual original. It checks estimated savings before adding recovery metadata. Unknown and structured output remains raw. Long automatic terminal logs may include a small original diagnostic excerpt and a direct recovery command near the start to help when Codex clips tool results.
 
 Literal `rg -n` searches may automatically group repeated file paths with exact line-numbered rows and a retrievable original. Small, diverse, failed, previewed or machine-directed searches remain raw. If planning the search yourself, `rg --heading -n` is often cheaper. Run separately batched independent shell calls when practical. Shell pipelines keep their own semantics.
 
@@ -56,7 +56,7 @@ These agents let a hook replace a result after the command has ended, so the com
 
 ## Any command
 
-Results are also shortened by what they are, whatever command printed them: JSON becomes a table without losing a value, search results name each file once, a log becomes its patterns plus every unusual line, and a result that was printed a moment ago becomes one note. Source code and diffs stay whole. [How this works](docs/FEATURES.md#any-command).
+Eligible results are also shortened by structure: reversible JSON tables, grouped searches, patterned logs with unusual lines, and recent identical output references. Small, unsupported, machine-directed and sensitive results remain raw. Source code and diffs stay whole. [How this works](docs/FEATURES.md#any-command).
 
 ## Recovery
 
@@ -71,4 +71,4 @@ $rtk = "$HOME/.codex/skills/rtk-output/rtk-codex.exe"
 
 Manual structured views are available with filter --table and filter --outline. They are explicit presentation formats. Use the adapter's field queries for outline evidence and raw JSON/CSV/XML for machine consumers.
 
-[Release evidence and research](docs/RELEASE-1.2.0.md) · [Commands](docs/FEATURES.md) · [Privacy, retention, builds and installation](docs/RUNBOOK.md) · [Third-party terms](THIRD_PARTY.md)
+[1.3.0 candidate release notes and measured evidence](docs/RELEASE-1.3.0.md) · [Commands](docs/FEATURES.md) · [Privacy, retention, builds and installation](docs/RUNBOOK.md) · [Third-party terms](THIRD_PARTY.md)

@@ -5,7 +5,7 @@ $root=Split-Path $PSScriptRoot
 $out=if($OutputDir){[IO.Path]::GetFullPath($OutputDir)}else{Join-Path $root outputs/builds}
 [void](New-Item -ItemType Directory -Force $out)
 $edition = if ($IncludeEngine) {'full'} else {'core'}
-$zip=Join-Path $out "RTK-Codex-v1.2.1-$edition-win-x64.zip"
+$zip=Join-Path $out "RTK-Codex-v1.3.0-$edition-win-x64.zip"
 if ($IncludeEngine) {
     # Locally-built Full follows the source tree so new native and accounting
     # modules are never omitted. Public downloads use the independent Core.
@@ -14,10 +14,10 @@ if ($IncludeEngine) {
     $names=@($names | Where-Object {$_ -notin @('src/rtk-codex.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')}) + @('src/rtk-codex.exe','src/rtk.exe','src/LICENSE','src/LICENSE-ENGINE')
 } else {
     $names = @('README.md','THIRD_PARTY.md','docs/RUNBOOK.md','docs/FEATURES.md',
-        'docs/LONG-INVESTIGATIONS.md','docs/TERMINAL-SAVINGS-RC2.md','docs/TERMINAL-EVIDENCE-RC.md',
+        'docs/RELEASE-1.3.0.md','docs/CHANGES-SINCE-1.2.1.md','docs/INSTALLATION-1.3.0.md','docs/LONG-INVESTIGATIONS.md','docs/TERMINAL-SAVINGS-RC2.md','docs/TERMINAL-EVIDENCE-RC.md',
         'docs/evidence/rc2-local-deployment.json','docs/evidence/rc2-savings.json','docs/evidence/terminal-gold.json','notices/GO-LICENSE','notices/GO-PATENTS',
         'scripts/install.ps1','src/SKILL.md','src/rtk-codex.exe','src/pre.cjs',
-        'src/rtk.cjs','src/pipeline.toml','src/auto.ps1',
+        'src/rtk.cjs','src/pipeline.toml','src/auto.ps1','src/view.ps1','src/opencode.js',
         'docs/TERMINAL-1.2.1.md','docs/evidence/v121-validation.json','scripts/usage-monitor/README.md',
         'scripts/workload-audit/search-activation.py',
         'scripts/usage-monitor/install.ps1','scripts/usage-monitor/collect.py','scripts/usage-monitor/scan.py',
@@ -26,7 +26,7 @@ if ($IncludeEngine) {
 
 if ($IncludeEngine -and (Get-FileHash "$root/src/rtk.exe").Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Run prepare.ps1 for the pinned engine.' }
 foreach ($name in $names) { if (!(Test-Path -LiteralPath "$root/$name" -PathType Leaf)) {throw "Missing $name"} }
-if ((& "$root/src/rtk-codex.exe" version) -ne 'RTK-Codex 1.2.1') {throw 'Run build.ps1 before packaging'}
+if ((& "$root/src/rtk-codex.exe" version) -ne 'RTK-Codex 1.3.0') {throw 'Run build.ps1 before packaging'}
 if ((Get-FileHash -LiteralPath "$root/src/rtk-codex.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
 $staged = "$zip.new-$([guid]::NewGuid().ToString('N'))"
 try {

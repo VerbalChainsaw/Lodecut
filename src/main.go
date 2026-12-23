@@ -175,7 +175,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("RTK-Codex 1.2.1")
+		fmt.Println("RTK-Codex 1.3.0")
 		return 0
 	case "recall-dir":
 		fmt.Println(storeDir())

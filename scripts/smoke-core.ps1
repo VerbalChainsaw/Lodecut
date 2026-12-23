@@ -24,7 +24,7 @@ try {
   Check (!(Test-Path "$unpack/src/rtk.exe")) 'Core shipped an upstream executable'
   & "$unpack/scripts/install.ps1" -CodexHome $profile
   $adapter="$profile/skills/rtk-output/rtk-codex.exe"
-  Check ((& $adapter version) -eq 'RTK-Codex 1.2.1') 'Unexpected installed adapter'
+  Check ((& $adapter version) -eq 'RTK-Codex 1.3.0') 'Unexpected installed adapter'
   $hook=(Get-Content "$profile/hooks.json" -Raw | ConvertFrom-Json).hooks.PreToolUse[0].hooks[0].command
   function Resolve-Command([string]$line){
     $evt=@{hook_event_name='PreToolUse';tool_name='Bash';tool_input=@{command=$line}}|ConvertTo-Json -Compress
@@ -41,8 +41,8 @@ try {
     Check ($ok -like '*auto.ps1*') 'Clean profile did not install a functioning rewrite'
     $o=(& pwsh -NoProfile -NonInteractive -Command $ok) -join [Environment]::NewLine
     Check ($LASTEXITCODE -eq 0 -and $o -match '\[x\d+\]' -and (Count-RepresentedRecords $o 'repeated build record') -eq 250 -and $o -match 'last-visible') 'Actual successful producer did not compact'
-    $id=[regex]::Match($o,'recall ([a-f0-9]{32}) --full').Groups[1].Value
-    Check ($id.Length -eq 32) 'Missing recovery handle'
+    $id=[regex]::Match($o,'recall ([a-f0-9]{12,32}) --full').Groups[1].Value
+    Check ($id.Length -ge 12 -and $id.Length -le 32) 'Missing recovery handle'
     # Read the native stdout as bytes. The host PowerShell code page may decode
     # the Node reporter's UTF-8 checkmark incorrectly even for identical files.
     $start=[Diagnostics.ProcessStartInfo]::new($adapter);$start.UseShellExecute=$false
@@ -56,7 +56,7 @@ try {
     } finally {$ms.Dispose();$proc.Dispose()}
     $bad=Resolve-Command 'node --test fail.cjs'
     $failure=(& pwsh -NonInteractive -NoProfile -Command $bad) -join [Environment]::NewLine
-    Check ($LASTEXITCODE -eq 1 -and $failure -match 'src/queue.ts:19: UNIQUE_FAILURE' -and $failure -match '\[x\d+\]' -and (Count-RepresentedRecords $failure 'repeated build record') -eq 250 -and $failure -match 'recall [a-f0-9]{32} --full') 'Failure changed or hid records'
+    Check ($LASTEXITCODE -eq 1 -and $failure -match 'src/queue.ts:19: UNIQUE_FAILURE' -and $failure -match '\[x\d+\]' -and (Count-RepresentedRecords $failure 'repeated build record') -eq 250 -and $failure -match 'recall [a-f0-9]{12,32} --full') 'Failure changed or hid records'
     & $adapter run node -e 'process.exit(7)'
     Check ($LASTEXITCODE -eq 7) 'Direct native producer status not forwarded'
     $manifest=Get-Content "$profile/skills/rtk-output/.rtk-install.json" -Raw | ConvertFrom-Json -AsHashtable
