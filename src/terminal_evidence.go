@@ -34,6 +34,12 @@ func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, std
 }
 
 func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return runTerminalTapped(mode, mode, receipt, argv, stdin, stdout, stderr, nil)
+}
+
+// A tap copies both streams as the child wrote them. It never changes what is
+// presented, but stderr then passes through a pipe instead of being inherited.
+func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap) int {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
@@ -55,6 +61,14 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 			_ = errReader.CloseWithError(err)
 			stderrDone <- err
 		}()
+	}
+	if tap != nil {
+		if stderrWriter == nil {
+			stderr, viewErr = countObserved(stderr, measure)
+			c.Stderr, rawErr = countObserved(stderr, measure)
+		}
+		c.Stdout = io.MultiWriter(&tap.stdout, c.Stdout)
+		c.Stderr = io.MultiWriter(&tap.stderr, c.Stderr)
 	}
 	var ok atomic.Bool
 	done := make(chan error, 1)
@@ -107,8 +121,12 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 		serr = <-stderrDone
 	}
 	_, exited := err.(*exec.ExitError)
+	if tap != nil {
+		tap.exited = err == nil || exited
+	}
 	complete := (err == nil || exited) && ferr == nil && serr == nil &&
-		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil)
+		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil) &&
+		(observedMode != "Rerun" || tap != nil)
 	code := 0
 	if err != nil {
 		code = status(err)
@@ -120,7 +138,7 @@ func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Re
 	// For inherited stderr the byte delta is zero, but its absolute size is
 	// not observed. Report this mode as stdout-only rather than changing fd
 	// behavior to count it.
-	observeCompletion(receipt, mode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
+	observeCompletion(receipt, observedMode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
 	return code
 }
 

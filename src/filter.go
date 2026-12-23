@@ -73,8 +73,38 @@ func looksJSONLine(line []byte) bool {
 	return false
 }
 
+// go test prints this row for every package without tests.
+var goNoTests = regexp.MustCompile(`^\?[ \t]+[A-Za-z0-9_./@+~:-]+[ \t]+\[no test files\]$`)
+
+// "Tests: 3 failed, 9 passed" is a sentence, not a record. Unquoted CSV
+// normally has no space after its commas.
+func spacedCommas(line []byte) bool {
+	return bytes.Contains(line, []byte(", ")) && line[0] != '"' && !bytes.Contains(line, []byte(",\""))
+}
+
+// Commas outside quotes, and whether the row holds only numbers. A log can
+// repeat a sentence, but a repeated row of numbers is more likely data.
+func spacedRow(line []byte) (width int, numeric bool) {
+	quoted := false
+	numeric = true
+	for _, c := range line {
+		switch {
+		case c == '"':
+			quoted = !quoted
+		case c == ',' && !quoted:
+			width++
+		}
+		numeric = numeric && bytes.IndexByte([]byte("0123456789.,+- \t"), c) >= 0
+	}
+	return width, numeric
+}
+
+// Space-separated CSV does exist, so a long run of differing rows that makes
+// up at least half of the output still counts as structured.
+const spacedRowsMinimum = 8
+
 func delimitedWidth(line []byte, separator rune) int {
-	if !bytes.ContainsRune(line, separator) || (separator == '\t' && goPass.Match(line)) {
+	if !bytes.ContainsRune(line, separator) || (separator == '\t' && (goPass.Match(line) || goNoTests.Match(line))) {
 		return 0
 	}
 	if !bytes.ContainsRune(line, '"') {
@@ -99,6 +129,8 @@ func structuredOutput(buf []byte) bool {
 	widths := [2]int{}
 	previousProperty := [2]bool{}
 	inspection := false
+	var previousSpaced []byte
+	lines, spacedWidth, spacedRun, spacedLongest := 0, 0, 0, 0
 	for len(rest) > 0 {
 		line, tail, _ := bytes.Cut(rest, []byte("\n"))
 		rest = tail
@@ -118,8 +150,25 @@ func structuredOutput(buf []byte) bool {
 		if looksJSONLine(line) || xmlStart.Match(line) {
 			return true
 		}
+		lines++
+		spaced := spacedCommas(line)
+		if spaced {
+			width, numeric := spacedRow(line)
+			if width != spacedWidth {
+				spacedWidth, spacedRun = width, 1
+			} else if numeric || !bytes.Equal(line, previousSpaced) {
+				spacedRun++
+			}
+			spacedLongest = max(spacedLongest, spacedRun)
+			previousSpaced = line
+		} else {
+			spacedWidth, spacedRun, previousSpaced = 0, 0, nil
+		}
 		for i, separator := range []rune{',', '\t'} {
 			width := delimitedWidth(line, separator)
+			if spaced && separator == ',' && len(line) < 24*1024 {
+				width = 0
+			}
 			property := inspection && separator == ',' && objectProperty.Match(line)
 			// Two object-like properties are insufficient evidence of a CSV
 			// stream. A genuine CSV header or adjacent non-property record
@@ -131,7 +180,7 @@ func structuredOutput(buf []byte) bool {
 			widths[i], previousProperty[i] = width, property
 		}
 	}
-	return false
+	return spacedLongest >= spacedRowsMinimum && spacedLongest*2 >= lines
 }
 
 type filterRead struct {

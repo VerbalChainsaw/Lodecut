@@ -93,7 +93,7 @@ func hookObservationFamily(command string) string {
 
 func validHookObservationMode(mode string) bool {
 	switch mode {
-	case "Search", "Stderr", "Pages", "Repeat", "Store", "View", "Git", "Legacy", "raw":
+	case "Search", "Stderr", "Pages", "Repeat", "Rerun", "Store", "View", "Git", "Legacy", "raw":
 		return true
 	default:
 		return false

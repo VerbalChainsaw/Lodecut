@@ -47,6 +47,9 @@ test('new human evidence modes preserve automatic and machine boundaries',()=>{
   assert.match(rewrite('python -B -m unittest --verbose test.test_textwrap'), /-Structured Stderr/);
   assert.match(rewrite('python -m unittest test.test_textwrap'), /-Structured Store/);
   assert.match(rewrite('npm test'), /-Structured Store/);
+  assert.match(rewrite('npm test', session), /-Structured Rerun -SnapshotSession '01a299c7-8680-7a33-ac40-8363ddae9b7e' -Command/);
+  assert.match(rewrite('npm run build', session), /-Structured Store -Command/);
+  assert(!rewrite('npm test # raw', session));
   assert.match(rewrite('node fixture.cjs # rtk-stderr'), /-Structured Stderr/);
   assert.match(rewrite('python producer.py # rtk-pages'), /-Structured Pages/);
   assert.match(rewrite('python producer.py # rtk-repeat', session), /-Structured Repeat -SnapshotSession '01a299c7-8680-7a33-ac40-8363ddae9b7e'/);

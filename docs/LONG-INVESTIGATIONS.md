@@ -15,6 +15,24 @@ RTK-Codex is for that kind of work. It gives Codex a compact view of supported o
 
 The first two rows count task-required recovery requests and responses. The build row measures the initial view, not the cost after retrieval. The RC2 fidelity matrix also matched all 67 exit statuses, preserved 3,548 checked fact instances, and passed 18 required byte-exact controls. See the [RC2 benchmark protocol and results](TERMINAL-SAVINGS-RC2.md), [installed-hook receipt](evidence/rc2-local-deployment.json), and [RC1 comparison](TERMINAL-EVIDENCE-RC.md).
 
+## Repeated test runs (not yet released)
+
+Six runs of one test command in a row: passing, passing again, one bug, the same bug again, fixed, passing again. Tokens for all six results together, counted in o200k_base:
+
+| Command | Raw | 1.2.1 | With run comparison | Reduction from raw |
+| --- | ---: | ---: | ---: | ---: |
+| node --test | 87,540 | 89,109 | 16,047 | 82% |
+| go test -v ./... | 54,160 | 54,788 | 9,711 | 82% |
+| pytest -v | 36,336 | 36,690 | 6,924 | 81% |
+| npx jest | 45,012 | 45,012 | 12,385 | 72% |
+| go test ./... | 2,834 | 2,834 | 1,020 | 64% |
+| npx vitest run | 23,626 | 23,626 | 8,650 | 63% |
+| pytest | 3,180 | 3,180 | 1,297 | 59% |
+
+The output came from the real test runners, on a made-up project of 40 test files with 320 tests, a quarter of which log a warning in the JavaScript suites. The first run is never shorter, so longer sequences save more and a single run saves nothing. Every failing run still showed the failing test and its values.
+
+Limits: these ran on Linux with the Windows mutex replaced by a stub, and without the PowerShell wrapper. Results were counted in full, although Codex clips very long ones. Current Jest and Vitest versions detect Codex and print only totals for passing tests, so they leave little to save.
+
 ## When to reach for it
 
 Use RTK when you're investigating something messy: repeated scan results, verbose build and test logs, structured inventories, or gap checks where you can't predict which evidence you'll need next. If you already know the exact field or line you need, redirecting to a file and querying it directly is often cheaper. Keep raw output for machine consumers, and don't compact sensitive commands you don't want retained locally.

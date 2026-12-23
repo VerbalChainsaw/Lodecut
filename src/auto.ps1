@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View","Stderr","Pages","Repeat","Search","Git")][string]$Structured, [string]$SnapshotSession, [string]$ReceiptId)
+param([Parameter(Mandatory)][scriptblock]$Command, [ValidateSet("Store","View","Stderr","Pages","Repeat","Rerun","Search","Git")][string]$Structured, [string]$SnapshotSession, [string]$ReceiptId)
 $rtkResult = @{Code=1}
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $global:LASTEXITCODE = 0
@@ -28,6 +28,8 @@ if ($Structured) {
             & "$PSScriptRoot/rtk-codex.exe" git-resolved $exe -- @nativeArgs
         } elseif ($Structured -eq 'Repeat') {
             & "$PSScriptRoot/rtk-codex.exe" snapshot $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
+        } elseif ($Structured -eq 'Rerun') {
+            & "$PSScriptRoot/rtk-codex.exe" rerun $SnapshotSession @receiptArgs -- $exe @prefix @nativeArgs
         } else {
             & "$PSScriptRoot/rtk-codex.exe" terminal $Structured @receiptArgs -- $exe @prefix @nativeArgs
         }

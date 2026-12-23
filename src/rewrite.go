@@ -20,6 +20,12 @@ func job(c string) bool {
 	}
 	return matches("(?:(?:node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|cargo (?:test|build|check|clippy)|go (?:test|build|vet)|dotnet (?:test|build)|(?:npx )?(?:tsc|eslint|vitest run|jest)|ruff check|cmake --build|msbuild)"+arg+")", c)
 }
+
+// Commands whose job is to run tests. A repeat in the same session shows only
+// what differs from earlier runs.
+func testCommand(c string) bool {
+	return matches("(?:npm|pnpm|yarn|bun) (?:run )?test|(?:mvn|gradle|gradlew) test|make (?:test|check)|(?:node --test|(?:python3? -m )?(?:pytest|unittest)|python3? -B -m unittest|(?:cargo|go|dotnet) test|(?:npx )?(?:vitest run|jest))(?: .*)?", c)
+}
 func rewrite(input, session string) string {
 	if len(input) > 2048 {
 		return ""
@@ -108,10 +114,12 @@ func rewrite(input, session string) string {
 			mode = " -Structured " + explicitMode
 		} else if search {
 			mode = " -Structured Search"
+		} else if testCommand(c) && validSnapshotSession(session) && os.Getenv("CODEX_RTK_RERUN_DISABLE") != "1" {
+			mode = " -Structured Rerun"
 		} else if verboseUnittest(c) {
 			mode = " -Structured Stderr"
 		}
-		if explicitMode == "Repeat" {
+		if strings.HasSuffix(mode, " Repeat") || strings.HasSuffix(mode, " Rerun") {
 			mode += " -SnapshotSession " + quote(session)
 		}
 	}

@@ -1,0 +1,392 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+func jestRun(milliseconds int, failing string) []byte {
+	var b strings.Builder
+	b.WriteString("> shop@1.0.0 test\n> jest\n\n")
+	for i := range 60 {
+		name := fmt.Sprintf("src/module-%02d.test.js", i)
+		if name == failing {
+			fmt.Fprintf(&b, "FAIL %s\n  ● totals › adds tax\n\n    Expected: 5\n    Received: %s\n\n      at src/total.js:14:9\n\n", name, "-1")
+			continue
+		}
+		fmt.Fprintf(&b, "PASS %s (%d ms)\n", name, milliseconds+i)
+		if i%10 == 0 {
+			b.WriteString("  ● Console\n\n    console.warn\n      no database configured\n\n      at src/store.js:3:1\n\n")
+		}
+	}
+	failed := 0
+	if failing != "" {
+		failed = 1
+	}
+	fmt.Fprintf(&b, "\nTests:       %d failed, %d passed, 480 total\nTime:        %d.2 s\n", failed, 480-failed, milliseconds)
+	return []byte(b.String())
+}
+
+// Feed one run through a stream in small, uneven writes.
+func rerunView(t *testing.T, raw, last, green []byte, code, prior int) (*rerunStream, string) {
+	t.Helper()
+	var out bytes.Buffer
+	s := newRerunStream(&out, last, green)
+	for rest := raw; len(rest) > 0; {
+		n := min(len(rest), 37)
+		if _, err := s.Write(rest[:n]); err != nil {
+			t.Fatal(err)
+		}
+		rest = rest[n:]
+	}
+	s.finish(code, prior)
+	return s, out.String()
+}
+
+func TestRerunSequence(t *testing.T) {
+	snapshotTestEnv(t)
+	const bad = "src/module-20.test.js"
+	first := jestRun(3, "")
+	failed, again, fixed := jestRun(4, bad), jestRun(5, bad), jestRun(6, "")
+	for _, step := range []struct {
+		name             string
+		raw, last, green []byte
+		code, prior      int
+		want             []string
+		limit            int
+	}{
+		{"unchanged pass", jestRun(9, ""), first, first, 0, 0, []string{"480 passed, 480 total", "exit 0, compared run exit 0"}, 500},
+		{"new failure", failed, first, first, 1, 0, []string{"FAIL " + bad, "● totals › adds tax", "Expected: 5", "Received: -1", "at src/total.js:14:9", "1 failed", "no pass line now (1): PASS " + bad}, 900},
+		{"same failure", again, failed, first, 1, 1, []string{"FAIL " + bad, "● totals › adds tax", "Received: -1", "at src/total.js:14:9", "exit 1, compared run exit 1"}, 900},
+		{"fixed", fixed, again, first, 0, 1, []string{"480 passed, 480 total", "exit 0, compared run exit 1"}, 500},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			_, view := rerunView(t, step.raw, step.last, step.green, step.code, step.prior)
+			for _, want := range step.want {
+				if !strings.Contains(view, want) {
+					t.Fatalf("view is missing %q:\n%s", want, view)
+				}
+			}
+			if footer := strings.Index(view, "[RTK rerun:"); footer < 0 || footer > step.limit {
+				t.Fatalf("view is not short: %d bytes before the footer\n%s", footer, view)
+			}
+			restored, err := runRecall([]string{"recall", nativeHintID(t, view), "--full"})
+			if err != nil || !bytes.Equal(restored, step.raw) {
+				t.Fatalf("recall is not exact: %v", err)
+			}
+		})
+	}
+}
+
+// Without a passing run, only passing lines may be hidden.
+func TestRerunWithoutPassingBaseline(t *testing.T) {
+	snapshotTestEnv(t)
+	const bad = "src/module-20.test.js"
+	_, view := rerunView(t, jestRun(4, bad), jestRun(3, bad), nil, 1, 1)
+	if strings.Count(view, "no database configured") != 5 || !strings.Contains(view, "Received: -1") || strings.Contains(view, "PASS src/module-01") {
+		t.Fatalf("unexpected view:\n%s", view)
+	}
+}
+
+// A failure marker is never hidden, and details that look like ordinary
+// output of the passing run stay visible beneath it.
+func TestRerunFailureDetailsStayTogether(t *testing.T) {
+	snapshotTestEnv(t)
+	noise := "    loading fixture\n    opening store\n    closing store\n    done\n    really done\n"
+	passes := strings.Repeat("ok  \texample.com/a\t0.01s\n", 60)
+	green := []byte(passes + noise + "--- FAIL: printed by a passing run\n" + noise)
+	raw := []byte(passes + "--- FAIL: printed by a passing run\n" + noise + "--- FAIL: TestNew (0.00s)\n" + noise)
+	_, view := rerunView(t, raw, green, green, 1, 0)
+	if !strings.Contains(view, "--- FAIL: printed by a passing run\n"+noise+"--- FAIL: TestNew (0.00s)\n"+noise) {
+		t.Fatalf("failure details were hidden:\n%s", view)
+	}
+}
+
+// Every line is either visible or hidden for a stated reason, and the reason
+// holds: an earlier run printed it at least as often.
+func TestRerunAccountsForEveryLine(t *testing.T) {
+	snapshotTestEnv(t)
+	pool := []string{"PASS a", "PASS b (3 ms)", "✓ one 12ms", "ok 3 - tap", "  ---", "  duration_ms: 1.5", "  ...", "FAIL a", "not ok 4 - tap",
+		"  ● suite › test", "plain", "plain two", "", "    at file.js:1:2", "Tests: 1 failed, 2 passed", "12:30:01 INFO ready", "x", "Error: boom"}
+	r := rand.New(rand.NewSource(1))
+	make1 := func() []byte {
+		var b strings.Builder
+		for range 300 {
+			b.WriteString(pool[r.Intn(len(pool))] + "\n")
+		}
+		return []byte(b.String())
+	}
+	marker := regexp.MustCompile(`^\[(?:\d+ unchanged lines|x(\d+))\]$`)
+	for range 60 {
+		raw, last, green := make1(), make1(), make1()
+		s, view := rerunView(t, raw, last, green, 1, 1)
+		counts := map[string]int{}
+		view, _, _ = strings.Cut(view, "[RTK rerun:")
+		previous := ""
+		for _, line := range strings.Split(strings.TrimSuffix(view, "\n"), "\n") {
+			if match := marker.FindStringSubmatch(line); match != nil {
+				var n int
+				if fmt.Sscan(match[1], &n); n > 0 {
+					counts[previous] += n - 1
+				}
+				continue
+			}
+			counts[line]++
+			previous = line
+		}
+		lastIndex, greenIndex, hidOther := indexRerun(last), indexRerun(green), map[string]int{}
+		for _, data := range s.hidden {
+			line := strings.TrimSuffix(string(data), "\n")
+			counts[line]++
+			switch kind, text := classifyRerun(data, true); kind {
+			case rerunPass:
+				if lastIndex.pass[text]+greenIndex.pass[text] == 0 {
+					t.Fatalf("hid new passing line %q", line)
+				}
+			case rerunOther:
+				if hidOther[text]++; hidOther[text] > greenIndex.other[text] {
+					t.Fatalf("hid %q more often than the passing run printed it", line)
+				}
+			default:
+				t.Fatalf("hid a failure or total: %q", line)
+			}
+		}
+		for _, line := range strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n") {
+			counts[line]--
+		}
+		for line, n := range counts {
+			if n != 0 {
+				t.Fatalf("line %q is off by %d", line, n)
+			}
+		}
+	}
+}
+
+// Cases an independent review found, with output shaped like the real runners.
+func TestRerunRunnerFormats(t *testing.T) {
+	snapshotTestEnv(t)
+	passes := strings.Repeat("ok  \texample.com/shop/some/long/package/name\t0.01s\n", 60)
+	dots := strings.Repeat("=", 20)
+	pytest := passes + dots + " FAILURES " + dots + "\n--- Captured stdout call ---\n✓ login as admin\n✓ open the billing page\nE   assert 0\n" + dots + " 1 failed in 0.1s " + dots + "\n"
+	table := func(prefix string) string {
+		return passes + "=== RUN   TestTable/case_07\n=== RUN   TestTable/case_08\n" + prefix + "--- PASS: TestTable/case_08 (0.00s)\n"
+	}
+	for _, step := range []struct {
+		name, last, green, raw string
+		want, never            []string
+	}{
+		{"captured output in a failure section", pytest, "", pytest, []string{"✓ login as admin\n✓ open the billing page\nE   assert 0"}, nil},
+		{"go message keeps its test name", table(""), table(""), table("=== CONT  TestTable/case_07\n    a_test.go:11: got 0, want 1\n"),
+			[]string{"=== CONT  TestTable/case_07\n    a_test.go:11: got 0, want 1\n"}, nil},
+		{"go message under a hidden header", table(""), table(""), passes + "=== RUN   TestTable/case_07\n    a_test.go:11: got 0, want 1\n--- FAIL: TestTable/case_07 (0.00s)\n",
+			[]string{"[60 unchanged lines]\n=== RUN   TestTable/case_07\n    a_test.go:11: got 0, want 1\n"}, nil},
+		{"duration inside a pytest name", passes + "t.py::test_waits[5ms] PASSED [ 50%]\n", "", passes + "t.py::test_waits[9000ms] PASSED [ 51%]\n",
+			[]string{"test_waits[9000ms] PASSED", "no pass line now (1): t.py::test_waits[5ms] PASSED]"}, nil},
+		{"duration inside a Jest name", passes + "✓ gives up after 10 ms (3 ms)\n", "", passes + "✓ gives up after 30000 ms (3 ms)\n", []string{"✓ gives up after 30000 ms"}, nil},
+		{"go coverage and changed test counts", passes + "ok  \tp/a\t0.020s\tcoverage: 80.0% of statements\ntest_a.py ......\n ✓ a.test.ts (3 tests) 12ms\n", "",
+			passes + "ok  \tp/a\t0.031s\tcoverage: 80.0% of statements\ntest_a.py .......\n ✓ a.test.ts (4 tests) 9ms\n", []string{"test_a.py .......\n", "(4 tests)"}, []string{"no pass line now", "coverage: 80"}},
+		{"unchanged totals", "", passes + "test result: ok. 30 passed; 0 failed; finished in 0.01s\nTOTAL    240   24   90%\npackages/api test:  Tests  124 passed (124)\nPassed: 31\n",
+			passes + "test result: ok. 30 passed; 0 failed; finished in 0.02s\nTOTAL    240   24   90%\npackages/api test:  Tests  124 passed (124)\nPassed: 31\n",
+			[]string{"30 passed; 0 failed", "TOTAL    240", "Tests  124 passed", "Passed: 31"}, nil},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			_, view := rerunView(t, []byte(step.raw), []byte(step.last), []byte(step.green), 1, 1)
+			if !strings.Contains(view, "unchanged lines]") {
+				t.Fatal("nothing was hidden")
+			}
+			for _, want := range step.want {
+				if !strings.Contains(view, want) {
+					t.Fatalf("view is missing %q:\n%s", want, view)
+				}
+			}
+			for _, never := range step.never {
+				if strings.Contains(view, never) {
+					t.Fatalf("view contains %q:\n%s", never, view)
+				}
+			}
+		})
+	}
+}
+
+func TestRerunGivesLinesBack(t *testing.T) {
+	first := jestRun(3, "")
+	for name, tail := range map[string]string{
+		"sensitive":      "password: hunter2\n",
+		"spoofed marker": "[12 unchanged lines]\nlast\n",
+		"binary":         "\x00\n",
+		"unwritable":     "",
+		"oversize":       strings.Repeat("y", filterLimit) + "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			snapshotTestEnv(t)
+			if name == "unwritable" {
+				path := filepath.Join(t.TempDir(), "file")
+				if err := os.WriteFile(path, nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("CODEX_RTK_STATE_DIR", path)
+			}
+			raw := append(jestRun(7, ""), tail...)
+			var out bytes.Buffer
+			s := newRerunStream(&out, first, first)
+			s.Write(raw[:len(raw)-len(tail)])
+			io.WriteString(s, tail)
+			s.finish(0, 0)
+			view := out.String()
+			for i := range 60 {
+				if !strings.Contains(view, fmt.Sprintf("PASS src/module-%02d.test.js", i)) {
+					t.Fatalf("module %d was lost:\n%.2000s", i, view)
+				}
+			}
+			if !strings.Contains(view, tail) || strings.Contains(view, "[full output:") {
+				t.Fatal("tail missing or an unstored output was advertised")
+			}
+		})
+	}
+}
+
+func TestRerunQuietCommandShowsWhereItIs(t *testing.T) {
+	snapshotTestEnv(t)
+	first := []byte(strings.Repeat("--- PASS: TestEarlier (0.00s)\n", 80) + "=== RUN   TestDeadlock\n--- PASS: TestDeadlock (0.01s)\n")
+	var out bytes.Buffer
+	s := newRerunStream(&out, first, first)
+	s.Write([]byte(strings.Repeat("--- PASS: TestEarlier (0.00s)\n", 80) + "=== RUN   TestDeadlock\nwaiting for lo"))
+	if out.Len() != 0 {
+		t.Fatalf("unchanged output shown early: %q", out.String())
+	}
+	s.progress(time.Now().Add(3 * time.Second))
+	if want := "[80 unchanged lines]\n=== RUN   TestDeadlock\nwaiting for lo"; out.String() != want {
+		t.Fatalf("got %q", out.String())
+	}
+	s.Write([]byte("ck\nnew line\n"))
+	if !strings.HasSuffix(out.String(), "waiting for lock\nnew line\n") {
+		t.Fatalf("got %q", out.String())
+	}
+}
+
+func TestRerunRecords(t *testing.T) {
+	snapshotTestEnv(t)
+	pass, fail := jestRun(3, ""), jestRun(4, "src/module-20.test.js")
+	if rerunLoad("k", "p").found {
+		t.Fatal("found a run that never happened")
+	}
+	rerunRemember("k", "p", false, pass, nil, 0, true)
+	rerunRemember("k", "p", true, fail, nil, 1, true)
+	base := rerunLoad("k", "p")
+	if !base.found || base.exit != 1 || !bytes.Equal(base.last[0], fail) || !bytes.Equal(base.pass[0], pass) {
+		t.Fatal("last and last passing run were not both kept")
+	}
+	if rerunLoad("other", "p").found {
+		t.Fatal("runs leak between scopes")
+	}
+	// An evicted entry must not be mistaken for a run without output.
+	dir, _ := entriesDir()
+	if err := os.Remove(filepath.Join(dir, nativeID(pass)+".gz")); err != nil {
+		t.Fatal(err)
+	}
+	if base = rerunLoad("k", "p"); !base.found || base.pass[0] != nil {
+		t.Fatal("evicted passing run still used")
+	}
+	rerunRemember("k", "p", true, append(pass, "token: abc\n"...), nil, 0, true)
+	if rerunLoad("k", "p").found {
+		t.Fatal("an unstorable run must clear the last run")
+	}
+}
+
+func TestRerunChild(t *testing.T) {
+	if os.Getenv("RTK_RERUN_TEST_CHILD") != "1" {
+		return
+	}
+	failing, code := os.Getenv("RTK_RERUN_TEST_FAILING"), 0
+	if failing != "" {
+		code = 3
+	}
+	os.Stdout.WriteString("banner\n")
+	os.Stderr.Write(jestRun(time.Now().Nanosecond()%900+1, failing))
+	os.Exit(code)
+}
+
+// Jest reports on stderr. Each stream, the exit status and the session scope
+// must survive real processes.
+func TestRerunProcesses(t *testing.T) {
+	snapshotTestEnv(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RTK_RERUN_TEST_CHILD", "1")
+	for i, step := range []struct {
+		session, failing string
+		code             int
+		short            bool
+	}{
+		{"one", "", 0, false},
+		{"one", "", 0, true},
+		{"two", "", 0, false},
+		{"one", "src/module-20.test.js", 3, true},
+		{"one", "src/module-20.test.js", 3, true},
+		{"one", "", 0, true},
+	} {
+		t.Setenv("RTK_RERUN_TEST_FAILING", step.failing)
+		var stdout, stderr bytes.Buffer
+		code := runRerun(step.session, "", []string{exe, "-test.run=^TestRerunChild$"}, nil, &stdout, &stderr)
+		view := stderr.String()
+		if code != step.code || stdout.String() != "banner\n" || !strings.Contains(view, "480 total") {
+			t.Fatalf("step %d: exit %d, stdout %q, stderr:\n%s", i, code, stdout.String(), view)
+		}
+		if short := strings.Contains(view, "[RTK rerun:") && len(view) < 1200; short != step.short {
+			t.Fatalf("step %d: short=%t, %d bytes:\n%s", i, short, len(view), view)
+		}
+		if step.failing != "" && !strings.Contains(view, "Received: -1") {
+			t.Fatalf("step %d: failure hidden:\n%s", i, view)
+		}
+	}
+}
+
+func TestRerunCommands(t *testing.T) {
+	for _, command := range []string{"npm test", "pnpm run test", "npx jest src/a.test.js", "vitest run", "pytest -v", "python -m pytest tests", "python -m unittest -v", "node --test", "go test ./...", "cargo test --release", "dotnet test"} {
+		if !testCommand(command) {
+			t.Errorf("not recognized as a test command: %s", command)
+		}
+	}
+	for _, command := range []string{"npm run build", "go build ./...", "cargo check", "npx tsc --noEmit", "make build", "git status", "npm run lint"} {
+		if testCommand(command) {
+			t.Errorf("wrongly recognized as a test command: %s", command)
+		}
+	}
+}
+
+func TestSentencesAreNotCSV(t *testing.T) {
+	t.Setenv("CODEX_RTK_STATE_DIR", t.TempDir())
+	for _, tail := range []string{
+		"Test Suites: 1 failed, 40 passed, 41 total\nTests:       3 failed, 317 passed, 320 total\n",
+		"?   \texample.com/a\t[no test files]\n?   \texample.com/b\t[no test files]\n",
+	} {
+		raw := []byte(strings.Repeat("waiting for the test database\n", 400) + tail)
+		if view := compactLive(raw, 0); len(view) > 600 || !bytes.Contains(view, []byte(tail)) {
+			t.Fatalf("not folded: %d of %d bytes", len(view), len(raw))
+		}
+	}
+	var csv strings.Builder
+	csv.WriteString("id, name, count\n")
+	for i := range 200 {
+		fmt.Fprintf(&csv, "%d, item, %d\n", i, i*3)
+	}
+	for _, rows := range []string{
+		csv.String(),
+		strings.Repeat("0, 0, 0\n", 60) + strings.Repeat("1, 0, 0\n", 60),
+		strings.Repeat("0, Smith, \"a, b\"\n1, Jones, \"c\"\n", 30),
+	} {
+		if !structuredOutput([]byte(rows)) {
+			t.Fatalf("space-separated CSV must stay structured: %.60q", rows)
+		}
+	}
+}

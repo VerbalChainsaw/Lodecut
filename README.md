@@ -26,6 +26,8 @@ Literal `rg -n` searches may automatically group repeated file paths with exact 
 
 The [optional local usage monitor](scripts/usage-monitor/README.md) tracks verified output comparisons, observed recovery costs, and bounded native hook decisions and stream-byte counters.
 
+From its second run in a session, the same test command shows only what earlier runs did not: failures with their details, new lines, totals and the exit status, plus a command that recalls the full output. The tests still run every time.
+
 Append # raw to bypass when exact presentation or privacy matters, or when another program consumes the result. Supported bare executables can keep stderr separate. Existing explicitly combined pipelines still follow their original PowerShell semantics.
 
 For a long structured terminal result you expect to inspect rather than pipe, use `npm test # rtk-evidence` to request a recoverable view. Follow its real recall command, replacing `--full` with `--find 'ID'`. Normal structured stdout stays raw; the explicit view is not machine data. If you already intend to archive and inspect a file, native redirection and a local query can be cheaper.

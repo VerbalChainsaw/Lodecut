@@ -89,13 +89,16 @@ func run(args []string) int {
 			return 2
 		}
 		return runTerminalObserved(args[1], receipt, argv)
-	case "snapshot":
+	case "snapshot", "rerun":
 		if len(args) < 4 {
 			return 2
 		}
 		receipt, argv, ok := observedNativeArgs(args[2:])
 		if !ok {
 			return 2
+		}
+		if args[0] == "rerun" {
+			return runRerun(args[1], receipt, argv, os.Stdin, os.Stdout, os.Stderr)
 		}
 		return runSnapshotObserved(args[1], receipt, argv)
 	case "filter":

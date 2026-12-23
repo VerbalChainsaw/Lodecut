@@ -32,6 +32,18 @@ Local RC 1.2.1 adds an explicit bare-command structured terminal view, bounded l
 
 Verbose native Python unittest selects reversible separate stderr automatically when its exact format and cost gate qualify. A supported bare command may request the stderr view with `# rtk-stderr`, complete reversible JSON/NDJSON pages with `# rtk-pages`, or a session-scoped exact comparison with `# rtk-repeat`. Every comparison reexecutes the producer. Existing exact recall and native machine bypass remain available. See [the measured contract](TERMINAL-SAVINGS-RC2.md).
 
+## Repeated test runs
+
+A bare test command (npm, pnpm, yarn or bun test, Jest, Vitest run, node --test, pytest, unittest, go test, cargo test, dotnet test, mvn, gradle or make test) is compared with earlier runs of the same command, executable, folder and session. The comparison is not a command cache: the tests run every time.
+
+- A passing-test line is hidden if the last finished run or the last passing run printed it. Durations and order are ignored.
+- Any other line is hidden only if the last passing run printed it, at least as many times.
+- Failure lines, the details below them, totals and new lines are always shown, as soon as they are printed. The view does not rely on the earlier output still being in context.
+- Tests that passed last time and report no pass now are listed.
+- If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
+
+A first run, and any stream under 1 KiB, looks the same as before. `# raw` bypasses one command.
+
 ## 1.2.1 automatic search and hook observation
 
 Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [the release contract](TERMINAL-1.2.1.md).
