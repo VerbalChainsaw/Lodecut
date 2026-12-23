@@ -42,6 +42,8 @@ type savedIndex struct {
 	Runs    map[string]savedRun      `json:"runs"` // announced by a hook, printed by another process
 	// What the model has on screen: by command, forgotten when it is compacted.
 	Shown map[string]savedShow `json:"shown,omitempty"`
+	// Results that were handled, by a hash of the agent's id for the call.
+	Calls map[string]int64 `json:"calls,omitempty"`
 }
 
 type savedShow struct {
@@ -61,6 +63,7 @@ const (
 	savedIndexBytes = 512 * 1024
 	savedRunsMax    = 64
 	savedShowsMax   = 200
+	savedCallsMax   = 50
 	savedCommandMax = 160
 	savedFolderMax  = 60
 	savedOriginsMax = 4
@@ -151,7 +154,52 @@ func readSaved(dir string) savedIndex {
 	if index.Shown == nil {
 		index.Shown = map[string]savedShow{}
 	}
+	if index.Calls == nil {
+		index.Calls = map[string]int64{}
+	}
 	return index
+}
+
+// The call whose result this process handles, if the agent names it.
+var handledCall string
+
+func callID(session, call string) string {
+	if session == "" || call == "" {
+		return ""
+	}
+	return sessionHash(session + "\n" + call)
+}
+
+// deliveredBefore reports whether this very result was handled already: the
+// hook is registered twice, or the agent sent the event again. The model did
+// not see it twice, so nothing may be hidden for being the same.
+func deliveredBefore() (before bool) {
+	call := handledCall
+	if call == "" {
+		return false
+	}
+	handledCall = ""
+	dir, err := entriesDir()
+	if err != nil {
+		return false
+	}
+	_ = withRecallLock(dir, func() error {
+		editSaved(dir, func(index savedIndex) {
+			_, before = index.Calls[call]
+			index.Calls[call] = time.Now().UnixNano()
+			for len(index.Calls) > savedCallsMax {
+				oldest := ""
+				for key, at := range index.Calls {
+					if oldest == "" || at < index.Calls[oldest] {
+						oldest = key
+					}
+				}
+				delete(index.Calls, oldest)
+			}
+		})
+		return nil
+	})
+	return before
 }
 
 // Change the labels. The caller holds the store's lock. A label is never worth
@@ -515,7 +563,7 @@ func savedReminder(session string) string {
 		// Other tools may add their own text at this point, so stay brief.
 		file.output.Command = plainText(file.output.Command, 80)
 		if listed == 1 && file.output.Tool != "Codex" {
-			recallProgram = claudeRecallProgram(file.output.Tool) // the shell this session uses
+			recallProgram = agentRecallProgram(file.output.Tool) // the shell this session uses
 		}
 		fmt.Fprintf(&list, "- %s  %s\n", file.id[:12], file.output.describe(now))
 	}

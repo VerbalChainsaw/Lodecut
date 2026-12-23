@@ -36,6 +36,46 @@ function Read-JsonObject([string]$Path) {
     if ($value -isnot [System.Collections.IDictionary]) { throw "Expected a JSON object in $Path" }
     return $value
 }
+# hooks.json belongs to the user and to other tools. ConvertFrom-Json changes
+# dates and large numbers in it, so read and write every value as it stands.
+$plainText = [Text.Json.JsonSerializerOptions]::new()
+$plainText.Encoder = [Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+function ConvertFrom-ExactJson([Text.Json.JsonElement]$Element) {
+    switch ([string]$Element.ValueKind) {
+        'Object' {
+            $object = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+            foreach ($property in $Element.EnumerateObject()) {
+                if ($object.Contains($property.Name)) { throw "hooks.json has the name '$($property.Name)' twice." }
+                $object.Add($property.Name, (ConvertFrom-ExactJson $property.Value))
+            }
+            return $object
+        }
+        'Array' { return ,[object[]]@(foreach ($item in $Element.EnumerateArray()) { ,(ConvertFrom-ExactJson $item) }) }
+        'String' { return $Element.GetString() }
+        'True' { return $true }
+        'False' { return $false }
+        'Null' { return $null }
+    }
+    return $Element # a number, as written
+}
+function ConvertTo-ExactJson($Value, [string]$Indent = '') {
+    $inner = "$Indent  "
+    if ($null -eq $Value) { return 'null' }
+    if ($Value -is [Text.Json.JsonElement]) { return $Value.GetRawText() }
+    if ($Value -is [bool]) { return $(if ($Value) { 'true' } else { 'false' }) }
+    if ($Value -is [int]) { return [string]$Value }
+    if ($Value -is [System.Collections.IDictionary]) {
+        if ($Value.get_Count() -eq 0) { return '{}' }
+        $parts = foreach ($name in $Value.get_Keys()) { "$inner$([Text.Json.JsonSerializer]::Serialize([string]$name, [string], $plainText)): $(ConvertTo-ExactJson $Value[[string]$name] $inner)" }
+        return "{`n$($parts -join ",`n")`n$Indent}"
+    }
+    if ($Value -is [array]) {
+        if ($Value.Length -eq 0) { return '[]' }
+        $parts = foreach ($item in $Value) { "$inner$(ConvertTo-ExactJson $item $inner)" }
+        return "[`n$($parts -join ",`n")`n$Indent]"
+    }
+    return [Text.Json.JsonSerializer]::Serialize([string]$Value, [string], $plainText)
+}
 function Assert-RegularPath([string]$Path, [bool]$Directory) {
     if (!(Test-Path -LiteralPath $Path)) { return }
     $item = Get-Item -LiteralPath $Path -Force
@@ -77,7 +117,10 @@ foreach ($file in @($hookPath,$manifestPath) + @($knownFiles.ForEach({ Join-Path
 $originalHooks = if (Test-Path -LiteralPath $hookPath) { ,[IO.File]::ReadAllBytes($hookPath) } else { $null }
 $originalHookHash = if ($null -ne $originalHooks) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]$originalHooks)) } else { $null }
 $hookConfig = if ($null -ne $originalHooks) {
-    [Text.Encoding]::UTF8.GetString([byte[]]$originalHooks).TrimStart([char]0xFEFF) | ConvertFrom-Json -AsHashtable -Depth 100
+    $document = try {
+        [Text.Json.JsonDocument]::Parse([Text.Encoding]::UTF8.GetString([byte[]]$originalHooks).TrimStart([char]0xFEFF))
+    } catch { throw "hooks.json cannot be edited safely. It has comments or is not valid JSON: $($_.Exception.InnerException.Message)" }
+    ConvertFrom-ExactJson $document.RootElement
 } else { [ordered]@{hooks=[ordered]@{}} }
 if ($hookConfig -isnot [System.Collections.IDictionary]) { throw 'Expected an object in hooks.json.' }
 if (!$hookConfig.Contains('hooks')) { $hookConfig.hooks = [ordered]@{} }
@@ -278,7 +321,7 @@ try {
     if ($hookChanged) {
         $temporary = "$hookPath.new-$([guid]::NewGuid().ToString('N'))"
         $tempFiles.Add($temporary)
-        $replacement = $utf8.GetBytes(($hookConfig | ConvertTo-Json -Depth 100))
+        $replacement = $utf8.GetBytes(((ConvertTo-ExactJson $hookConfig) + "`n"))
         [IO.File]::WriteAllBytes($temporary,$replacement)
         Assert-HooksUnchanged
         $hookWriteMayHaveCommitted = $true

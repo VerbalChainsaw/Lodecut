@@ -139,9 +139,11 @@ func (r agentRun) tooLarge(path, shown string) string {
 }
 
 // Gemini CLI and Qwen Code wrap the output in lines of their own. They stay.
+// A program can print such lines too, so only the last ones, once each and in
+// the agent's order, are the agent's. An error text belongs to the output.
 var (
-	geminiResult  = regexp.MustCompile(`(?s)^((?:<untrusted_context>\n)?(?:Command: [^\n]*\n)?(?:Directory: [^\n]*\n)?Output(?: \(stdout and stderr combined\))?: )(.*?)((?:\n(?:Error|Execution Error|Exit Code|Signal|Background PIDs|Process Group PGID): [^\n]*)*(?:\n</untrusted_context>)?\n?)$`)
-	geminiExit    = regexp.MustCompile(`\nExit Code: (\d+)`)
+	geminiResult  = regexp.MustCompile(`(?s)^((?:<untrusted_context>\n)?(?:Command: [^\n]*\n)?(?:Directory: [^\n]*\n)?Output(?: \(stdout and stderr combined\))?: )(.*?)((?:\n(?:Error|Execution Error): \(none\))?(?:\nExit Code: [^\n]*)?(?:\nSignal: [^\n]*)?(?:\nBackground PIDs: [^\n]*)?(?:\nProcess Group PGID: [^\n]*)?(?:\n</untrusted_context>)?\n?)$`)
+	geminiExit    = regexp.MustCompile(`^(?:\n[^\n]*\(none\))?\nExit Code: (\d+)`)
 	copilotResult = regexp.MustCompile(`(?s)^(.*?)(\n?<shellId: \S+ completed with exit code (\d+)>\s*)$`)
 )
 
@@ -152,6 +154,10 @@ func geminiParts(text string) (before, output, after string, code int, ok bool) 
 	}
 	if exit := geminiExit.FindStringSubmatch(parts[3]); exit != nil {
 		code, _ = strconv.Atoi(exit[1])
+	}
+	if own := "\nExit Code: 0"; strings.HasPrefix(parts[3], own) && !strings.Contains(parts[3], "(none)") {
+		// The versions without "(none)" do not report a 0. A program did.
+		parts[2], parts[3] = parts[2]+own, parts[3][len(own):]
 	}
 	return parts[1], parts[2], parts[3], code, true
 }
@@ -223,6 +229,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 				}
 			}
 		}
+		handledCall = callID(event.Session, event.ToolUse)
 		view := agentRun{name == "gemini", agentShell(name), event.Session, event.Agent, folder, event.command(), output, code, true}.view()
 		switch {
 		case view == "" || event.Event == "PostToolUseFailure": // only recorded for the next run
@@ -343,6 +350,7 @@ func codexFinished(data []byte, out io.Writer) {
 	var event struct {
 		Session  string `json:"session_id"`
 		Agent    string `json:"agent_id"`
+		ToolUse  string `json:"tool_use_id"`
 		Cwd      string `json:"cwd"`
 		Tool     string `json:"tool_name"`
 		Response string `json:"tool_response"`
@@ -353,6 +361,7 @@ func codexFinished(data []byte, out io.Writer) {
 	if json.Unmarshal(data, &event) != nil || event.Tool != "Bash" {
 		return
 	}
+	handledCall = callID(event.Session, event.ToolUse)
 	shell := "PowerShell"
 	if runtime.GOOS != "windows" {
 		shell = "Bash"

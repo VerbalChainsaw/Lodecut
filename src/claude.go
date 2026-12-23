@@ -98,6 +98,9 @@ func claudeCommand(tool, command string) string {
 
 // code is the exit status of a run that has ended, 0 in Claude Code's case.
 func claudeView(command, key, passKey string, raw []byte, code int) []byte {
+	if deliveredBefore() {
+		return raw
+	}
 	switch {
 	case !strings.HasPrefix(command, "git ") && !searchCommand(command):
 		base := rerunLoad(key, passKey)
@@ -234,6 +237,7 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 		claudeOversized(event, response, out)
 		return
 	}
+	handledCall = callID(event.Session, event.ToolUse)
 	command := claudeCommand(event.Tool, event.command())
 	if command == "" {
 		claudeEveryday(event, response, []byte(stdout), out)

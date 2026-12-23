@@ -37,7 +37,7 @@ func everydayEligible(command string, raw []byte) bool {
 // The output of any command that has ended, for an agent that lets RTK replace
 // it. session is empty where another agent may have seen the earlier output.
 func everyday(session, key, command string, raw []byte) []byte {
-	if len(raw) < shownMinimum || strings.HasSuffix(strings.TrimSpace(command), "# raw") || !everydayEligible(command, raw) {
+	if len(raw) < shownMinimum || strings.HasSuffix(strings.TrimSpace(command), "# raw") || !everydayEligible(command, raw) || deliveredBefore() {
 		return raw
 	}
 	if ago, same := alreadyShown(session, key, raw); same {

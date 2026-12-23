@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -16,8 +18,10 @@ func claudeEvent(t *testing.T, cwd, tool, command, stdout, extra string) string 
 	quoted := func(s string) string { return string(encodeRaw(s)) }
 	return `{"session_id":"f99d2c4d-5c02-49c6-a75e-a64d5cbc2f47","cwd":` + quoted(cwd) + `,"permission_mode":"default","hook_event_name":"PostToolUse","tool_name":"` + tool +
 		`","tool_input":{"command":` + quoted(command) + `,"description":"Run tests","timeout":60000},"tool_response":{"stdout":` + quoted(stdout) +
-		`,"stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false` + extra + `},"tool_use_id":"toolu_1","duration_ms":29}`
+		`,"stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false` + extra + `},"tool_use_id":"toolu_` + strconv.Itoa(int(claudeCalls.Add(1))) + `","duration_ms":29}`
 }
+
+var claudeCalls atomic.Int32
 
 func claudeReply(t *testing.T, event string) (stdout, context string, response map[string]any) {
 	t.Helper()
