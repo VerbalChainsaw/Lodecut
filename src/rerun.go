@@ -119,12 +119,26 @@ var (
 // A passing line without its duration and progress.
 func passText(text string) string {
 	text = tapTime.ReplaceAllString(text, "")
-	text = passInline.ReplaceAllString(text, "")
-	text = passPercent.ReplaceAllString(text, "")
-	text = passVitest.ReplaceAllString(text, ")")
-	text = passGo.ReplaceAllString(text, "$1")
-	text = passDotnet.ReplaceAllString(text, "$1$2")
-	return passParens.ReplaceAllString(text, "")
+	// The checks say what each expression needs. They matter for long runs.
+	if text != "" && text[0] >= '0' && text[0] <= '9' || strings.Contains(text, "time=") || strings.Contains(text, "Passed") || strings.Contains(text, "Time elapsed") {
+		text = passInline.ReplaceAllString(text, "")
+	}
+	if strings.HasSuffix(text, "%]") {
+		text = passPercent.ReplaceAllString(text, "")
+	}
+	if strings.HasSuffix(text, "s") && strings.Contains(text, ")") {
+		text = passVitest.ReplaceAllString(text, ")")
+	}
+	if strings.HasPrefix(text, "ok") {
+		text = passGo.ReplaceAllString(text, "$1")
+	}
+	if strings.HasSuffix(text, "]") {
+		text = passDotnet.ReplaceAllString(text, "$1$2")
+	}
+	if strings.HasSuffix(text, ")") {
+		text = passParens.ReplaceAllString(text, "")
+	}
+	return text
 }
 
 var (
@@ -179,7 +193,12 @@ func (p *rerunPlace) next(kind rerunKind, text string) {
 }
 
 // A file whose number of tests changed is still the same file.
-func passSubject(text string) string { return fileCount.ReplaceAllString(text, "$1$2$3$4") }
+func passSubject(text string) string {
+	if strings.HasSuffix(text, ")") || strings.Contains(text, ".py ") || strings.Contains(text, "Tests run: ") || strings.Contains(text, " coverage: ") {
+		return fileCount.ReplaceAllString(text, "$1$2$3$4")
+	}
+	return text
+}
 
 // classifyUnder also keeps track of the file that indented lines belong to, so
 // that a warning that moved to another file is not taken for the same one.
@@ -200,7 +219,37 @@ func classifyUnder(heading string, line []byte, afterPass bool) (rerunKind, stri
 	return kind, text, heading
 }
 
+// Most lines of a repeated run are exactly those of the run before.
+var classified = struct {
+	sync.Mutex
+	lines map[string]lineClass
+}{lines: map[string]lineClass{}}
+
+type lineClass struct {
+	kind rerunKind
+	text string
+}
+
+const classifiedMax = 200_000
+
 func classifyLine(line []byte, afterPass bool) (rerunKind, string) {
+	classified.Lock()
+	defer classified.Unlock()
+	key := string(line)
+	if key = strings.TrimSuffix(key, "\n"); afterPass {
+		key += "\n"
+	}
+	class, found := classified.lines[key]
+	if !found {
+		class.kind, class.text = classifyNewLine(line, afterPass)
+		if len(line) <= 512 && len(classified.lines) < classifiedMax {
+			classified.lines[key] = class
+		}
+	}
+	return class.kind, class.text
+}
+
+func classifyNewLine(line []byte, afterPass bool) (rerunKind, string) {
 	text := bytes.TrimRight(ansiCode.ReplaceAll(line, nil), " \t\r\n")
 	core := bytes.TrimSpace(text)
 	prefix := ""
@@ -326,7 +375,10 @@ func newRerunStream(out io.Writer, last, green []byte) *rerunStream {
 	now := time.Now()
 	s := &rerunStream{out: out, failed: map[string]int{}, seenOther: map[string]int{}, seenPass: map[string]int{}, hidOther: map[string]int{},
 		lastInput: now, lastShown: now, nextProgress: now, wait: rerunFirstProgress}
-	s.last, s.green = indexRerun(last), indexRerun(green)
+	s.last = indexRerun(last)
+	if s.green = s.last; !bytes.Equal(last, green) {
+		s.green = indexRerun(green)
+	}
 	// Leave complete machine-readable documents alone. "go test" output is also
 	// well-formed TSV, so recognized passing lines settle it.
 	document := func(raw []byte, index rerunLines) bool {

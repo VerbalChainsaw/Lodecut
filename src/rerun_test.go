@@ -925,3 +925,19 @@ func TestSlowTapTestKeepsItsOwnTime(t *testing.T) {
 		t.Fatal(view)
 	}
 }
+
+// The comparison must not make a long run wait: it once took a second for
+// every 6,000 lines.
+func TestLongRerunIsQuick(t *testing.T) {
+	var raw bytes.Buffer
+	for i := 0; i < 60_000; i++ {
+		fmt.Fprintf(&raw, "ok %d - test number %d does thing %d\n", i+1, i, i*7919%1000)
+	}
+	start := time.Now()
+	s := newRerunStream(io.Discard, raw.Bytes(), raw.Bytes())
+	_, _ = s.Write(raw.Bytes())
+	s.finish(0, rerunBaseline{found: true, recorded: true})
+	if took := time.Since(start); took > 5*time.Second || len(s.hidden) != 60_000 {
+		t.Fatal(took, len(s.hidden))
+	}
+}
