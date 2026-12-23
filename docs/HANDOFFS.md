@@ -20,4 +20,4 @@ Resume from [the verified architecture, measurements and reproduction commands](
 
 ## Unreleased work after 1.2.1
 
-Branch `repeated-test-savings`, on top of 2932e62. Start with [changes, results, limits and open work](CHANGES-SINCE-1.2.1.md), then [features](FEATURES.md). The published release and main stay at 1.2.1 until the Director releases this.
+Branch `integration-1.3.0`, on top of 2932e62. Start with [changes, results, limits and open work](CHANGES-SINCE-1.2.1.md), then [features](FEATURES.md). The published release and main stay at 1.2.1 until the Director releases this.
