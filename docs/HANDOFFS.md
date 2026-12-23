@@ -18,6 +18,6 @@ RC2 has been installed locally at the accepted hash; publication including any o
 
 Resume from [the verified architecture, measurements and reproduction commands](TERMINAL-1.2.1.md). Preserve RC3 installer, host resolver and recall hardening; current Windows Core includes automatic literal search and the optional local observer. Separate native hook coverage from attributable terminal token savings. Keep day-to-day records local, and use each original handle for selective recovery. The historical RC2 and RC3 receipts remain available.
 
-## Unreleased work after 1.2.1
+## 1.3.0
 
-Branch `integration-1.3.0`, on top of 2932e62. Start with [changes, results, limits and open work](CHANGES-SINCE-1.2.1.md), then [features](FEATURES.md). The published release and main stay at 1.2.1 until the Director releases this.
+Start with [changes, results, limits and open work](CHANGES-SINCE-1.2.1.md), then [features](FEATURES.md).

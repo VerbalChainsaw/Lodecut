@@ -1,6 +1,6 @@
 # RTK-Codex
 
-**Release candidate: 1.3.0 (unpublished, qualification pending).** Current published Windows Core release: **1.2.1** ([download and SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1), [qualification and measurements](docs/TERMINAL-1.2.1.md)).
+Current Windows Core release: **1.3.0** ([download and SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.3.0), [release notes and measurements](docs/RELEASE-1.3.0.md)). Previous release: [1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1).
 
 [Release page and splash](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/) | [Installation and operations guide](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/guide.html) | [Research and normalized-impact brief](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/research.html) | [Evidence](https://verbalchainsaw.github.io/VerbalChainsaw/rtk/evidence.html)
 
@@ -10,7 +10,7 @@ RTK-Codex is built for long, messy investigations: repeated scans, verbose logs,
 
 ## Install
 
-For the current public version use [v1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). For a verified 1.3.0 local candidate use its own ZIP and matching SHA-256, not the public 1.2.1 file. See [1.3.0 installation and upgrade](docs/INSTALLATION-1.3.0.md). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
+Download the [1.3.0 Core ZIP and its SHA-256](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.3.0). To upgrade or to add Claude Code and other agents, see [installation and upgrade](docs/INSTALLATION-1.3.0.md). Verify the checksum, extract it, and run from PowerShell 7.2 or newer:
 
 ~~~powershell
 ./scripts/install.ps1
@@ -71,4 +71,4 @@ $rtk = "$HOME/.codex/skills/rtk-output/rtk-codex.exe"
 
 Manual structured views are available with filter --table and filter --outline. They are explicit presentation formats. Use the adapter's field queries for outline evidence and raw JSON/CSV/XML for machine consumers.
 
-[1.3.0 candidate release notes and measured evidence](docs/RELEASE-1.3.0.md) · [Commands](docs/FEATURES.md) · [Privacy, retention, builds and installation](docs/RUNBOOK.md) · [Third-party terms](THIRD_PARTY.md)
+[1.3.0 release notes and measured evidence](docs/RELEASE-1.3.0.md) · [Commands](docs/FEATURES.md) · [Privacy, retention, builds and installation](docs/RUNBOOK.md) · [Third-party terms](THIRD_PARTY.md)

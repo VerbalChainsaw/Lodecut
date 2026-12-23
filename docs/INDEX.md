@@ -4,11 +4,11 @@
 
 [Quick start](../README.md) · [Plan](../PLAN.MD) · [Progress](../PROGRESS.MD) · [v1.2 research and release evidence](RELEASE-1.2.0.md) · [Commands](FEATURES.md) · [Defects](DEFECTS.md) · [Handoff](HANDOFFS.md) · [Decisions](DECISIONS.md) · [Runbook](RUNBOOK.md) · [Third-party terms](../THIRD_PARTY.md)
 
-Unreleased **1.3.0**: [release notes](RELEASE-1.3.0.md), [installation/upgrade](INSTALLATION-1.3.0.md), and [changes since 1.2.1](CHANGES-SINCE-1.2.1.md). The historical 1.2.1 release remains the current public download.
+**1.3.0**: [release notes](RELEASE-1.3.0.md), [installation/upgrade](INSTALLATION-1.3.0.md), and [changes since 1.2.1](CHANGES-SINCE-1.2.1.md). 
 
 Historical reports are [1.2.0-rc.1](RELEASE-CANDIDATE.md) and the [v1.1 architecture and benchmarks](DESIGN.md). The canonical benchmark scripts are under [scripts/workload-audit](../scripts/workload-audit/audit.py) and [paired replay](../scripts/replay-tool-output.py).
 
-Current Core release: [1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). See [qualification, search and coverage architecture](TERMINAL-1.2.1.md), [portable receipt](evidence/v121-validation.json) and [measured savings for long investigations](LONG-INVESTIGATIONS.md). The RC3 qualification is [retained here](evidence/rc3-public-qualification.json).
+Previous Core release: [1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1). See [qualification, search and coverage architecture](TERMINAL-1.2.1.md), [portable receipt](evidence/v121-validation.json) and [measured savings for long investigations](LONG-INVESTIGATIONS.md). The RC3 qualification is [retained here](evidence/rc3-public-qualification.json).
 
 RC2 verification baseline: [1.2.1-rc.2 stderr, paging and snapshot verification](TERMINAL-SAVINGS-RC2.md), [portable measured receipt](evidence/rc2-savings.json).
 
@@ -20,6 +20,6 @@ Prior [1.2.1-rc.1 structured terminal recovery](TERMINAL-EVIDENCE-RC.md) and [po
 
 [Usage monitor and accounting contract](../scripts/usage-monitor/README.md). The local user task runs every 15 minutes and writes the current rolling and deployment-cohort report under the ignored outputs/reports/usage directory. Native decision receipts distinguish bypasses from measurable stream transformations; the observer reconciles them separately from model-visible token comparisons.
 
-[Claude Test 4 qualification and source recovery](evidence/claude-test4-20261223/README.md) (test 4; its source is part of this branch now).
+[Windows replay and check scripts used for 1.3.0](evidence/claude-test4-20261223/qualification-harness/).
 
 [Industry comparison and matched investigation benchmark direction (2026-12-23)](evidence/industry-comparison-20261223.md).

@@ -1,7 +1,4 @@
-# Installation and upgrade: RTK-Codex 1.3.0 candidate
-
-The published Core is still 1.2.1. Any 1.3.0 trial ZIP is for disposable
-verification until the final source, binary and checksums are qualified.
+# Installation and upgrade: RTK-Codex 1.3.0
 
 ## Select the correct package
 

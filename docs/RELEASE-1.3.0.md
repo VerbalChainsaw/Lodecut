@@ -1,6 +1,6 @@
-# RTK-Codex 1.3.0 (release candidate, not published)
+# RTK-Codex 1.3.0
 
-The 1.3.0 candidate expands the Windows-native terminal evidence adapter from
+Version 1.3.0 expands the Windows-native terminal evidence adapter from
 Codex to Claude Code and several additional coding agents. It is intended for
 long, exploratory development sessions with repeated tests, builds, and logs.
 Every producer still runs; RTK changes the presentation, not the command's
@@ -33,19 +33,18 @@ See [the changes since 1.2.1](CHANGES-SINCE-1.2.1.md) and [feature contracts](FE
 | --- | --- | --- |
 | Producer's matched 376-command corpus, Claude Code output form, o200k tokens | 267,095 to 113,057, 57.7% fewer output tokens, on the combined source with the Git Bash form | Recorded test/build/lint runs, not session billing or user productivity. |
 | Context Mode 2.2.24 on the same recorded jobs | 217,055 tokens, about 19% fewer | It was better in selected targeted text/JSON queries; not a universal comparison. |
-| Maxwell's Windows PowerShell replay of the Test 4 source with his corrections | 267,095 to 114,149, 57.3% reduction; 376 runs, 344 pipe-path cases, zero recall mismatches | To be repeated on the final build. |
-| Windows test 5, run twice, once by Maxwell | 11/11 checks passed; 30 changed-part Go tests passed | Commit f890813, before the combination. Includes upgrading/uninstalling while the old executable is running. |
+| The same runs, Windows PowerShell form, on the release program | 267,095 to 114,320, 57.2% fewer; 376 runs, 344 piped, zero recall mismatches | Same boundary. |
+| Windows check of the release program | 11/11 checks and 30/30 Go tests of the changed parts passed; package smoke check passed | Includes upgrading and uninstalling while the old program runs. |
 
-No real model has used the 1.3.0 candidate yet. Existing stand-in model checks
-establish integration rather than real inference savings. The Windows
-qualification must be repeated against the exact final binary of the combined
-source: tests/windows-check.ps1, the smoke check of the package and the replay.
+The release program has SHA-256
+`733ebb594b7845576e85b07a09eb409da032a73d6541a9b8623ed29df90feafb`, built with
+Go 1.27.5 by scripts/build.ps1. No real model has been measured with 1.3.0 yet.
+Checks with a stand-in model establish integration, not real inference savings.
 
 ## Installation
 
-Follow [install and upgrade](INSTALLATION-1.3.0.md). The current publicly
-published release remains [1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1).
-The release-prep archive is a rehearsal, not the published download.
+Follow [install and upgrade](INSTALLATION-1.3.0.md). The previous release stays
+available as [1.2.1](https://github.com/VerbalChainsaw/RTK-Codex/releases/tag/v1.2.1).
 
 ## Known limitations
 
@@ -58,6 +57,6 @@ The release-prep archive is a rehearsal, not the published download.
   command's output. Cursor is passthrough.
 - An installed SKILL.md that was edited stops an upgrade on purpose. See
   [an edited SKILL.md](INSTALLATION-1.3.0.md#an-edited-skillmd).
-- Core is independent of the optional legacy engine; the public adapter license
-  decision must be made by the owner before release. Full is mixed-license
-  and remains separate.
+- Core is independent of the optional legacy engine. The original adapter has no
+  public license yet, see [third-party terms](../THIRD_PARTY.md). Full is
+  mixed-license and remains separate.

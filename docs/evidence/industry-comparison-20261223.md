@@ -47,7 +47,7 @@ Exact recall by itself is not unique.
 
 Do not build another gateway or dilute native terminal evidence semantics. First
 recover Test 4's exact source and resolve the two actual missing-evidence built-in
-regressions documented in [the qualification](claude-test4-20261223/README.md).
+regressions listed in [the changes](../CHANGES-SINCE-1.2.1.md).
 Keep 1.2.1 installed until qualified. Then compare stock Codex, RTK-Codex, upstream
 RTK, Context Mode local engine and Headroom on identical long messy investigations.
 Use actual native workflows when model budget allows; deterministic replay can
