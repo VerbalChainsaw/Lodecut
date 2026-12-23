@@ -66,12 +66,32 @@ A plain command returns normal and error output as one stream in the original or
 
 ## Claude Code
 
-`rtk-codex.exe claude install` adds a PostToolUse hook for the Bash and PowerShell tools. Folding, comparison, storage and recall are the same code as for Codex. The hook sees the output only after the command succeeded, so it never changes a command, a permission decision or a timeout.
+`rtk-codex.exe claude install` adds hooks for the Bash and PowerShell tools. Folding, comparison, storage and recall are the same code as for Codex. There are two ways to a shorter result:
 
-- Failing commands are not shortened, because Claude Code accepts replacement output only for successful ones.
-- Results over 30,000 characters are left alone, because Claude Code already replaces them with a preview and a file.
+- A plain test, build or lint command gets a pipe: `npm test` runs as `set -o pipefail; npm test 2>&1 | '.../rtk-codex.exe' claude-view KEY RUN` in Bash and as `npm test 2>&1 | .../view.ps1 KEY RUN` in PowerShell. This also shortens failing runs, which a hook cannot do afterwards. The exit status is the command's own.
+- Searches, `git log` and commands after `cd FOLDER &&` are shortened after they succeeded. Their failing runs arrive in full.
+
+Permission rules: Claude Code checks each part of a line on its own, so rules for `npm test` decide as they did before. RTK never returns a permission decision. The installer adds allow rules for RTK's own parts only: `set -o pipefail`, `claude-view`, `view.ps1` and `recall`. A command stays as it is where the pipe could change a decision:
+
+- A deny or ask rule in a settings file matches the command or the added parts, or a settings file cannot be read.
+- The line already has `cd FOLDER &&` or `2>&1`, because a rule can name such a line as a whole.
+- PowerShell in any mode other than auto and bypass, or with an allow rule for exactly this command. Such a rule does not cover the command once `2>&1` follows it.
+
+An MCP tool that runs commands would not do: Claude Code checks such a tool by its name, and the server cannot see rules given on the command line.
+
+Limits:
+
+- A test that leaves a server running holds the pipe, and the shell waits for it. RTK says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
+- In PowerShell the folder of the installation must have no spaces, and lines from stderr can move a little relative to stdout.
+- Results over 30,000 characters that did not go through the pipe are left alone, because Claude Code already replaces them with a preview and a file.
 - `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are left alone, since their exit status may not be that of the tests.
 
+## Search and the note after compaction
+
+- `recall --all` lists the kept outputs of the current folder with their command, age, exit status and size. `recall --all --grep REGEX [--context N]` and `--find TEXT` search them, the newest first, and show a repeated line once.
+- `recall-everywhere` does the same for all folders. It is a separate command, so that an allow rule for `recall` does not open the outputs of other projects.
+- After a compaction, a SessionStart hook in Codex and Claude Code names up to 8 outputs of this session and how to read them. Nothing is added when there is nothing to name.
+- Labels are kept in `entries/saved-outputs-v1.json`. A command that looks like it holds a secret is not written there.
 
 ## 1.2.1 automatic search and hook observation
 

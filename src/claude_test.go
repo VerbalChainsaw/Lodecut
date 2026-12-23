@@ -144,7 +144,7 @@ func TestClaudeSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := read()
-	if _, err := claudeSetupIn(home, true); err != nil || !bytes.Equal(read(), installed) || bytes.Count(installed, []byte("claude-hook")) != 1 {
+	if _, err := claudeSetupIn(home, true); err != nil || !bytes.Equal(read(), installed) || bytes.Count(installed, []byte("claude-hook")) != len(claudeEvents) || bytes.Count(installed, []byte("rtk-output")) != len(claudeEvents)+4 {
 		t.Fatalf("second install changed the settings: %v\n%s", err, read())
 	}
 	if _, err := claudeSetupIn(home, false); err != nil || compact(read()) != compact([]byte(original)) {

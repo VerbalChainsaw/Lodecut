@@ -41,7 +41,9 @@ The same executable has a separate adapter for Claude Code, on Windows with eith
 ./src/rtk-codex.exe claude uninstall
 ~~~
 
-It adds one PostToolUse hook to `~/.claude/settings.json` and its own folder, `~/.claude/rtk-output`. It never changes or approves a command, so your permission rules, prompts and timeouts work as before. Claude Code does not let a hook shorten the output of a failing command, so failing runs arrive in full. The Codex installation is not touched.
+It adds its hooks to `~/.claude/settings.json` and its own folder, `~/.claude/rtk-output`. A plain test or build command keeps its text and gets a pipe behind it, so failing runs come out short too, with their real exit status. Your deny, ask and allow rules still see the command itself and decide as before. The installer adds allow rules only for the parts RTK adds. The Codex installation is not touched. [Details and limits](docs/FEATURES.md#claude-code).
+
+`recall --all --grep REGEX` searches every kept output of the current folder at once. After Codex or Claude Code compacts a conversation, a short note names the outputs that can still be read.
 
 ## Recovery
 

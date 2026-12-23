@@ -33,6 +33,7 @@ const (
 	rerunBlockTokens   = 16  // below this a marker costs as much as the lines
 	rerunContext       = 3
 	rerunQuiet         = 2 * time.Second
+	rerunSteady        = 10 * time.Second
 	rerunFirstProgress = 10 * time.Second
 	rerunLastProgress  = time.Minute
 	rerunAbsentMax     = 8
@@ -276,6 +277,7 @@ type rerunStream struct {
 	gaveBack  bool
 
 	lastInput    time.Time
+	lastShown    time.Time
 	nextProgress time.Time
 	wait         time.Duration
 }
@@ -283,7 +285,7 @@ type rerunStream struct {
 func newRerunStream(out io.Writer, last, green []byte) *rerunStream {
 	now := time.Now()
 	s := &rerunStream{out: out, failed: map[string]int{}, seenOther: map[string]int{}, seenPass: map[string]int{}, hidOther: map[string]int{},
-		lastInput: now, nextProgress: now, wait: rerunFirstProgress}
+		lastInput: now, lastShown: now, nextProgress: now, wait: rerunFirstProgress}
 	s.last, s.green = indexRerun(last), indexRerun(green)
 	// Leave complete machine-readable documents alone. "go test" output is also
 	// well-formed TSV, so recognized passing lines settle it.
@@ -299,6 +301,7 @@ func (s *rerunStream) emit(data []byte) {
 	if s.err != nil || len(data) == 0 {
 		return
 	}
+	s.lastShown = time.Now()
 	n, err := s.out.Write(data)
 	if err == nil && n != len(data) {
 		err = io.ErrShortWrite
@@ -548,7 +551,9 @@ func (s *rerunStream) giveBack() {
 func (s *rerunStream) progress(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.gaveBack || !s.compare || now.Sub(s.lastInput) < rerunQuiet || now.Before(s.nextProgress) ||
+	// Output that only repeats known lines would show nothing for as long as
+	// it lasts, and a hard stop would then leave no trace of where it was.
+	if s.gaveBack || !s.compare || now.Sub(s.lastInput) < rerunQuiet && now.Sub(s.lastShown) < rerunSteady || now.Before(s.nextProgress) ||
 		len(s.block) == 0 && s.repeats == 0 && len(s.echo.held) == 0 && (s.midline || len(s.partial) == 0) {
 		return
 	}
@@ -559,6 +564,7 @@ func (s *rerunStream) progress(now time.Time) {
 		s.emit(s.partial)
 		s.midline = true
 	}
+	s.lastShown = now
 	s.nextProgress = now.Add(s.wait)
 	s.wait = min(2*s.wait, rerunLastProgress)
 }
@@ -607,6 +613,9 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 		footer.WriteByte('\n')
 	}
 	absent, gone := s.absent(), 0
+	if code == exitStopped {
+		absent = nil // the rest did not run
+	}
 	for text, n := range s.last.failures {
 		gone += max(0, n-s.failed[text])
 	}
@@ -623,20 +632,41 @@ func (s *rerunStream) finish(code int, base rerunBaseline) {
 			}
 		}
 	}
-	outcome := fmt.Sprintf("was %d", base.exit)
+	same := !s.changed && len(absent) == 0 && !missing
+	outcome := fmt.Sprintf("exit %d, was %d", code, base.exit)
+	if base.exit < 0 {
+		outcome = fmt.Sprintf("exit %d, result of the last run unknown", code)
+	}
+	if code < 0 {
+		// Claude Code prints the status itself. Only name the last result.
+		result := "result unknown"
+		if base.exit >= 0 {
+			result = fmt.Sprintf("exit %d", base.exit)
+		}
+		outcome = "last run: " + result
+		if same && base.recorded {
+			outcome = "same output as the last run (" + result + ")"
+		}
+	}
 	if !base.recorded {
 		outcome = "compared with the last passing run"
-	} else if code == base.exit && !s.changed && len(absent) == 0 && !missing {
-		outcome = "same as before"
+		if code >= 0 {
+			outcome = fmt.Sprintf("exit %d, ", code) + outcome
+		}
+	} else if code == base.exit && code >= 0 && same {
+		outcome = fmt.Sprintf("exit %d, same as before", code)
 	}
-	fmt.Fprintf(&footer, "[RTK rerun: exit %d, %s; %d unchanged lines hidden", code, outcome, len(s.hidden))
+	if code == exitStopped {
+		outcome = "stopped before the command ended"
+	}
+	fmt.Fprintf(&footer, "[RTK rerun: %s; %d unchanged lines hidden", outcome, len(s.hidden))
 	if s.warnings > 0 {
 		fmt.Fprintf(&footer, ", %d mention warnings", s.warnings)
 	}
-	if gone > 0 && code != 0 {
+	if gone > 0 && code != 0 && code != exitStopped {
 		fmt.Fprintf(&footer, ", %d failure lines of the last run are gone", gone)
 	}
-	if code != 0 && len(s.failed) == 0 && !s.changed {
+	if code != 0 && len(s.failed) == 0 && !s.changed && (code > 0 || code == exitUnknown && base.exit != 0) {
 		footer.WriteString(", none names a failure")
 	}
 	footer.WriteString("; times ignored]\n")
@@ -809,6 +839,7 @@ func rerunRemember(key, passKey string, known bool, raw []byte, code int, comple
 			if code == 0 {
 				index[passKey] = entry
 			}
+			labelExit(dir, entry.Stdout, code)
 		} else {
 			delete(index, key)
 		}
@@ -905,6 +936,7 @@ const rerunCheck = "check:"
 
 func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	const mode = "Store"
+	producing = labelFor(scope, "Codex", "", typedCommand(argv))
 	cmd := exec.Command(argv[0], argv[1:]...)
 	key, err := snapshotKey("rerun:"+scope, cmd)
 	passKey, passErr := snapshotKey("rerun-pass:"+scope, cmd)

@@ -42,7 +42,7 @@ First runs shrink by 33%, repeated passing runs by 81%, runs with a bug by about
 | dotnet test | 2,903 | 2,010 | 31% |
 | make | 876 | 898 | -3% |
 
-Short results cannot shrink, and each one that is kept for comparison costs 11 tokens for the line that says so. In Claude Code the passing runs shrink by 71% and all runs together by 28%, because Claude Code does not accept replacement output for a failing command.
+Short results cannot shrink, and each one that is kept for comparison costs 11 tokens for the line that says so. In Claude Code all runs together shrink by 58%: passing runs by 69% and failing runs by 52%. Before failing runs went through a pipe, all runs together shrank by 28%.
 
 Limits: the project is made up, with 12 test files and 72 tests per language, and the tools ran on Linux. Results were counted in full, although an agent may clip very long ones. Current Jest and Vitest versions detect a coding agent and then print only totals for passing tests. They were recorded without that.
 

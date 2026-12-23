@@ -10,11 +10,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
-// Install for Claude Code: one executable in its own folder and one hook in
-// the user's settings.json. The Codex installation is separate, and neither
+// Install for Claude Code: a folder of its own with the executable and its
+// PowerShell script, and hooks and rules in the user's settings.json. The Codex installation is separate, and neither
 // installer reads or changes the other's files.
 
 type jsonMember struct {
@@ -107,83 +108,161 @@ func isClaudeHook(raw json.RawMessage, exe string) bool {
 		strings.EqualFold(filepath.ToSlash(hook.Command), filepath.ToSlash(exe))
 }
 
-// Return settings.json with this adapter's hook added or removed. Everything
-// else stays, and settings with an unexpected structure are refused.
-func editClaudeSettings(raw []byte, exe string, install bool) ([]byte, error) {
+// The events the program answers, each with one group of its own.
+var claudeEvents = []struct{ event, matcher string }{
+	{"PreToolUse", "Bash|PowerShell"},
+	{"PostToolUse", "Bash|PowerShell"},
+	{"PostToolUseFailure", "Bash|PowerShell"},
+	{"SessionStart", "compact"},
+}
+
+// Claude Code asks about every part of a command line that no rule allows. The
+// parts RTK adds only read their input or the kept output, so they get rules of
+// their own. Without them a command that the user allowed would start to ask
+// again. None of these rules covers a command that Claude wrote.
+func claudeRules(folder string) []string {
+	exe, script := filepath.ToSlash(filepath.Join(folder, "rtk-codex.exe")), filepath.ToSlash(filepath.Join(folder, claudeViewName))
+	var rules []string
+	if claudeQuotedPath.MatchString(exe) {
+		rules = append(rules, "Bash(set -o pipefail)", "Bash('"+exe+"' claude-view *)", "Bash('"+exe+"' recall *)")
+	}
+	if claudePlainPath.MatchString(exe) {
+		rules = append(rules, "PowerShell("+script+" *)", "PowerShell("+exe+" recall *)")
+	}
+	return rules
+}
+
+// Return settings.json with this adapter's hooks and rules added or removed.
+// Everything else stays, and settings with an unexpected structure are refused.
+// The caller names the rules to add or remove and gets those that changed: a
+// rule that the user had before must stay after an uninstall.
+func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([]byte, []string, error) {
 	raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
 	if len(raw) == 0 {
 		raw = []byte("{}")
 	}
 	settings, err := readMembers(raw)
 	if err != nil {
-		return nil, fmt.Errorf("settings.json: %w", err)
+		return nil, nil, fmt.Errorf("settings.json: %w", err)
 	}
 	var events []jsonMember
 	if value := getMember(settings, "hooks"); value != nil {
 		if events, err = readMembers(value); err != nil {
-			return nil, fmt.Errorf("settings.json hooks: %w", err)
+			return nil, nil, fmt.Errorf("settings.json hooks: %w", err)
 		}
 	}
-	var groups, kept []json.RawMessage
-	if value := getMember(events, "PostToolUse"); value != nil {
-		if err := json.Unmarshal(value, &groups); err != nil {
-			return nil, fmt.Errorf("settings.json PostToolUse: %w", err)
-		}
-	}
-	present := false
-	for _, group := range groups {
-		members, err := readMembers(group)
-		if err != nil {
-			return nil, fmt.Errorf("settings.json PostToolUse: %w", err)
-		}
-		var hooks, others []json.RawMessage
-		if err := json.Unmarshal(getMember(members, "hooks"), &hooks); err != nil {
-			return nil, fmt.Errorf("settings.json PostToolUse: %w", err)
-		}
-		for _, hook := range hooks {
-			if !isClaudeHook(hook, exe) {
-				others = append(others, hook)
+	changed := false
+	for _, ours := range claudeEvents {
+		var groups, kept []json.RawMessage
+		if value := getMember(events, ours.event); value != nil {
+			if err := json.Unmarshal(value, &groups); err != nil {
+				return nil, nil, fmt.Errorf("settings.json %s: %w", ours.event, err)
 			}
 		}
-		if len(others) == len(hooks) {
-			kept = append(kept, group)
+		present := false
+		for _, group := range groups {
+			members, err := readMembers(group)
+			if err != nil {
+				return nil, nil, fmt.Errorf("settings.json %s: %w", ours.event, err)
+			}
+			var hooks, others []json.RawMessage
+			if err := json.Unmarshal(getMember(members, "hooks"), &hooks); err != nil {
+				return nil, nil, fmt.Errorf("settings.json %s: %w", ours.event, err)
+			}
+			for _, hook := range hooks {
+				if !isClaudeHook(hook, exe) {
+					others = append(others, hook)
+				}
+			}
+			if len(others) == len(hooks) {
+				kept = append(kept, group)
+				continue
+			}
+			present = true
+			if len(others) > 0 {
+				kept = append(kept, writeMembers(setMember(members, "hooks", encodeRaw(others))))
+			}
+		}
+		if install == present {
 			continue
 		}
-		present = true
-		if len(others) > 0 {
-			kept = append(kept, writeMembers(setMember(members, "hooks", encodeRaw(others))))
+		changed = true
+		if install {
+			kept = append(groups, encodeRaw(struct {
+				Matcher string `json:"matcher"`
+				Hooks   []any  `json:"hooks"`
+			}{ours.matcher, []any{struct {
+				Type    string   `json:"type"`
+				Command string   `json:"command"`
+				Args    []string `json:"args"`
+				Timeout int      `json:"timeout"`
+			}{"command", exe, []string{"claude-hook"}, 10}}}))
+		}
+		if len(kept) > 0 {
+			events = setMember(events, ours.event, encodeRaw(kept))
+		} else {
+			events = setMember(events, ours.event, nil)
 		}
 	}
-	if install == present {
-		return nil, nil // nothing to change
+	var permissions []jsonMember
+	if value := getMember(settings, "permissions"); value != nil {
+		if permissions, err = readMembers(value); err != nil {
+			return nil, nil, fmt.Errorf("settings.json permissions: %w", err)
+		}
+	}
+	var allow, allowed []json.RawMessage
+	if value := getMember(permissions, "allow"); value != nil {
+		if err := json.Unmarshal(value, &allow); err != nil {
+			return nil, nil, fmt.Errorf("settings.json permissions: %w", err)
+		}
+	}
+	missing := slices.Clone(rules)
+	var moved []string
+	for _, rule := range allow {
+		var text string
+		_ = json.Unmarshal(rule, &text)
+		at := slices.Index(missing, text)
+		if at >= 0 {
+			missing = slices.Delete(missing, at, at+1)
+		}
+		if install || at < 0 {
+			allowed = append(allowed, rule)
+		} else {
+			moved = append(moved, text)
+		}
 	}
 	if install {
-		kept = append(groups, encodeRaw(struct {
-			Matcher string `json:"matcher"`
-			Hooks   []any  `json:"hooks"`
-		}{"Bash|PowerShell", []any{struct {
-			Type    string   `json:"type"`
-			Command string   `json:"command"`
-			Args    []string `json:"args"`
-			Timeout int      `json:"timeout"`
-		}{"command", exe, []string{"claude-hook"}, 10}}}))
+		for _, rule := range missing {
+			allowed = append(allowed, encodeRaw(rule))
+			moved = append(moved, rule)
+		}
 	}
-	if len(kept) > 0 {
-		events = setMember(events, "PostToolUse", encodeRaw(kept))
-	} else {
-		events = setMember(events, "PostToolUse", nil)
+	if len(allowed) != len(allow) {
+		changed = true
+		if len(allowed) > 0 {
+			permissions = setMember(permissions, "allow", encodeRaw(allowed))
+		} else {
+			permissions = setMember(permissions, "allow", nil)
+		}
 	}
-	if len(events) > 0 {
-		settings = setMember(settings, "hooks", writeMembers(events))
-	} else {
-		settings = setMember(settings, "hooks", nil)
+	if !changed {
+		return nil, nil, nil
 	}
+	put := func(key string, members []jsonMember) {
+		if len(members) > 0 {
+			settings = setMember(settings, key, writeMembers(members))
+		} else {
+			settings = setMember(settings, key, nil)
+		}
+	}
+	put("permissions", permissions)
+	put("hooks", events)
 	var out bytes.Buffer
 	if err := json.Indent(&out, writeMembers(settings), "", "  "); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out.WriteByte('\n')
-	return out.Bytes(), nil
+	return out.Bytes(), moved, nil
 }
 
 // Read a file that must be regular; a missing file is nil.
@@ -249,20 +328,19 @@ func claudeSetupIn(home string, install bool) (string, error) {
 	}
 	folder := filepath.Join(home, "rtk-output")
 	target, record := filepath.Join(folder, "rtk-codex.exe"), filepath.Join(folder, ".rtk-install.json")
+	script := filepath.Join(folder, claudeViewName)
 	settingsPath := filepath.Join(home, "settings.json")
 	settings, err := readRegular(settingsPath)
 	if err != nil {
 		return "", err
 	}
-	edited, err := editClaudeSettings(settings, target, install)
-	if err != nil {
-		return "", err
-	}
 	digest := func(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 	var owned struct {
-		Version int    `json:"version"`
-		SHA256  string `json:"sha256"`
-		Before  string `json:"before"` // still in place if an upgrade was cut off
+		Version int      `json:"version"`
+		SHA256  string   `json:"sha256"`
+		Before  string   `json:"before"` // still in place if an upgrade was cut off
+		Script  string   `json:"script,omitempty"`
+		Rules   []string `json:"rules,omitempty"` // added to settings.json by this program
 	}
 	current, err := readRegular(target)
 	if err != nil {
@@ -272,8 +350,26 @@ func claudeSetupIn(home string, install bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if current != nil && (json.Unmarshal(recorded, &owned) != nil || owned.Version != 1 || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
+	if recorded != nil {
+		err = json.Unmarshal(recorded, &owned)
+	}
+	if current != nil && (recorded == nil || err != nil || owned.Version != 1 || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
 		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", target)
+	}
+	rules := claudeRules(folder)
+	if !install {
+		rules = owned.Rules
+	}
+	edited, added, err := editClaudeSettings(settings, target, rules, install)
+	if err != nil {
+		return "", err
+	}
+	oldScript, err := readRegular(script)
+	if err != nil {
+		return "", err
+	}
+	if oldScript != nil && owned.Script != digest(oldScript) && !bytes.Equal(oldScript, claudeViewScript) {
+		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", script)
 	}
 	saveSettings := func() error {
 		if edited == nil {
@@ -296,7 +392,7 @@ func claudeSetupIn(home string, install bool) (string, error) {
 		if current == nil && edited == nil {
 			return "RTK-Codex is not installed for Claude Code.", nil
 		}
-		for _, path := range []string{target, record} {
+		for _, path := range []string{target, script, record} {
 			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return "", fmt.Errorf("the hook is removed, but %w. Run uninstall from the downloaded copy", err)
 			}
@@ -318,9 +414,19 @@ func claudeSetupIn(home string, install bool) (string, error) {
 	if info, err := os.Lstat(folder); err != nil || !info.IsDir() {
 		return "", fmt.Errorf("%s is not a regular folder", folder)
 	}
-	owned.Version, owned.SHA256, owned.Before = 1, digest(program), ""
+	owned.Version, owned.SHA256, owned.Before, owned.Script = 1, digest(program), "", digest(claudeViewScript)
 	if current != nil {
 		owned.Before = digest(current)
+	}
+	for _, rule := range added {
+		if !slices.Contains(owned.Rules, rule) {
+			owned.Rules = append(owned.Rules, rule)
+		}
+	}
+	if !bytes.Equal(oldScript, claudeViewScript) {
+		if err := replaceFile(script, claudeViewScript, 0600); err != nil {
+			return "", err
+		}
 	}
 	if err := replaceFile(record, encodeRaw(owned), 0600); err != nil {
 		return "", err
@@ -333,6 +439,7 @@ func claudeSetupIn(home string, install bool) (string, error) {
 	if err := saveSettings(); err != nil {
 		if current == nil {
 			_ = os.Remove(target)
+			_ = os.Remove(script)
 			_ = os.Remove(record)
 			_ = os.Remove(folder)
 		}

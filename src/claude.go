@@ -5,29 +5,31 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
 // Claude Code adapter.
 //
-// The Codex hook rewrites a command before it runs. In Claude Code that would
-// change the text that permission rules are matched against, so a rule that
-// denies "npm test" would stop matching. This adapter therefore never touches
-// a command. It is a PostToolUse hook: Claude Code runs the command exactly as
-// written, with its own prompts, timeout and sandbox, and the hook may then
-// replace the output that Claude reads.
+// The Codex hook wraps a command before it runs. In Claude Code that would
+// hide the command from permission rules, so a rule that denies "npm test"
+// would stop matching. Here the command keeps its text, and its output is
+// shortened in one of two ways:
 //
-// Claude Code does not let a hook replace the output of a failing command, so
-// failing runs always arrive in full.
+//   - claude_view.go adds a pipe after a plain test or build command. This is
+//     the only way to shorten a run that fails.
+//   - The PostToolUse hook below replaces the output of everything else that
+//     succeeded: searches, Git history and commands after "cd FOLDER &&".
 
 // A stored view names its recall command in the syntax of the tool that ran.
 func claudeRecallProgram(tool string) func() string {
 	exe := filepath.Join(appDir(), "rtk-codex.exe")
-	if tool == "PowerShell" {
+	if plain := filepath.ToSlash(exe); tool == "PowerShell" && claudePlainPath.MatchString(plain) {
+		return func() string { return plain }
+	} else if tool == "PowerShell" {
 		return func() string { return "& " + quote(exe) }
 	}
 	// Git Bash, macOS and Linux
@@ -124,58 +126,85 @@ func claudeView(command, key, passKey string, raw []byte) (view, notice []byte) 
 }
 
 func handleClaudeHook(in io.Reader, out io.Writer) {
-	var event struct {
-		Event   string `json:"hook_event_name"`
-		Tool    string `json:"tool_name"`
-		Session string `json:"session_id"`
-		Cwd     string `json:"cwd"`
-		Input   struct {
-			Command    string `json:"command"`
-			Background bool   `json:"run_in_background"`
-		} `json:"tool_input"`
-		Response json.RawMessage `json:"tool_response"`
-	}
+	var event claudeEventInput
 	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
-	if err != nil || len(data) > 2*filterLimit || json.Unmarshal(data, &event) != nil || event.Event != "PostToolUse" ||
-		event.Tool != "Bash" && event.Tool != "PowerShell" || event.Input.Background || recallDisabled() {
+	if err != nil || len(data) > 2*filterLimit || json.Unmarshal(data, &event) != nil || recallDisabled() {
 		return
 	}
+	shell := event.Tool == "Bash" || event.Tool == "PowerShell"
+	switch {
+	case event.Event == "SessionStart" && event.Source == "compact":
+		remindSaved(event.Session, out)
+	case event.Event == "PreToolUse" && shell:
+		if command := claudePiped(event); command != "" {
+			// Every other field of the call stays. Without a decision here,
+			// Claude Code decides on the new text as it does on any command.
+			event.Input["command"] = encodeRaw(command)
+			claudeAnswer(out, map[string]any{"hookEventName": "PreToolUse", "updatedInput": event.Input})
+		}
+	case event.Event == "PostToolUse" && shell && !event.background():
+		claudeFinished(event, out)
+	case event.Event == "PostToolUseFailure" && shell && !event.Stopped:
+		piped, exit := claudePipe.FindStringSubmatch(event.command()), claudeExitText.FindStringSubmatch(event.Error)
+		if piped != nil && exit != nil {
+			code, _ := strconv.Atoi(exit[1])
+			claudeEnded(piped[1], piped[2], code)
+		}
+	}
+}
+
+func claudeAnswer(out io.Writer, reply map[string]any) {
+	encoder := json.NewEncoder(out)
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(map[string]any{"hookSpecificOutput": reply})
+}
+
+func claudeFinished(event claudeEventInput, out io.Writer) {
 	// Keep every field of the result and change only the text. Claude Code
 	// ignores a replacement whose shape differs from the original.
 	response := map[string]json.RawMessage{}
 	var stdout, stderr string
 	if json.Unmarshal(event.Response, &response) != nil || json.Unmarshal(response["stdout"], &stdout) != nil ||
-		json.Unmarshal(response["stderr"], &stderr) != nil || stderr != "" {
+		json.Unmarshal(response["stderr"], &stderr) != nil {
 		return
 	}
-	for _, field := range []string{"interrupted", "isImage", "persistedOutputPath", "backgroundTaskId"} {
-		// A result over Claude Code's own limit reaches the hook cut short, and
-		// Claude gets a short preview and a file instead of the text.
-		if value := string(response[field]); value != "" && value != "false" && value != "null" {
-			return
-		}
+	set := func(field string) bool {
+		value := string(response[field])
+		return value != "" && value != "false" && value != "null"
+	}
+	if set("interrupted") || set("isImage") || set("backgroundTaskId") {
+		return
 	}
 	if value := string(response["exitCode"]); value != "" && value != "0" {
 		return
 	}
-	command := claudeCommand(event.Tool, event.Input.Command)
+	if piped := claudePipe.FindStringSubmatch(event.command()); piped != nil {
+		claudeEnded(piped[1], piped[2], 0) // already shortened
+		return
+	}
+	// A result over Claude Code's own limit reaches the hook cut short, and
+	// Claude gets a short preview and a file instead of the text.
+	if stderr != "" || set("persistedOutputPath") {
+		return
+	}
+	command := claudeCommand(event.Tool, event.command())
 	if command == "" || !filepath.IsAbs(event.Cwd) {
 		return
 	}
 	// Only the very same command in the same folder and session is compared.
-	folder, rest := claudeFolder(event.Tool, event.Cwd, event.Input.Command)
+	folder, _ := claudeFolder(event.Tool, event.Cwd, event.command())
 	if folder == "" {
 		return
 	}
-	run := &exec.Cmd{Path: event.Tool, Args: []string{rest}, Dir: folder}
-	key, err := snapshotKey("rerun:"+event.Session, run)
-	passKey, passErr := snapshotKey("rerun-pass:"+event.Session, run)
-	if err != nil || passErr != nil {
+	key, err := claudeKey(event.Session, event.Tool, folder, command)
+	if err != nil {
 		return
 	}
+	last, pass := claudeIndexKeys(key)
 	recallProgram = claudeRecallProgram(event.Tool)
+	producing = labelFor(event.Session, event.Tool, folder, command)
 	raw := []byte(stdout)
-	view, notice := claudeView(command, key, passKey, raw)
+	view, notice := claudeView(command, last, pass, raw)
 	reply := map[string]any{"hookEventName": "PostToolUse"}
 	if !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
@@ -186,8 +215,6 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 		reply["additionalContext"] = strings.TrimSpace(string(notice))
 	}
 	if len(reply) > 1 {
-		encoder := json.NewEncoder(out)
-		encoder.SetEscapeHTML(false)
-		_ = encoder.Encode(map[string]any{"hookSpecificOutput": reply})
+		claudeAnswer(out, reply)
 	}
 }

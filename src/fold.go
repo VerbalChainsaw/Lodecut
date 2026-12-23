@@ -244,7 +244,11 @@ func publishNative(raw []byte, id string) error {
 		if err := makeRoom(dir, name, info.Size(), 1); err != nil {
 			return err
 		}
-		return os.Rename(temp, filepath.Join(dir, name))
+		if err := os.Rename(temp, filepath.Join(dir, name)); err != nil {
+			return err
+		}
+		labelSaved(dir, id, raw)
+		return nil
 	})
 }
 

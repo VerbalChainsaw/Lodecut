@@ -366,6 +366,9 @@ func runHook(args []string, input []byte) ([]byte, error) {
 }
 
 func runRecall(args []string) ([]byte, error) {
+	if len(args) >= 2 && args[1] == "--all" {
+		return recallAll(args[2:], false)
+	}
 	dir, err := entriesDir()
 	if err != nil {
 		return nil, err
@@ -392,7 +395,7 @@ func runRecall(args []string) ([]byte, error) {
 			return nil
 		}
 		if len(args) < 2 || !hashPrefix.MatchString(args[1]) {
-			return errors.New("RTK recall: provide a hash or --list")
+			return errors.New("RTK recall: provide a hash, --list or --all")
 		}
 		prefix := strings.ToLower(args[1])
 		var matches []string

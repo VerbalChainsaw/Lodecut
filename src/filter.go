@@ -200,6 +200,11 @@ func filter(in io.Reader, out io.Writer) error {
 }
 func filterAutomatic(in io.Reader, out io.Writer) error { return filterPresentation(in, out, "", nil) }
 func filterPresentation(in io.Reader, out io.Writer, mode string, producerOK func() bool) error {
+	return filterHeld(in, out, mode, producerOK, filterQuiet, filterHold)
+}
+
+// Hold lines back for at most this long after the last and the first of them.
+func filterHeld(in io.Reader, out io.Writer, mode string, producerOK func() bool, quiet, longest time.Duration) error {
 	// Exact folds preserve failures as well as successes.
 	machineData := structuredOutput
 	if mode == "--terminal-tests" {
@@ -217,7 +222,7 @@ func filterPresentation(in io.Reader, out io.Writer, mode string, producerOK fun
 			return structuredEvidence(buf, n, mode, producerOK)
 		}
 		return supplementLong(buf, n)
-	}, pruneRecall, firstPreview, nextPreview, true, machineData)
+	}, pruneRecall, firstPreview, nextPreview, true, machineData, quiet, longest)
 }
 
 // Tests, builds and linters print code, tables and messages full of commas and
@@ -333,10 +338,10 @@ func filterCore(in io.Reader, out io.Writer, compact func([]byte, int) []byte, p
 }
 
 func filterCoreWithExpansion(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool) error {
-	return filterCoreGuarded(in, out, compact, prune, initial, interval, allowExpanded, structuredOutput)
+	return filterCoreGuarded(in, out, compact, prune, initial, interval, allowExpanded, structuredOutput, filterQuiet, filterHold)
 }
 
-func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool, machineData func([]byte) bool) error {
+func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []byte, prune func(), initial, interval time.Duration, allowExpanded bool, machineData func([]byte) bool, quiet, longest time.Duration) error {
 	reads := make(chan filterRead)
 	done := make(chan struct{})
 	defer close(done)
@@ -364,7 +369,7 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 	}
 	var holdTick <-chan time.Time
 	if initial > 0 {
-		hold := time.NewTicker(min(filterQuiet, filterHold) / 4)
+		hold := time.NewTicker(min(quiet, longest) / 4)
 		defer hold.Stop()
 		holdTick = hold.C
 	}
@@ -474,9 +479,9 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 				continue
 			}
 			var err error
-			if now.Sub(lastRead) >= filterQuiet {
+			if now.Sub(lastRead) >= quiet {
 				err = flush(len(buf))
-			} else if now.Sub(heldSince) >= filterHold {
+			} else if now.Sub(heldSince) >= longest {
 				err = flush(max(previewed, bytes.LastIndexByte(buf, '\n')+1))
 			}
 			if err != nil {
