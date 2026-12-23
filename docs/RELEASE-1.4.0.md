@@ -15,6 +15,8 @@ The optional engine of the Full build is still RTK by rtk-ai, under its own name
 
 ## Checked
 
+**Provenance clarification:** the 1.4.0 public source at this tag cannot build natively for Linux without a platform overlay. The recovered earlier 1.3.0 measurement harness explicitly builds with a Linux-only Go overlay replacing Windows syscall/mutex dependencies. The exact 1.4.0 Linux replay executable and overlay hash are not included in the release or the supplied source package. Its reported historical figures are therefore not independently attributable to the unmodified public source or reproducible from the public tag alone. This is an output-replay result, not proof of native Linux support. Do not present it as such. The later native Linux qualification uses the actual platform-native source.
+
 - The replay of the 376 recorded runs in the Claude Code form with Git Bash, on Linux: 267,095 to 112,341 tokens, 57.9%
   less, no recall mismatch. 1.3.0 had 113,057. The small difference comes
   from the names in the recall commands.
