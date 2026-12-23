@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -133,6 +134,138 @@ var (
 	slowPass  = regexp.MustCompile(`[(\[]\s*(?:[1-9]\d*(?:\.\d+)?\s*s|\d+(?:\.\d+)?\s*(?:m|min)|\d{4,}(?:\.\d+)?\s*ms)\b[^()\[\]]*[)\]]\s*$| Passed +[1-9]\d*\.\d+ sec$|Time elapsed: [1-9]\d*(?:\.\d+)? s|[(\[\s:](?:\d+(?:\.\d+)?\s*(?:m|min)|[1-9]\d*(?:\.\d+)?\s*s|\d{4,}(?:\.\d+)?\s*ms)\s*[)\]]?\s*$`)
 )
 
+var (
+	anyNumber = regexp.MustCompile(`\d+`)
+	hasRange  = regexp.MustCompile(`\{\d+\.\.\d+\}`)
+	// The last lines of node --test.
+	nodeTotal = regexp.MustCompile(`^(ℹ|#) ((?:tests|suites|pass|fail|cancelled|skipped|todo|duration_ms) [\d.]+)\r?\n?$`)
+)
+
+// numbered writes three or more names in a row that differ only in one number
+// counting up by one as a single name: case {0..39} of the shop.
+func numbered(names []string) []string {
+	var out []string
+	for i := 0; i < len(names); {
+		n, short := countUp(names[i:])
+		if n < 3 {
+			out = append(out, names[i])
+			i++
+			continue
+		}
+		out = append(out, short)
+		i += n
+	}
+	return out
+}
+
+func countUp(names []string) (int, string) {
+	first := names[0]
+	if len(names) < 3 || hasRange.MatchString(first) {
+		return 1, first
+	}
+	best, short := 1, first
+	for _, at := range anyNumber.FindAllStringIndex(first, 16) {
+		from, err := strconv.Atoi(first[at[0]:at[1]])
+		if err != nil || strconv.Itoa(from) != first[at[0]:at[1]] || from > 1<<30 {
+			continue // 007 would come back as 7
+		}
+		n := 1
+		for n < len(names) && names[n] == first[:at[0]]+strconv.Itoa(from+n)+first[at[1]:] {
+			n++
+		}
+		if n > best {
+			best, short = n, fmt.Sprintf("%s{%d..%d}%s", first[:at[0]], from, from+n-1, first[at[1]:])
+		}
+	}
+	return best, short
+}
+
+// factorTotals puts the eight totals of node --test on one line.
+func factorTotals(lines [][]byte, start int) ([]byte, int) {
+	var parts []string
+	mark, end := "", start
+	for ; end < len(lines); end++ {
+		match := nodeTotal.FindSubmatch(lines[end])
+		if match == nil || mark != "" && mark != string(match[1]) {
+			break
+		}
+		mark = string(match[1])
+		parts = append(parts, string(match[2]))
+	}
+	if len(parts) < 4 {
+		return nil, start
+	}
+	return []byte(mark + " " + strings.Join(parts, ", ") + "\n"), end
+}
+
+const suiteNote = "[under each ✔ suite: its passing tests, marks and times left out]\n"
+
+var (
+	suiteStart = regexp.MustCompile(`^(\s*)▶ (\S.*)$`)
+	suitePass  = regexp.MustCompile(`^(\s*)✔ (\S.*) \([\d.]+ms\)$`)
+)
+
+// factorSuites shortens the suites of node --test in which everything passed.
+// The suite's result moves up to where its start was announced.
+func factorSuites(lines [][]byte, start int) ([]byte, int) {
+	type open struct{ indent, name string }
+	var suites []open
+	var places []int // the line of each open suite in shown
+	var shown, tests []string
+	var out bytes.Buffer
+	group := func() {
+		shown, tests = append(shown, numbered(tests)...), nil
+	}
+	end := start
+	for i := start; i < len(lines); i++ {
+		text := strings.TrimRight(string(lines[i]), "\r\n")
+		if match := suiteStart.FindStringSubmatch(text); match != nil {
+			if len(suites) == 16 {
+				break // each start is tried in turn, so keep a scan short
+			}
+			group()
+			suites, places = append(suites, open{match[1], match[2]}), append(places, len(shown))
+			shown = append(shown, "")
+			continue
+		}
+		match := suitePass.FindStringSubmatch(text)
+		if match == nil || len(suites) == 0 {
+			break
+		}
+		if !slowPass.MatchString(text) {
+			text = match[1] + match[2]
+		} else {
+			group() // keeps its mark and time
+		}
+		last := len(suites) - 1
+		if suites[last] != (open{match[1], match[2]}) {
+			if len(match[1]) <= len(suites[last].indent) || strings.HasPrefix(match[2], "✔") {
+				break
+			}
+			tests = append(tests, text)
+			continue
+		}
+		group()
+		if !strings.HasPrefix(text, match[1]+"✔ ") {
+			text = match[1] + "✔ " + match[2]
+		}
+		shown[places[last]] = text
+		suites, places = suites[:last], places[:last]
+		if last == 0 {
+			out.WriteString(strings.Join(shown, "\n") + "\n")
+			shown, end = nil, i+1
+		}
+	}
+	if end == start || estimatedTokens(bytes.Join(lines[start:end], nil))-estimatedTokens(out.Bytes()) < 24 {
+		return nil, start
+	}
+	// Indented text right after the last suite is not one of its tests.
+	if end < len(lines) && len(bytes.TrimSpace(lines[end])) > 0 && strings.TrimLeft(string(lines[end][:1]), " \t") == "" {
+		out.WriteString("[end of the passing suite]\n")
+	}
+	return out.Bytes(), end
+}
+
 // factorPasses shortens a run of passing-test lines. Lines that only announce
 // a test, or give details of a passing one, are left out. Names that share
 // everything else are listed under one heading. A test that took a second or
@@ -190,7 +323,7 @@ func factorPasses(lines [][]byte, start int) ([]byte, int) {
 		defer func() { out.WriteString(tail) }()
 		for _, heading := range headings {
 			if group := names[heading]; len(group) >= passGroupMinimum {
-				fmt.Fprintf(&out, "[%d passing, each as: %s]\n%s\n", len(group), heading, strings.Join(group, "\n"))
+				fmt.Fprintf(&out, "[%d passing, each as: %s]\n%s\n", len(group), heading, strings.Join(numbered(group), "\n"))
 			} else {
 				for _, name := range group {
 					out.WriteString(strings.ReplaceAll(heading, "NAME", name) + "\n")

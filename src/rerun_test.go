@@ -644,3 +644,165 @@ func TestSentencesAreNotCSV(t *testing.T) {
 		}
 	}
 }
+
+func TestNumbered(t *testing.T) {
+	expand := func(names []string) (out []string) {
+		for _, name := range names {
+			at := hasRange.FindStringIndex(name)
+			if at == nil {
+				out = append(out, name)
+				continue
+			}
+			var from, to int
+			fmt.Sscanf(name[at[0]:at[1]], "{%d..%d}", &from, &to)
+			for ; from <= to; from++ {
+				out = append(out, fmt.Sprint(name[:at[0]], from, name[at[1]:]))
+			}
+		}
+		return
+	}
+	if got := strings.Join(numbered([]string{"a 1 of 9", "a 2 of 9", "a 3 of 9", "007", "008", "009", "b9", "b10", "b11", "last"}), "|"); got != "a {1..3} of 9|007|008|009|b{9..11}|last" {
+		t.Fatal(got)
+	}
+	random := rand.New(rand.NewSource(7))
+	pieces := []string{"0", "1", "2", "3", "9", "10", "11", "01", " of ", "x", ".", "-", "é"}
+	for i := 0; i < 20000; i++ {
+		var names []string
+		for len(names) < 12 {
+			base := pieces[random.Intn(len(pieces))] + pieces[random.Intn(len(pieces))]
+			for n, from := random.Intn(5), random.Intn(12); n >= 0; n-- {
+				names = append(names, fmt.Sprint(base, from, pieces[random.Intn(3)*4]))
+				from++
+			}
+		}
+		if got := expand(numbered(names)); strings.Join(got, "\n") != strings.Join(names, "\n") {
+			t.Fatalf("%q\n%q", names, got)
+		}
+	}
+}
+
+func TestNodeTotals(t *testing.T) {
+	totals := "ℹ tests 3\nℹ suites 0\nℹ pass 2\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 72.77\n"
+	if got := string(foldLog([]byte("one\n" + totals + "two\n"))); got != "one\nℹ tests 3, suites 0, pass 2, fail 1, cancelled 0, skipped 0, todo 0, duration_ms 72.77\ntwo\n" {
+		t.Fatal(got)
+	}
+	for _, same := range []string{"# tests 3\n# pass 3\n", "# tests 3\nℹ suites 0\n# pass 2\nℹ fail 1\n", "# tests of the shop\n# suites\n# pass\n# fail\n"} {
+		if got := string(foldLog([]byte(same))); got != same {
+			t.Fatal(got)
+		}
+	}
+}
+
+// What the shorter form of passing suites says must be what node --test said.
+func TestPassingSuites(t *testing.T) {
+	random := rand.New(rand.NewSource(3))
+	times := regexp.MustCompile(` \((?:\d{1,3}\.\d+|\d)ms\)$`)
+	made := 0
+	for range 3000 {
+		var raw []string
+		serial := 0
+		took := func() string {
+			if random.Intn(12) == 0 {
+				return " (1500.25ms)"
+			}
+			return fmt.Sprintf(" (%d.%dms)", random.Intn(900), random.Intn(99))
+		}
+		var suite func(depth int)
+		suite = func(depth int) {
+			indent := strings.Repeat("  ", depth)
+			serial++
+			name := fmt.Sprintf("part %d", serial)
+			raw = append(raw, indent+"▶ "+name)
+			for range 1 + random.Intn(6) {
+				if depth < 3 && random.Intn(5) == 0 {
+					suite(depth + 1)
+				} else {
+					serial += random.Intn(2) + 1
+					raw = append(raw, fmt.Sprintf("%s  ✔ adds %d items%s", indent, serial, took()))
+				}
+			}
+			raw = append(raw, indent+"✔ "+name+took())
+		}
+		for range 1 + random.Intn(5) {
+			suite(0)
+			if random.Intn(3) == 0 {
+				raw = append(raw, []string{"a log line", "    at indented.js", ""}[random.Intn(3)])
+			}
+		}
+		view := string(foldLog([]byte(strings.Join(raw, "\n") + "\n")))
+		if !strings.Contains(view, suiteNote) || strings.Contains(view, "each as") || strings.Contains(view, "[same") || strings.Contains(view, "▶") {
+			continue // some part too small to gain
+		}
+		made++
+		var back []string
+		type open struct {
+			indent int
+			line   string
+		}
+		var suites []open
+		closed := func(indent int) {
+			for len(suites) > 0 && suites[len(suites)-1].indent >= indent {
+				back = append(back, suites[len(suites)-1].line)
+				suites = suites[:len(suites)-1]
+			}
+		}
+		lines := strings.Split(strings.TrimSuffix(view, "\n"), "\n")
+		for i, line := range lines {
+			body := strings.TrimLeft(line, " ")
+			indent := len(line) - len(body)
+			next := ""
+			if i+1 < len(lines) {
+				next = lines[i+1]
+			}
+			parent := len(next)-len(strings.TrimLeft(next, " ")) > indent
+			switch {
+			case line+"\n" == suiteNote:
+			case line == "[end of the passing suite]":
+				closed(0)
+			case strings.HasPrefix(body, "✔ ") && parent:
+				closed(indent)
+				back = append(back, line[:indent]+"▶ "+strings.TrimSuffix(strings.TrimPrefix(body, "✔ "), " (1500.25ms)"))
+				suites = append(suites, open{indent, line})
+			case len(suites) > 0 && indent > suites[0].indent:
+				closed(indent)
+				if !strings.HasPrefix(body, "✔ ") {
+					line = line[:indent] + "✔ " + body
+				}
+				at := hasRange.FindStringIndex(line)
+				if at == nil {
+					back = append(back, line)
+					break
+				}
+				var from, to int
+				fmt.Sscanf(line[at[0]:at[1]], "{%d..%d}", &from, &to)
+				for ; from <= to; from++ {
+					back = append(back, fmt.Sprint(line[:at[0]], from, line[at[1]:]))
+				}
+			default:
+				closed(0)
+				back = append(back, line)
+			}
+		}
+		closed(0)
+		var want []string
+		for _, line := range raw {
+			want = append(want, times.ReplaceAllString(line, ""))
+		}
+		if strings.Join(back, "\n") != strings.Join(want, "\n") {
+			t.Fatalf("raw\n%s\nview\n%s\nback\n%s", strings.Join(raw, "\n"), view, strings.Join(back, "\n"))
+		}
+	}
+	if made < 500 {
+		t.Fatal(made)
+	}
+	// A suite with a failing test keeps its lines.
+	failing := "▶ cart\n  ✔ adds (0.1ms)\n  ✖ total (0.2ms)\n✖ cart (1.2ms)\n"
+	if got := string(foldLog([]byte(failing))); got != failing {
+		t.Fatal(got)
+	}
+	start := time.Now()
+	foldLog([]byte(strings.Repeat("▶ a\n▶ b\n  ✔ c (1ms)\n", 20000)))
+	if time.Since(start) > 3*time.Second {
+		t.Fatal(time.Since(start))
+	}
+}

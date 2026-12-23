@@ -35,7 +35,7 @@ Verbose native Python unittest selects reversible separate stderr automatically 
 
 ## First runs of tests, builds and linters
 
-- Passing tests that differ only by name are listed under one heading, such as `[6 passing, each as: tests/test_cart.py::NAME PASSED]`. Every name stays, and skipped tests are not listed as passing. A test that took a second or more keeps its own line with the time.
+- Passing tests that differ only by name are listed under one heading, such as `[6 passing, each as: tests/test_cart.py::NAME PASSED]`. Every name stays, and skipped tests are not listed as passing. A test that took a second or more keeps its own line with the time. Names that only count up are written once, as in `case {0..39} of the shop`. Suites of `node --test` in which everything passed are listed as the suite and its tests, without a mark and a time on each, and the eight totals go on one line.
 - Lines that only announce a passing test, or give details of one, are left out (`=== RUN`, `# Subtest`, TAP duration blocks). A test that was announced but did not report a pass there keeps its line.
 - A block that already appeared above, word for word, becomes `[same 31 lines as above, from: ...]`. A broken import, for example, makes some runners print the same page of help once per test file.
 - Color codes are removed.

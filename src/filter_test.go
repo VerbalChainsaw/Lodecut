@@ -402,7 +402,7 @@ func TestFilterShowsHeldOutputWhenQuiet(t *testing.T) {
 		for !strings.HasSuffix(seen, "RUNNING deadlock.test\n") {
 			seen += string(nextWrite(t, out))
 		}
-		if strings.Count(seen, "case-") != 50 || !strings.Contains(seen, "[x100]\n") {
+		if !strings.Contains(seen, "\ncase-{0..49} with its own name\n") || !strings.Contains(seen, "[x100]\n") {
 			t.Fatalf("steady=%t, held output shown wrongly:\n%s", steady, seen)
 		}
 		// Had it finished, the original is still recoverable exactly.

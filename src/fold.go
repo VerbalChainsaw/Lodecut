@@ -80,7 +80,7 @@ func hasFoldMarkers(raw []byte) bool {
 	if bytes.Contains(raw, []byte("[x")) && repeatMarker.Match(raw) {
 		return true
 	}
-	for _, marker := range []string{"[same ", " passing, each as: ", "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
+	for _, marker := range []string{"[same ", " passing, each as: ", strings.TrimSpace(suiteNote), "[previous ", "[full output:", "[Go package PASS:", "[Cargo PASS:", "[RTK ", " ordered progress records; template", "[end progress records]", "[{1} values in record order", " values per record, fields {1} through {"} {
 		if bytes.Contains(raw, []byte(marker)) {
 			return true
 		}
@@ -147,6 +147,14 @@ func foldAfter(prior, raw []byte) []byte {
 		if folded {
 			continue
 		}
+		if encoded, next := factorSuites(lines, i); next > i {
+			if !bytes.Contains(prior, []byte(suiteNote)) && !bytes.Contains(out.Bytes(), []byte(suiteNote)) {
+				echo.mark([]byte(suiteNote))
+			}
+			echo.mark(encoded)
+			i = next
+			continue
+		}
 		// An unprofitable group has already been scanned. Continue checking
 		// each original line for exact repeats, but do not rescan its suffixes.
 		if i >= skipNumericUntil {
@@ -184,6 +192,11 @@ func foldAfter(prior, raw []byte) []byte {
 				continue
 			}
 			skipPassesUntil = next
+		}
+		if encoded, next := factorTotals(lines, i); next > i {
+			echo.mark(encoded)
+			i = next
+			continue
 		}
 		echo.line(lines[i])
 		i++
