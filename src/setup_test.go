@@ -186,3 +186,27 @@ func TestCopilotOldConfigUpgrade(t *testing.T) {
 		t.Fatal("locally modified file accepted")
 	}
 }
+
+func TestOpenCodeOldConfigUpgrade(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), programName())
+	a := agentTargets["opencode"]
+	got := a.text(exe)
+	if !bytes.Contains(got, []byte("call: input.callID,")) {
+		t.Fatal("new plugin missing call accounting")
+	}
+	// Reconstruct previously shipped template independently of ownership helper.
+	old := bytes.ReplaceAll(bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n")), []byte("      call: input.callID,\n"), nil)
+	for _, variant := range [][]byte{old, bytes.ReplaceAll(old, []byte("\n"), []byte("\r\n"))} {
+		up, err := a.edit(variant, "fixture", exe, true)
+		if err != nil || !bytes.Equal(up, got) {
+			t.Fatalf("old plugin did not upgrade: %v", err)
+		}
+		drop, err := a.edit(variant, "fixture", exe, false)
+		if err != nil || drop == nil || len(drop) != 0 {
+			t.Fatalf("old plugin did not uninstall: %v", err)
+		}
+		if _, err := a.edit(append(variant, []byte("// user edit")...), "fixture", exe, true); err == nil {
+			t.Fatal("modified plugin accepted")
+		}
+	}
+}

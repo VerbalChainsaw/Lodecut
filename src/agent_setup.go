@@ -88,6 +88,12 @@ var agentTargets = map[string]*agentTarget{
 		return filepath.Join(homeFrom("XDG_CONFIG_HOME", ".config")(user), "opencode")
 	}, file: "plugins/lodecut.js", text: func(exe string) []byte {
 		return []byte(strings.Replace(opencodePlugin, "__LODECUT__", string(encodeRaw(exe)), 1))
+	}, priorText: func(exe string) []byte {
+		// The only 1.4/1.5-to-everywhere template change is call-ID accounting.
+		// Derive that exact older owned plugin; other edited text is not ours.
+		prior := strings.Replace(opencodePlugin, "      call: input.callID,\r\n", "", 1)
+		prior = strings.Replace(prior, "      call: input.callID,\n", "", 1)
+		return []byte(strings.Replace(prior, "__LODECUT__", string(encodeRaw(exe)), 1))
 	}},
 }
 
@@ -304,8 +310,20 @@ func agentSetupAlone(user, name string, install, preview, allowInit bool) (strin
 func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([]byte, error) {
 	if agent.text != nil {
 		ours := agent.text(exe)
+		// Git checkout line endings can differ across Windows and native Linux
+		// builds. Recognize identical generated script text, not user edits.
+		matchesOwned := func(candidate []byte) bool {
+			if bytes.Equal(before, candidate) {
+				return true
+			}
+			if strings.HasSuffix(agent.file, ".js") || strings.HasSuffix(agent.file, ".ts") {
+				lf := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+				return bytes.Equal(lf(before), lf(candidate))
+			}
+			return false
+		}
 		switch {
-		case before != nil && !bytes.Equal(before, ours) && (agent.priorText == nil || !bytes.Equal(before, agent.priorText(exe))):
+		case before != nil && !matchesOwned(ours) && (agent.priorText == nil || !matchesOwned(agent.priorText(exe))):
 			return nil, fmt.Errorf("%s belongs to something else. Move it away first", path)
 		case !install && before == nil, install && bytes.Equal(before, ours):
 			return nil, nil
