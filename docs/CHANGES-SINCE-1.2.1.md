@@ -25,6 +25,7 @@ State of the branch `repeated-test-savings` on December 23, 2026. It starts at 2
 | The same runs with context-mode 2.2.24 | | 217,055, 19% less |
 | Windows test 3 on a Windows PC | before the scan's fixes | 129 passed, 0 failed |
 | Codex 0.163 on Windows with a stand-in model | before the scan's fixes | 28 passed, 0 failed |
+| Windows test 4 on a Windows PC, run twice | commit 9ecb2d2 | 162 passed, the same 3 failed; live Codex all passed |
 | Codex 0.180 on Linux with a stand-in model | current | 26 passed, 0 failed |
 | Named Go tests for each change, Linux | current | pass |
 
@@ -63,7 +64,10 @@ Five independent agents tried to break RTK and reported about 30 problems. None 
 
 ## Open
 
-1. Windows test 4 for the current program, then daily use with a real model in Codex and Claude Code.
+1. Windows test 5 for the current program, then daily use with a real model in Codex and Claude Code. Test 4 failed three
+   checks. Two of them found faults, now fixed: an uninstall or upgrade failed while the installed program still ran, and
+   a compile error that was fixed went unmentioned when another one remained. The other expectations were out of date:
+   names that count up are shown as one range.
 2. A release needs a new version number in `src/main.go`, `scripts/build.ps1`, `scripts/package.ps1` and `scripts/smoke-core.ps1`, updated release documents and a qualified hash.
 3. `scripts/package.ps1` names the files of the Core package. This document is not in that list yet.
 
