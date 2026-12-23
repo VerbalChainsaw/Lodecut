@@ -40,6 +40,14 @@ type savedIndex struct {
 	// Two folders or sessions can print exactly the same.
 	Outputs map[string][]savedOutput `json:"origins"`
 	Runs    map[string]savedRun      `json:"runs"` // announced by a hook, printed by another process
+	// What the model has on screen: by command, forgotten when it is compacted.
+	Shown map[string]savedShow `json:"shown,omitempty"`
+}
+
+type savedShow struct {
+	Session string `json:"session"`
+	ID      string `json:"id"`
+	Time    int64  `json:"time"`
 }
 
 type savedRun struct {
@@ -52,6 +60,7 @@ const (
 	savedIndexName  = "saved-outputs-v1.json"
 	savedIndexBytes = 512 * 1024
 	savedRunsMax    = 64
+	savedShowsMax   = 200
 	savedCommandMax = 160
 	savedFolderMax  = 60
 	savedOriginsMax = 4
@@ -139,6 +148,9 @@ func readSaved(dir string) savedIndex {
 	if index.Runs == nil {
 		index.Runs = map[string]savedRun{}
 	}
+	if index.Shown == nil {
+		index.Shown = map[string]savedShow{}
+	}
 	return index
 }
 
@@ -160,6 +172,15 @@ func editSaved(dir string, edit func(savedIndex)) {
 			}
 		}
 		delete(index.Runs, oldest)
+	}
+	for len(index.Shown) > savedShowsMax {
+		oldest := ""
+		for key, show := range index.Shown {
+			if oldest == "" || show.Time < index.Shown[oldest].Time {
+				oldest = key
+			}
+		}
+		delete(index.Shown, oldest)
 	}
 	data, err := json.Marshal(index)
 	path := filepath.Join(dir, savedIndexName)
@@ -499,9 +520,61 @@ func savedReminder(session string) string {
 }
 
 func remindSaved(session string, out io.Writer) {
+	forgetShown(session)
 	if text := savedReminder(session); text != "" {
 		encoder := json.NewEncoder(out)
 		encoder.SetEscapeHTML(false)
 		_ = encoder.Encode(map[string]any{"hookSpecificOutput": map[string]string{"hookEventName": "SessionStart", "additionalContext": text}})
 	}
+}
+
+const (
+	shownMinimum = 1200
+	shownFor     = 30 * time.Minute
+)
+
+// Whether the model already has exactly this output of this command on
+// screen. The answer is given once: whoever asks again right after being told
+// so wants to see it, and gets it.
+func alreadyShown(session, key string, raw []byte) bool {
+	dir, err := entriesDir()
+	if err != nil || len(raw) < shownMinimum || !eligibleNative(raw) {
+		return false
+	}
+	id, now, same := nativeID(raw), time.Now().UnixNano(), false
+	if withRecallLock(dir, func() error {
+		editSaved(dir, func(index savedIndex) {
+			before, found := index.Shown[key]
+			same = found && before.ID == id && now >= before.Time && now-before.Time < int64(shownFor)
+			if same {
+				delete(index.Shown, key)
+			} else {
+				index.Shown[key] = savedShow{sessionHash(session), id, now}
+			}
+		})
+		return nil
+	}) != nil {
+		return false
+	}
+	return same
+}
+
+func forgetShown(session string) {
+	if session == "" || recallDisabled() {
+		return
+	}
+	dir, err := entriesDir()
+	if err != nil {
+		return
+	}
+	_ = withRecallLock(dir, func() error {
+		editSaved(dir, func(index savedIndex) {
+			for key, show := range index.Shown {
+				if show.Session == sessionHash(session) {
+					delete(index.Shown, key)
+				}
+			}
+		})
+		return nil
+	})
 }

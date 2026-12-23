@@ -96,7 +96,8 @@ func claudeCommand(tool, command string) string {
 	return ""
 }
 
-func claudeView(command, key, passKey string, raw []byte) (view, notice []byte) {
+// code is the exit status of a run that has ended, 0 in Claude Code's case.
+func claudeView(command, key, passKey string, raw []byte, code int) []byte {
 	switch {
 	case !strings.HasPrefix(command, "git ") && !searchCommand(command):
 		base := rerunLoad(key, passKey)
@@ -104,25 +105,23 @@ func claudeView(command, key, passKey string, raw []byte) (view, notice []byte) 
 		stream := newRerunStream(&out, base.last, base.pass)
 		stream.diagnostics = !testCommand(command)
 		_, _ = stream.Write(raw)
-		stream.finish(0, base)
-		id := rerunRemember(key, passKey, base.found, raw, 0, !stream.gaveBack)
+		stream.finish(code, base)
+		rerunRemember(key, passKey, base.found, raw, code, !stream.gaveBack)
 		if bytes.Contains(out.Bytes(), []byte("[full output: ")) {
-			return out.Bytes(), nil
+			return out.Bytes()
 		}
 		// Nothing was hidden. A first run can still have repeats to fold.
 		if folded := compactGuarded(raw, 0, isDocument); len(folded) < len(raw) {
-			return folded, nil
+			return folded
 		}
-		return raw, rerunNotice(nil, id)
+		return raw
 	case strings.HasPrefix(command, "git "):
 		if !eligibleNative(raw) || hasFoldMarkers(raw) {
-			return raw, nil
+			return raw
 		}
-		return publishIfUseful(raw, 0, gitLogView(raw)), nil
-	case searchCommand(command):
-		return compactSearch(raw, 0), nil
+		return publishIfUseful(raw, 0, gitLogView(raw))
 	}
-	return compactLive(raw, 0), nil
+	return compactSearch(raw, 0)
 }
 
 func handleClaudeHook(in io.Reader, out io.Writer) {
@@ -135,7 +134,7 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 	switch {
 	case event.Event == "SessionStart" && event.Source == "compact":
 		remindSaved(event.Session, out)
-	case event.Event == "PreToolUse" && shell:
+	case event.Event == "PreToolUse" && shell && !otherAgent(data):
 		if command := claudePiped(event); command != "" {
 			// Every other field of the call stays. Without a decision here,
 			// Claude Code decides on the new text as it does on any command.
@@ -157,6 +156,50 @@ func claudeAnswer(out io.Writer, reply map[string]any) {
 	encoder := json.NewEncoder(out)
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(map[string]any{"hookSpecificOutput": reply})
+}
+
+// Any other command: JSON, search results, logs and exact repeats.
+func claudeEveryday(event claudeEventInput, response map[string]json.RawMessage, raw []byte, out io.Writer) {
+	command := event.command()
+	key, err := claudeKey(event.Session, event.Tool, event.Cwd, command)
+	if err != nil {
+		return
+	}
+	session := event.Session
+	if event.Agent != "" {
+		session = "" // a subagent does not see what the others saw
+	}
+	recallProgram = claudeRecallProgram(event.Tool)
+	producing = labelFor(event.Session, event.Tool, event.Cwd, command)
+	if view := everyday(session, key, command, raw); !bytes.Equal(view, raw) {
+		response["stdout"], _ = json.Marshal(string(view))
+		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
+		pruneRecall()
+	}
+}
+
+func claudeOversized(event claudeEventInput, response map[string]json.RawMessage, out io.Writer) {
+	var path string
+	if json.Unmarshal(response["persistedOutputPath"], &path) != nil || !filepath.IsAbs(path) {
+		return
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > filterLimit {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	recallProgram = claudeRecallProgram(event.Tool)
+	producing = labelFor(event.Session, event.Tool, event.Cwd, event.command())
+	if view := oversized(event.command(), raw); view != nil {
+		response["stdout"], _ = json.Marshal(string(view))
+		delete(response, "persistedOutputPath")
+		delete(response, "persistedOutputSize")
+		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
+		pruneRecall()
+	}
 }
 
 func claudeFinished(event claudeEventInput, out io.Writer) {
@@ -182,13 +225,18 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 		claudeEnded(piped[1], piped[2], 0) // already shortened
 		return
 	}
+	if stderr != "" || !filepath.IsAbs(event.Cwd) {
+		return
+	}
 	// A result over Claude Code's own limit reaches the hook cut short, and
 	// Claude gets a short preview and a file instead of the text.
-	if stderr != "" || set("persistedOutputPath") {
+	if set("persistedOutputPath") {
+		claudeOversized(event, response, out)
 		return
 	}
 	command := claudeCommand(event.Tool, event.command())
-	if command == "" || !filepath.IsAbs(event.Cwd) {
+	if command == "" {
+		claudeEveryday(event, response, []byte(stdout), out)
 		return
 	}
 	// Only the very same command in the same folder and session is compared.
@@ -204,17 +252,9 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 	recallProgram = claudeRecallProgram(event.Tool)
 	producing = labelFor(event.Session, event.Tool, folder, command)
 	raw := []byte(stdout)
-	view, notice := claudeView(command, last, pass, raw)
-	reply := map[string]any{"hookEventName": "PostToolUse"}
-	if !bytes.Equal(view, raw) {
+	if view := claudeView(command, last, pass, raw, 0); !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
-		reply["updatedToolOutput"] = response
+		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
 		pruneRecall()
-	}
-	if len(notice) > 0 {
-		reply["additionalContext"] = strings.TrimSpace(string(notice))
-	}
-	if len(reply) > 1 {
-		claudeAnswer(out, reply)
 	}
 }

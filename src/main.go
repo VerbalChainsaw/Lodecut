@@ -40,14 +40,17 @@ func handleHook(in io.Reader, out io.Writer) {
 	if os.Getenv("CODEX_RTK_DISABLE") == "1" {
 		return
 	}
-	data, err := io.ReadAll(io.LimitReader(in, 65537))
-	if err != nil || len(data) > 65536 || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil {
+	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
+	if err != nil || len(data) > 2*filterLimit || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil {
 		return
 	}
 	if e.Event == "SessionStart" && e.Source == "compact" {
 		remindSaved(e.Session, out)
 	}
-	if e.Event != "PreToolUse" || e.Tool != "Bash" {
+	if e.Event == "PostToolUse" {
+		codexFinished(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), out)
+	}
+	if e.Event != "PreToolUse" || e.Tool != "Bash" || len(data) > 65536 {
 		return
 	}
 	cmd := rewrite(e.Input.Command, e.Session)
@@ -81,6 +84,12 @@ func run(args []string) int {
 			return 2
 		}
 		handleClaudeHook(os.Stdin, os.Stdout)
+		return 0
+	case "agent-hook":
+		if len(args) != 2 {
+			return 2
+		}
+		handleAgentHook(args[1], os.Stdin, os.Stdout)
 		return 0
 	case "claude-view":
 		return runClaudeView(args[1:], os.Stdin, os.Stdout)

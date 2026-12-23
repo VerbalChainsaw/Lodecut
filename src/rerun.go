@@ -856,19 +856,6 @@ func rerunRemember(key, passKey string, known bool, raw []byte, code int, comple
 // accepts and which saves tokens on every run.
 func shortHint(id string) string { return recoveryHint(id[:12]) }
 
-// Say so whenever output is kept and the view does not already say it. The
-// complete output is right above, so a recall command would only cost tokens.
-func rerunNotice(raw []byte, id string) []byte {
-	if id == "" {
-		return nil
-	}
-	notice := "[RTK rerun: output kept for comparison]\n"
-	if !bytes.HasSuffix(raw, []byte("\n")) {
-		notice = "\n" + notice
-	}
-	return []byte(notice)
-}
-
 // Keep a bounded copy of a first run while it is presented as usual.
 type rerunTap struct {
 	mu     sync.Mutex
@@ -886,34 +873,6 @@ func (t *rerunTap) Write(data []byte) (int, error) {
 		t.raw = append(t.raw, data...)
 	}
 	return len(data), nil
-}
-
-// Notices whether a view already carries a recall command.
-type hintWatch struct {
-	io.Writer
-	mu  sync.Mutex
-	ids map[string]bool
-}
-
-var shownRecall = regexp.MustCompile(`\[full output: [^\n]* recall ([0-9a-f]{12,32}) --full\]`)
-
-func (h *hintWatch) Write(data []byte) (int, error) {
-	h.mu.Lock()
-	for _, match := range shownRecall.FindAllSubmatch(data, -1) {
-		h.ids[string(match[1][:12])] = true
-	}
-	h.mu.Unlock()
-	return h.Writer.Write(data)
-}
-
-// notice tells about a stored copy unless a view already named that copy.
-func (h *hintWatch) notice(raw []byte, id string) {
-	h.mu.Lock()
-	shown := id == "" || h.ids[id[:12]]
-	h.mu.Unlock()
-	if !shown {
-		_, _ = h.Writer.Write(rerunNotice(raw, id))
-	}
 }
 
 func isConsole(w io.Writer) bool {
@@ -946,16 +905,14 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 	base := rerunLoad(key, passKey)
 	// Nothing recorded, or too little to be worth comparing.
 	if !newRerunStream(io.Discard, base.last, base.pass).compare {
-		watch := &hintWatch{Writer: stdout, ids: map[string]bool{}}
 		tap := &rerunTap{}
-		code := runTerminalTapped(mode, "Rerun", receipt, argv, stdin, watch, stderr, tap)
-		watch.notice(tap.raw, rerunRemember(key, passKey, base.found, tap.raw, code, tap.exited && !tap.over))
+		code := runTerminalTapped(mode, "Rerun", receipt, argv, stdin, stdout, stderr, tap)
+		rerunRemember(key, passKey, base.found, tap.raw, code, tap.exited && !tap.over)
 		return code
 	}
 	measure := receipt != "" && !hookObservationDisabled()
 	view, viewOut := countObserved(stdout, measure)
-	watch := &hintWatch{Writer: view, ids: map[string]bool{}}
-	out := newRerunStream(watch, base.last, base.pass)
+	out := newRerunStream(view, base.last, base.pass)
 	out.diagnostics = strings.HasPrefix(scope, rerunCheck)
 	feed := newPump(out)
 	child, rawOut := countObserved(feed, measure)
@@ -988,10 +945,10 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 	exited := producerErr == nil || errors.As(producerErr, &exit)
 	out.finish(code, base)
 	if leftRunning {
-		_, _ = io.WriteString(watch, childWaitNotice)
+		_, _ = io.WriteString(view, childWaitNotice)
 	}
 	complete := exited && out.err == nil
-	watch.notice(out.raw, rerunRemember(key, passKey, true, out.raw, code, exited && !out.gaveBack))
+	rerunRemember(key, passKey, true, out.raw, code, exited && !out.gaveBack)
 	observeCompletion(receipt, "Rerun", code, rawOut.bytes(), 0, viewOut.bytes(), 0, complete && completeCounts(rawOut, viewOut))
 	if producerErr == nil && !complete {
 		return 1

@@ -54,7 +54,7 @@ A bare test, build, lint or type-check command is compared with earlier runs of 
 - Tests that passed last time and neither pass nor fail now are listed.
 - If the full output cannot be stored, or looks sensitive, the hidden lines are printed instead.
 
-A result that is kept for comparison without being shortened ends with `[RTK rerun: output kept for comparison]`. Results under about 200 tokens are not kept. `# raw` bypasses one command and keeps nothing.
+A complete copy of each result is kept for this. `recall --all` lists the copies. Results under about 200 tokens are not kept. `# raw` bypasses one command and keeps nothing.
 
 Commands that run some of the tests are covered too, for example `npm test -- src/cart.test.ts`, `npm run test:unit`, `npx jest src/cart.test.ts -t 'adds tax'`, `go test ./src -run TestLogin`, `pytest tests/test_cart.py::test_total`, `cargo test cart::adds_tax` and `dotnet test --filter 'Name~Cart'`. Every command is compared only with earlier runs of exactly the same command. An option that is not on the list in `src/targeted.go` leaves the command alone. Commands that mention words such as auth, token or json are skipped, as before.
 

@@ -97,6 +97,7 @@ type claudeEventInput struct {
 	Session  string                     `json:"session_id"`
 	Cwd      string                     `json:"cwd"`
 	ToolUse  string                     `json:"tool_use_id"`
+	Agent    string                     `json:"agent_id"`
 	Source   string                     `json:"source"`
 	Mode     string                     `json:"permission_mode"`
 	Input    map[string]json.RawMessage `json:"tool_input"`
@@ -285,14 +286,12 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 	base.exit = max(base.exit, exitUnknown)
 	stream := newRerunStream(stdout, base.last, base.pass)
 	stream.diagnostics = producing.Command != "" && !testCommand(producing.Command)
-	watch := &hintWatch{Writer: stdout, ids: map[string]bool{}}
-	stream.out = watch
 	remember := func(raw []byte, complete bool) {
 		code := source.code
 		if code == exitUnknown {
 			code = claudePending(run)
 		}
-		watch.notice(raw, rerunRemember(last, pass, base.found, raw, code, complete))
+		rerunRemember(last, pass, base.found, raw, code, complete)
 	}
 	idle := newClaudeIdle(func() {
 		claudeHeld(key)
@@ -304,7 +303,7 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 	input := io.TeeReader(source, idle)
 	if !stream.compare {
 		tap := &rerunTap{}
-		err := filterHeld(io.TeeReader(input, tap), watch, "--terminal-tests", func() bool { return source.code == 0 }, 500*time.Millisecond, time.Second)
+		err := filterHeld(io.TeeReader(input, tap), stdout, "--terminal-tests", func() bool { return source.code == 0 }, 500*time.Millisecond, time.Second)
 		if !stopped.Load() {
 			remember(tap.raw, !tap.over && err == nil)
 			return 0
