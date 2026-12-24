@@ -61,3 +61,7 @@ python scripts/usage-monitor/hook_observations_test.py
 ~~~
 
 The focused tests cover forked session identity, native/legacy original checks, gaps and recovery cost, incremental deduplication, atomic cursors, partial records, and metadata-only persistence. Scheduled-task success and fresh persisted Codex validation are checked separately.
+
+## Live savings display (Windows)
+
+Run `powershell.exe -NoProfile -STA -File scripts/usage-monitor/live-savings.ps1` for an on-demand local dashboard; close the window to stop polling. It uses the already-installed `lodecut savings` command every five seconds (or `-RefreshSeconds N`), with no provider calls, watcher service, profile edits or restart. `-Binary` selects an existing executable; `-Snapshot` prints the same validated current measurements as JSON without a window. The display is the adapter's rolling 30 UTC-day window, not session lifetime, and includes retrieval cost and measured/raw/unknown counts per AI client. A zero with measured unchanged receipts is real zero for those receipts, not proof that all host output was measured. Unknown coverage is separate; approximate tokens are bytes/4, not model usage or money. The standalone dashboard is independent of the older optional scheduled transcript observer. An unrecognized or unavailable native report displays an explicit stale/unavailable message instead of zeroing the counters.

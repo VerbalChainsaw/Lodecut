@@ -52,6 +52,9 @@ func TestHookObservationDecisionAndCompletion(t *testing.T) {
 	// No path is accessed by classification. Keep this ordinary-work
 	// example independent of the test runner's possibly audit-scoped TEMP.
 	cwd := `C:\projects\never-save-this-project`
+	if !filepath.IsAbs(cwd) {
+		cwd = "/projects/never-save-this-project"
+	}
 	cmd := "python -B -m unittest -v never-save-this-argument"
 	rewritten := "& 'private-adapter-path\\auto.ps1' -Structured Stderr -Command { " + cmd + " }"
 	id := observeHook(observationTestSession, "never-save-this-turn", "never-save-this-use", cwd, cmd, rewritten)

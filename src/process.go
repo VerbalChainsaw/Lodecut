@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -118,20 +119,27 @@ func startedBy(rows []processRow, own int) int {
 func keepReading(input any) {
 	file, ok := input.(*os.File)
 	program, err := os.Executable()
-	if !ok || err != nil || strings.Contains(filepath.Base(program), ".test") { // a test binary has no "drain"
+	if !ok || err != nil || strings.Contains(filepath.Base(program), ".test") {
 		return
 	}
 	cmd := exec.Command(program, "drain")
 	cmd.Stdin = file
 	hideWindow(cmd)
-	if cmd.Start() == nil {
-		_ = cmd.Process.Release()
+	if err := cmd.Start(); err != nil {
+		recordDrainEvent(portableIdentity("standalone", "", ""), "launch_failed")
+		_, _ = io.WriteString(os.Stderr, "[Lodecut: could not start output drain; redirect long-running helper output to a file.]\n")
+		return
 	}
+	// The drain has its own finite deadline and no inherited stdout/stderr.
+	// Wait while this parent is still alive to reap a quickly completed helper.
+	go func() { _ = cmd.Wait() }()
 }
 
 // watchPipe calls ended once when the command is gone but its pipe is not.
 func watchPipe(first time.Duration, gone func() (bool, bool), ended func()) (stop func()) {
 	done := make(chan struct{})
+	var lock sync.Mutex
+	cancelled := false
 	go func() {
 		wait, seen := first, 0
 		for {
@@ -150,17 +158,24 @@ func watchPipe(first time.Duration, gone func() (bool, bool), ended func()) (sto
 			}
 			// Ask twice: the shell may only just be starting the command.
 			if seen++; seen == 2 {
-				select {
-				case <-done:
-				default:
+				lock.Lock()
+				if !cancelled {
 					ended()
 				}
+				lock.Unlock()
 				return
 			}
 			wait = first / 4
 		}
 	}()
-	return func() { close(done) }
+	return func() {
+		lock.Lock()
+		defer lock.Unlock()
+		if !cancelled {
+			cancelled = true
+			close(done)
+		}
+	}
 }
 
 // runChild is cmd.Run, except that a helper which the command left running

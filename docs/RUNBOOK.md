@@ -45,3 +45,11 @@ A missing or duplicate owned hook, missing config with a remaining install recei
 ## Troubleshooting
 
 Re-run the matching package installer for upgrades or remove it via the host-specific uninstall command in [installation](INSTALLATION.md). Keep the install manifest for troubleshooting conflicts. If a result has no recall reference, use the original command or its saved output; unsupported and small output may be raw. For developer operations, see [development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md).
+
+## Local Claude display and compression successor
+
+In the Windows Claude profile: `& "$HOME\.claude\lodecut-output\lodecut.exe" display status`; use `display on`, `display all` or `display off` as desired. Default is off for other profiles. Notices are emitted only via the documented synchronous hook user-facing message; do not send a model prompt to collect metrics. For an aggregate window run scripts/usage-monitor/live-savings.ps1. Exact public v1.6.0 installer can roll back the executable using `setup install claude` without deleting recall data; the new marker can be disabled before rollback, and the older runtime ignores it. No third-party app binaries, auth, billing or permission settings are modified. See [compound evidence](evidence/claude-compound-results.md).
+
+## Images
+
+Visual optimization is opt-in: [lodecut-vision](../skills/lodecut-vision/SKILL.md) teaches overview then exact detail. Do not globally resize screenshots or deduplicate visually different scenes. Native `vision` utility is standalone and leaves source files unchanged.

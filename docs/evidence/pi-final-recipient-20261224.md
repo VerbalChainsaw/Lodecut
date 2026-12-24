@@ -1,0 +1,37 @@
+# Native Pi final-recipient data crosswalk
+
+Base `3169a8ce0411c6578d01a27854e02cb42b7a0cd0`, implementation `8ee955ae5c0368f65407992dcfbc3a5a4e54df44` (integrated dev.5). Director requested continued hardening/data crosswalk. This isolated branch changes Pi accounting and final native footer timing only; no profile, installed executable, public release, paid model/API/CI or provider service changed.
+
+## Reproduced root cause
+
+On exact installed dev.5 Windows binary SHA-256 `970959eb54fb09fc90de95874c960e0f6f916a07c453eab2325b9774f0da8012`, actual Pi loader and native Bash producer returned 11,950 B. Actual native ExtensionRunner chain produced Lodecut candidate 7,961 B, then an inert downstream test extension restored the original 11,950 B byte-for-byte. The Lodecut footer claimed 3,989 B saved; app-filtered aggregate recorded 11,950 -> 7,961, net +3,989. The older manual proof called Lodecut's handler directly and never exercised later handlers. All state was disposable.
+
+Installed Pi 1.10 SDK source: `dist/core/extensions/runner.js:915-958` applies all tool_result handlers in sequence; native `pi-agent-core/dist/agent-loop.js:598-668` applies the after-tool chain, then emits tool_execution_end with finalized.result, and builds the next toolResult message from that same result. `dist/core/agent-session.js:1049` forwards the native final event. The native end interface carries the result, call ID, name and error flag. No need to guess or add a daemon.
+
+## Repair and invariant
+
+Current Pi extension sends a view request only to obtain an exact recoverable candidate. No receipt/HUD until native tool_execution_end. At most 128 pending call records contain bounded command metadata, raw byte count and SHA-256 of the adapter input/candidate (text and matching optional structured copy, not another copy of output). Stable session + tool call identity follows through the final request. Equal final original = zero savings; equal candidate = measured; other changed, clipped, error or ambiguous result = unmeasured. Lost/evicted pending metadata earns no credit. Finish uses local receipt and existing user-only footer. OMP and older direct hook protocol remain unchanged. Retained originals remain recoverable. A previous extension can already have changed producer text before it reaches Lodecut; this is a comparison against adapter input, not universal producer/canonical bytes or provider billing. Unsupported direct mutation by an end-listener is outside the ordinary native tool_result replacement contract. Future quota/host rendering/model limits are not claimed.
+
+## Native evidence
+
+Enhanced the existing manual [Pi native probe](../../scripts/verify-pi-footer.mjs) rather than adding an unrelated suite. The probe mounts the actual native profile in temp, uses native core runToolCall plus ExtensionRunner's actual tool_result chain and emits its exact returned finalized result through native ExtensionRunner's end dispatch. Actual native InteractiveMode status method/FooterDataProvider, real shell and existing native recall; no model, visible UI or live user session. It asserts that neither total nor footer changes before the native end; verifies final chain restore and downstream mutation, exact full recall, all/off/on, no-UI and no notice in tool result. Explicit --host pi recall charges actual retrieval bytes and arguments.
+
+| Observation | Windows x64 | Native WSL Linux x64 |
+|---|---:|---:|
+| Actual original / compressed final | 11,950 / 7,961 B | 11,950 / 7,954 B |
+| Actual restored final | 11,950 B, unchanged 0 saved | 11,950 B, unchanged 0 saved |
+| Downstream altered final | unmeasured | unmeasured |
+| Full recall | 11,950 B exact | 11,950 B exact |
+| 3 changed / 1 raw / 2 unknown measured total | 47,800 -> 35,833 B | 47,800 -> 35,812 B |
+| Full retrieval including args | 12,018 B | 12,014 B |
+| Signed net after all observed retrieval | -51 B | -26 B |
+
+Windows focused `go test ./src -run "TestAgentMissingFinalLFExactRecovery|TestPi|TestDisplay" -count=1` passed (2.255s). Actual test-built runtime SHA-256: Windows `de2af7db89f0be5eed3d57f7740335630d921bb4b54a81d19df43af5c7739e2d`; Linux `c76c1b085743935287a20f009daba484b87effff63f043dfe76e24e1360636fc`. Go build used `-buildvcs=false -trimpath`; Linux crosscompiled Windows then executed actual native WSL with a native Pi PATH (non-native PATH refused correctly). Actual native package root and proof are local prerequisites. The candidate is not installed. Resume integration after reviewing only this branch, rebuild normal managed package, verify selected native Pi profiles and unchanged DSH/Codex/Claude paths; do not invoke paid providers or publish.
+
+## Exact generated adapter upgrade and corrected proof isolation
+
+Integration exposed a real installer migration gap: dev.5's generated Pi extension was refused by the new template as belonging to something else. The existing `agentTarget.edit` ownership matcher already accepts an exact prior template (including LF/CRLF normalization). Embedded the exact historical `3169a8c:src/pi_extension.ts` as `src/pi_extension_dev5.ts.txt`, rendered through the same stable executable and host values for both Pi and OMP. An arbitrary user edit still refuses plan and install; no marker-only adoption, new gate, or manual edit to real configuration.
+
+Also found the original native footer probe isolated the Pi profile and recall state but neglected the native user home used by the shared optional-adapter runtime installer. Its cleanup removed the actual shared optional runtime on Windows and WSL while leaving the actual Pi extension unchanged. Integration owner restored exact dev.5 runtime and receipt through ordinary setup; no profile edit needed. Corrected probe now sets disposable HOME, USERPROFILE, APPDATA, LOCALAPPDATA before loading the SDK, and explicitly asserts that os.homedir and the installed runtime path resolve within that disposable home. This supersedes the prior probe's isolation claim; do not reuse its isolation assumptions. No new live modifications during the corrected qualification.
+
+[Exact migration probe](../../scripts/verify-pi-migration.py) ran the actual old binaries against disposable native homes on Windows and WSL. Both Pi/OMP were installed by dev.5; adding a user edit preserved and refused both plan and install; restoring the exact file and converting the other to the alternate newline form passed plan without changes; actual upgrade installed the exact new binary and generated extensions, repeated setup was stable, removal was clean. Windows baseline `970959eb54fb09fc90de95874c960e0f6f916a07c453eab2325b9774f0da8012`, candidate `1a0eee0867539e92079969521aa19ba9213287494eecb33b8f679702a730f36c`; Linux baseline `e0b0bc8ef6db5143460211f4c120ae380f76f451441d192526beb47854a0cd8e`, candidate `3d53b96fe366a10960c9ab3b56ebfdf99b3c142591778bbfaf2317ea253f21a3`. Corrected WSL native chain under disposable home: 11,950 -> 7,977 B (path-dependent view length), restore = 11,950 exact unchanged, alteration unmeasured, full recall exact, actual signed net -95 B after 12,014 B retrieval. Actual real native shared runtime hashes remained dev.5 and actual generated Pi extensions match the exact old template: Windows extension SHA-256 `a289d21c9be224db9bd7e80385a0c9271eec5b47f166bf23e59f5ceb0676b13b`, Linux `5cd7681c08a43024aeb0471fd66a127aba4f44d57f734f70eafbfd8f7701933e`. Root owns subsequent actual profile upgrade.

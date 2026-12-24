@@ -58,7 +58,7 @@ func TestScanReminderForCmd(t *testing.T) {
 	if err := publishNative(raw, nativeID(raw)); err != nil {
 		t.Fatal(err)
 	}
-	if note := savedReminder("q"); !strings.Contains(note, `lodecut.exe" recall ID`) {
+	if note := savedReminder("q"); !strings.Contains(note, programName()+`" recall ID`) {
 		t.Fatal(note)
 	}
 }

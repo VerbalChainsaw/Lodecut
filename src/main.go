@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -41,15 +40,19 @@ func handleHook(in io.Reader, out io.Writer) {
 	if os.Getenv("LODECUT_DISABLE") == "1" {
 		return
 	}
-	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
-	if err != nil || len(data) > 2*filterLimit || json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &e) != nil {
+	data := boundedHookInput(in, "codex")
+	if data == nil {
+		return
+	}
+	if json.Unmarshal(data, &e) != nil {
+		recordHookDiagnostic("codex", "hook_input_invalid")
 		return
 	}
 	if e.Event == "SessionStart" && e.Source == "compact" {
 		remindSaved(e.Session, out)
 	}
 	if e.Event == "PostToolUse" {
-		codexFinished(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), out)
+		codexFinished(data, out)
 	}
 	if e.Event != "PreToolUse" || e.Tool != "Bash" || len(data) > 65536 {
 		return
@@ -76,11 +79,13 @@ func handleHook(in io.Reader, out io.Writer) {
 			cmd = prefix + " -ReceiptId " + quote(receipt) + " -Command {" + body
 		}
 	}
-	json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
+	if err := json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
 		// Codex requires allow to carry updatedInput in PreToolUse. This is
 		// not a PermissionRequest decision; Codex still authorizes the rewritten call.
 		"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": map[string]string{"command": cmd},
-	}})
+	}}); err != nil {
+		recordHookDiagnostic("codex", "hook_reply_failed")
+	}
 }
 
 func run(args []string) int {
@@ -108,12 +113,17 @@ func run(args []string) int {
 		return 0
 	case "setup":
 		return setupCommand(args[1:], os.Stdout, os.Stderr)
+	case "vision":
+		return runVision(args[1:], os.Stdout, os.Stderr)
+	case "display":
+		return runDisplay(args[1:], os.Stdout, os.Stderr)
 	case "savings":
 		return runSavings(args[1:], os.Stdout, os.Stderr)
 	case "doctor":
 		return runDoctor(args[1:], os.Stdout, os.Stderr)
 	case "agent-hook":
-		if len(args) != 2 {
+		if len(args) != 2 || (agentTargets[args[1]] == nil && args[1] != "dsh") {
+			fmt.Fprintln(os.Stderr, "Unsupported or missing Lodecut host; run setup hosts for native support and limits.")
 			return 2
 		}
 		handleAgentHook(args[1], os.Stdin, os.Stdout)
@@ -125,8 +135,7 @@ func run(args []string) int {
 		}
 		return agentSetup(args[2], args[1] == "install", os.Stdout, os.Stderr)
 	case "drain":
-		_, _ = io.Copy(io.Discard, os.Stdin)
-		return 0
+		return runDrain(os.Stdin)
 	case "claude-view":
 		return runClaudeView(args[1:], os.Stdin, os.Stdout)
 	case "codex":
@@ -204,7 +213,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("Lodecut 1.6.0")
+		fmt.Println("Lodecut 1.6.1-dev.9")
 		return 0
 	case "adopt":
 		// The Codex installer asks for this after it replaced RTK-Codex.
@@ -266,7 +275,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use setup [plan|install|remove], doctor, savings, filter, run <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use setup [hosts|plan|install|remove|dsh prepare], doctor, savings [--app NAME] [--project], display on|all|off|status, vision info|preview|crop, filter, run <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

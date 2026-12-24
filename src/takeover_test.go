@@ -52,7 +52,7 @@ func TestSetupReplacesRTKForClaude(t *testing.T) {
 		t.Fatalf("%q %v", message, err)
 	}
 	text := readText(settings)
-	if strings.Contains(text, "rtk") || strings.Count(text, `"claude-hook"`) != len(claudeEvents) || strings.Count(text, "set -o pipefail") != 0 ||
+	if strings.Contains(text, "rtk") || strings.Count(text, `"claude-hook"`) != len(claudeEvents) || strings.Count(text, "set -o pipefail") != 1 ||
 		!strings.Contains(text, "theirs") || !strings.Contains(text, "Bash(git status)") || !strings.Contains(text, `"model": "opus"`) {
 		t.Fatalf("settings after the upgrade:\n%s", text)
 	}
@@ -80,6 +80,8 @@ func TestSetupReplacesRTKForClaude(t *testing.T) {
 }
 
 func TestSetupReplacesRTKForAgents(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("LODECUT_STATE_DIR", "")
 	t.Setenv("COPILOT_HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")

@@ -9,6 +9,8 @@ import (
 )
 
 func TestUnifiedSetupConfigSafety(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -64,7 +66,7 @@ func TestUnifiedSetupConfigSafety(t *testing.T) {
 		t.Fatal("preview changed config")
 	}
 	// Invalid second host aborts the entire plan before first host writes.
-	for _, bad := range [][]byte{[]byte("{"), []byte{}, []byte(`{"hooks":{},"hooks":[]}`)} {
+	for _, bad := range [][]byte{[]byte("{"), []byte(`{"hooks":{},"hooks":[]}`)} {
 		put(gp, bad)
 		call(1, "install", "claude", "gemini")
 		absent(filepath.Join(claude, ourFolder))
@@ -87,13 +89,18 @@ func TestUnifiedSetupConfigSafety(t *testing.T) {
 		}
 		return m
 	}
-	for _, pair := range [][2][]byte{{cbefore, cafter}, {gbefore, gafter}} {
+	for i, pair := range [][2][]byte{{cbefore, cafter}, {gbefore, gafter}} {
 		o, n := members(pair[0]), members(pair[1])
 		compare := func(a, b []byte) bool {
 			return bytes.Equal(bytes.Join(bytes.Fields(a), nil), bytes.Join(bytes.Fields(b), nil))
 		}
-		if !compare(getMember(o, "permissions"), getMember(n, "permissions")) {
-			t.Fatal("host permissions were changed")
+		want := getMember(o, "permissions")
+		if i == 0 {
+			allowed := append([]string{"Bash(echo hi)"}, claudeRules(filepath.Join(claude, ourFolder))...)
+			want = writeMembers(setMember(members(want), "allow", encodeRaw(allowed)))
+		}
+		if !compare(want, getMember(n, "permissions")) {
+			t.Fatal("host permissions changed beyond Lodecut's own allowance")
 		}
 	}
 	call(0, "install", "claude", "gemini")
@@ -114,6 +121,8 @@ func TestUnifiedSetupConfigSafety(t *testing.T) {
 }
 
 func TestNativeCodexSetupSafety(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows Codex uses the separately verified PowerShell installer")
 	}

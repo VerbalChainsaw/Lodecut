@@ -406,7 +406,10 @@ func TestFilterShowsHeldOutputWhenQuiet(t *testing.T) {
 		for !strings.HasSuffix(seen, "RUNNING deadlock.test\n") {
 			seen += string(nextWrite(t, out))
 		}
-		if !strings.Contains(seen, "\ncase-{0..49} with its own name\n") || !strings.Contains(seen, "[x100]\n") {
+		// The newest completed verdict stays a literal identity, as required
+		// by factorPasses; the reversible range covers all earlier names.
+		if !strings.Contains(seen, "[50 passing, each as: PASS NAME]\ncase-{0..48} with its own name\ncase-49 with its own name\n") ||
+			!strings.Contains(seen, "[x100]\n") {
 			t.Fatalf("steady=%t, held output shown wrongly:\n%s", steady, seen)
 		}
 		// Had it finished, the original is still recoverable exactly.

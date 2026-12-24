@@ -5,7 +5,7 @@ $root=Split-Path $PSScriptRoot
 $out=if($OutputDir){[IO.Path]::GetFullPath($OutputDir)}else{Join-Path $root outputs/builds}
 [void](New-Item -ItemType Directory -Force $out)
 $edition = if ($IncludeEngine) {'full'} else {'core'}
-$zip=Join-Path $out "Lodecut-v1.6.0-$edition-win-x64.zip"
+$zip=Join-Path $out "Lodecut-v1.6.1-dev.9-$edition-win-x64.zip"
 if ($IncludeEngine) {
     # Locally-built Full follows the source tree so new native and accounting
     # modules are never omitted. Public downloads use the independent Core.
@@ -24,7 +24,7 @@ if ($IncludeEngine) {
 
 if ($IncludeEngine -and (Get-FileHash "$root/src/rtk.exe").Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Run prepare.ps1 for the pinned engine.' }
 foreach ($name in $names) { if (!(Test-Path -LiteralPath "$root/$name" -PathType Leaf)) {throw "Missing $name"} }
-if ((& "$root/src/lodecut.exe" version) -ne 'Lodecut 1.6.0') {throw 'Run build.ps1 before packaging'}
+if ((& "$root/src/lodecut.exe" version) -ne 'Lodecut 1.6.1-dev.9') {throw 'Run build.ps1 before packaging'}
 if ((Get-FileHash -LiteralPath "$root/src/lodecut.exe").Hash -ne $ExpectedBinarySha256) { throw 'Release executable does not match the qualified digest.' }
 $staged = "$zip.new-$([guid]::NewGuid().ToString('N'))"
 try {

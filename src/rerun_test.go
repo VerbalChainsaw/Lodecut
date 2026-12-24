@@ -936,6 +936,7 @@ func TestSlowTapTestKeepsItsOwnTime(t *testing.T) {
 // The comparison must not make a long run wait: it once took a second for
 // every 6,000 lines.
 func TestLongRerunIsQuick(t *testing.T) {
+	snapshotTestEnv(t) // keep retention on a native, isolated state directory
 	var raw bytes.Buffer
 	for i := 0; i < 60_000; i++ {
 		fmt.Fprintf(&raw, "ok %d - test number %d does thing %d\n", i+1, i, i*7919%1000)

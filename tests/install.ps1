@@ -192,7 +192,49 @@ try {
     foreach ($name in $restored.files.Keys) {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $lockedSkill $name)).Hash -eq $restored.files[$name]) "Uninstall restored $name."
     }
+    # An external editor can race even the last hash check before Replace.
+    # Drive that exact handoff with a disposable debugger action; the real
+    # filesystem Replace, locked deletion, rollback and retry still run.
+    $newerHooks = '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo external"}]}]}}'
+    function Test-AtomicHookRace([string]$Path,[string]$ReplaceLine,[scriptblock]$Run) {
+        $hits = @(Select-String -LiteralPath $installer -SimpleMatch $ReplaceLine)
+        Assert-True ($hits.Count -eq 1) 'One exact atomic replacement boundary.'
+        $line = [int]$hits[0].LineNumber
+        $global:LodecutTestRacePath = $Path
+        $global:LodecutTestRaceText = $newerHooks
+        $global:LodecutTestRaceHit = $false
+        $point = Set-PSBreakpoint -Script $installer -Line $line -Action {
+            if (!$global:LodecutTestRaceHit) {
+                [IO.File]::WriteAllText($global:LodecutTestRacePath,$global:LodecutTestRaceText)
+                $global:LodecutTestRaceHit = $true
+            }
+        }
+        try {
+            Expect-Failure $Run 'Racing external hook edit refuses transaction.'
+            Assert-True $global:LodecutTestRaceHit 'External editor ran at the atomic replacement boundary.'
+            Assert-True (([IO.File]::ReadAllText($Path)) -ceq $newerHooks) 'Concurrent active hook edit remains byte-exact.'
+        } finally {
+            Remove-PSBreakpoint -Breakpoint $point
+            Remove-Variable LodecutTestRacePath,LodecutTestRaceText,LodecutTestRaceHit -Scope Global
+        }
+    }
+    $lockedScript = [IO.File]::Open((Join-Path $lockedSkill 'auto.ps1'),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try { Test-AtomicHookRace $lockedHooks '[IO.File]::Replace($restore,$hookPath,$rollbackDisplaced)' { & $installer -CodexHome $lockedHome -Uninstall } }
+    finally { $lockedScript.Dispose() }
+    Assert-True ((Get-FileHash -LiteralPath (Join-Path $lockedHome '.lodecut-backups/hooks.json')).Hash -eq $installedHash) 'Original hook backup remains exact after concurrent rollback.'
+    $restored = Get-Json (Join-Path $lockedSkill '.lodecut-install.json')
+    foreach ($name in $restored.files.Keys) {
+        Assert-True ((Get-FileHash -LiteralPath (Join-Path $lockedSkill $name)).Hash -eq $restored.files[$name]) "Concurrent rollback restored $name."
+    }
     & $installer -CodexHome $lockedHome -Uninstall
+    Assert-True (([IO.File]::ReadAllText($lockedHooks)) -ceq $newerHooks) 'Unlocked retry preserves the external edit.'
+    $raceHome = Join-Path $root 'install race'
+    [IO.Directory]::CreateDirectory($raceHome) | Out-Null
+    $raceHooks = Join-Path $raceHome 'hooks.json'
+    [IO.File]::WriteAllText($raceHooks,'{"hooks":{}}')
+    Test-AtomicHookRace $raceHooks '[IO.File]::Replace($temporary,$hookPath,$displaced)' { & $installer -CodexHome $raceHome }
+    $raceSkill = Join-Path $raceHome 'skills/lodecut-output'
+    Assert-True (@(Get-ChildItem -LiteralPath $raceSkill -Force).Count -eq 0) 'Racing install leaves no partial runtime.'
     # Values of other tools stay as written, and a file with comments is refused.
     $exactHome = Join-Path $root 'exact home'
     [IO.Directory]::CreateDirectory($exactHome) | Out-Null
@@ -207,7 +249,7 @@ try {
     Expect-Failure { & $installer -CodexHome $exactHome } 'A file with comments is refused.'
     Assert-True ((Get-FileHash -LiteralPath $exactHooks).Hash -eq $commented -and !(Test-Path -LiteralPath (Join-Path $exactHome 'skills/lodecut-output/lodecut.exe'))) 'Refusal changes nothing.'
     Expect-Failure { & $installer -CodexHome (Join-Path $root 'percent%home') } 'Unsafe shell expansion path rejected.'
-    Write-Output 'PASS installer: native hook in Codex cmd and PowerShell, Node-free clean install, path validation, locked-file install/upgrade/uninstall rollback, managed v1 migration, idempotency, conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
+    Write-Output 'PASS installer: native hook in Codex cmd and PowerShell, Node-free clean install, path validation, locked-file install/upgrade/uninstall rollback, concurrent external hook edits, managed v1 migration, idempotency, conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
 } finally {
     $resolvedRoot = (Resolve-Path -LiteralPath $root).Path
     $tempParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')

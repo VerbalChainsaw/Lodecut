@@ -329,6 +329,7 @@ $utf8 = [Text.UTF8Encoding]::new($false)
 $rollback = [ordered]@{}
 $written = @{}
 $hookWriteMayHaveCommitted = $false
+$uninstallHookHash = $null
 $changedPaths = [System.Collections.Generic.List[string]]::new()
 $tempFiles = [System.Collections.Generic.List[string]]::new()
 function Save-Original([string]$Path) {
@@ -429,12 +430,17 @@ try {
             if ((Get-Sha256 $displaced) -ne $originalHookHash) {
                 $ours = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($replacement))
                 if ((Test-Path -LiteralPath $hookPath) -and (Get-Sha256 $hookPath) -eq $ours) {
-                    [IO.File]::Replace($displaced,$hookPath,$null)
+                    [IO.File]::Replace($displaced,$hookPath,[NullString]::Value)
                     $hookWriteMayHaveCommitted = $false
                 }
                 throw "hooks.json changed during installation. A displaced edit is preserved at $displaced if not already restored."
             }
             $tempFiles.Add($displaced)
+        }
+        if ($Uninstall) {
+            # A later payload-delete failure must restore these exact hooks,
+            # but only after the original runtime is back in place.
+            $uninstallHookHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($replacement))
         }
     }
     if ($Uninstall) {
@@ -476,6 +482,37 @@ try {
             if ($null -eq $rollback[$file]) { Remove-Installed $file }
             else { Write-Atomic $file $rollback[$file] }
         } catch { Write-Warning "Could not restore $file. $($_.Exception.Message)" }
+    }
+    if ($Uninstall -and $null -ne $uninstallHookHash) {
+        try {
+            # Do not re-enable hooks that could point to a half-restored
+            # runtime. Verify the original bytes of every attempted removal.
+            foreach ($file in $rollback.Keys) {
+                if ($null -eq $rollback[$file]) {
+                    if (Test-Path -LiteralPath $file) { throw "Unexpected file during rollback: $file" }
+                } else {
+                    $expected = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([byte[]]$rollback[$file]))
+                    if (!(Test-Path -LiteralPath $file) -or (Get-Sha256 $file) -ne $expected) { throw "Runtime not restored: $file" }
+                }
+            }
+            if (!(Test-Path -LiteralPath $hookPath) -or (Get-Sha256 $hookPath) -ne $uninstallHookHash) {
+                throw 'hooks.json changed since removal; kept the newer edit.'
+            }
+            $restore = "$hookPath.new-$([guid]::NewGuid().ToString('N'))"
+            $tempFiles.Add($restore)
+            [IO.File]::WriteAllBytes($restore,[byte[]]$originalHooks)
+            $rollbackDisplaced = "$hookPath.lodecut-displaced-$([guid]::NewGuid().ToString('N'))"
+            [IO.File]::Replace($restore,$hookPath,$rollbackDisplaced)
+            # The hash before Replace is not a compare-and-swap. If another
+            # editor raced it, restore that edit if possible or preserve it.
+            if ((Get-Sha256 $rollbackDisplaced) -ne $uninstallHookHash) {
+                if ((Test-Path -LiteralPath $hookPath) -and (Get-Sha256 $hookPath) -eq $originalHookHash) {
+                    [IO.File]::Replace($rollbackDisplaced,$hookPath,[NullString]::Value)
+                }
+                throw "hooks.json changed during rollback; displaced edit preserved at $rollbackDisplaced if not already restored."
+            }
+            $tempFiles.Add($rollbackDisplaced)
+        } catch { Write-Warning "Could not restore the original hooks. The previous configuration is preserved at $backupPath. $($_.Exception.Message)" }
     }
     throw $failure
 } finally {

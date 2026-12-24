@@ -44,8 +44,8 @@ type agentTarget struct {
 	home      func(user string) string // must exist, or the agent is not there
 	file      string                   // below home
 	hooks     func(exe string) []hookGroup
-	text      func(exe string) []byte // instead of hooks: the whole file
-	priorText func(exe string) []byte // exact previous owned file, where format changed
+	text      func(exe string) []byte   // instead of hooks: the whole file
+	priorText func(exe string) [][]byte // exact previous owned files, where format changed
 }
 
 func homeFrom(variable, folder string) func(string) string {
@@ -91,7 +91,9 @@ func copilotConfig(exe string, failure bool) []byte {
 }
 
 var agentTargets = map[string]*agentTarget{
-	"gemini": {label: "Gemini CLI", home: homeFrom("", ".gemini"), file: "settings.json", hooks: func(exe string) []hookGroup {
+	"gemini": {label: "Gemini CLI (observe-only)", home: func(user string) string {
+		return filepath.Join(homeFrom("GEMINI_CLI_HOME", ".")(user), ".gemini")
+	}, file: "settings.json", hooks: func(exe string) []hookGroup {
 		hook := execHook{Type: "command", Command: geminiCommand(exe), Name: agentFileMark, Timeout: 10000}
 		return []hookGroup{{"AfterTool", "^run_shell_command$", hook}}
 	}},
@@ -99,17 +101,17 @@ var agentTargets = map[string]*agentTarget{
 		hook := execHook{Type: "command", Command: exe, Args: []string{"agent-hook", "qwen"}, Name: agentFileMark, Timeout: 10}
 		return []hookGroup{{"PostToolUse", "^run_shell_command$", hook}, {"PostToolUseFailure", "^run_shell_command$", hook}, {"SessionStart", "compact", hook}}
 	}},
-	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/lodecut.json", text: func(exe string) []byte { return copilotConfig(exe, true) }, priorText: func(exe string) []byte { return copilotConfig(exe, false) }},
+	"copilot": {label: "GitHub Copilot", home: homeFrom("COPILOT_HOME", ".copilot"), file: "hooks/lodecut.json", text: func(exe string) []byte { return copilotConfig(exe, true) }, priorText: func(exe string) [][]byte { return [][]byte{copilotConfig(exe, false)} }},
 	"opencode": {label: "OpenCode", home: func(user string) string {
 		return filepath.Join(homeFrom("XDG_CONFIG_HOME", ".config")(user), "opencode")
 	}, file: "plugins/lodecut.js", text: func(exe string) []byte {
 		return []byte(strings.Replace(opencodePlugin, "__LODECUT__", string(encodeRaw(exe)), 1))
-	}, priorText: func(exe string) []byte {
+	}, priorText: func(exe string) [][]byte {
 		// The only 1.4/1.5-to-everywhere template change is call-ID accounting.
 		// Derive that exact older owned plugin; other edited text is not ours.
 		prior := strings.Replace(opencodePlugin, "      call: input.callID,\r\n", "", 1)
 		prior = strings.Replace(prior, "      call: input.callID,\n", "", 1)
-		return []byte(strings.Replace(prior, "__LODECUT__", string(encodeRaw(exe)), 1))
+		return [][]byte{[]byte(strings.Replace(prior, "__LODECUT__", string(encodeRaw(exe)), 1))}
 	}},
 }
 
@@ -341,8 +343,17 @@ func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([
 			}
 			return false
 		}
+		known := matchesOwned(ours)
+		if !known && before != nil && agent.priorText != nil {
+			for _, prior := range agent.priorText(exe) {
+				if matchesOwned(prior) {
+					known = true
+					break
+				}
+			}
+		}
 		switch {
-		case before != nil && !matchesOwned(ours) && (agent.priorText == nil || !matchesOwned(agent.priorText(exe))):
+		case before != nil && !known:
 			return nil, fmt.Errorf("%s belongs to something else. Move it away first", path)
 		case !install && before == nil, install && bytes.Equal(before, ours):
 			return nil, nil
@@ -352,7 +363,7 @@ func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([
 		return ours, nil
 	}
 	raw := bytes.TrimSpace(bytes.TrimPrefix(before, []byte{0xef, 0xbb, 0xbf}))
-	if before == nil {
+	if len(raw) == 0 {
 		raw = []byte("{}")
 	}
 	settings, err := readMembers(raw)

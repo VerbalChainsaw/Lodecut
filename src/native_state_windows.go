@@ -27,3 +27,32 @@ func nativeFilesystem(path string) error {
 	}
 	return nil
 }
+
+var finalPathName = kernel32.NewProc("GetFinalPathNameByHandleW")
+
+// Follow every junction and link, as Windows does when it opens the path.
+func finalPath(path string) (string, error) {
+	name, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return "", err
+	}
+	handle, err := syscall.CreateFile(name, 0, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE|syscall.FILE_SHARE_DELETE,
+		nil, syscall.OPEN_EXISTING, syscall.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return "", err
+	}
+	defer syscall.CloseHandle(handle)
+	buffer := make([]uint16, 32768)
+	n, _, err := finalPathName.Call(uintptr(handle), uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)), 0)
+	if n == 0 || int(n) >= len(buffer) {
+		return "", err
+	}
+	return plainFinalPath(syscall.UTF16ToString(buffer[:n])), nil
+}
+
+func plainFinalPath(path string) string {
+	if share, found := strings.CutPrefix(path, `\\?\UNC\`); found {
+		return `\\` + share
+	}
+	return strings.TrimPrefix(path, `\\?\`)
+}

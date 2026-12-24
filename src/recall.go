@@ -186,7 +186,7 @@ func entriesDir() (string, error) {
 
 // Serialize reads, publication and pruning across adapter processes.
 func withRecallLock(dir string, action func() error) error {
-	canonical, err := filepath.EvalSymlinks(dir)
+	canonical, err := physicalPath(dir)
 	if err != nil {
 		return err
 	}

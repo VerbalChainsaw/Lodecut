@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -151,7 +152,13 @@ func TestClaudeSetup(t *testing.T) {
 		t.Fatal(err)
 	}
 	installed := read()
-	if _, err := claudeSetupIn(home, true); err != nil || !bytes.Equal(read(), installed) || bytes.Count(installed, []byte("claude-hook")) != len(claudeEvents) || bytes.Count(installed, []byte("lodecut-output")) != len(claudeEvents) {
+	wantFolder := len(claudeEvents)
+	for _, rule := range claudeRules(filepath.Join(home, ourFolder)) {
+		if strings.Contains(rule, ourFolder) {
+			wantFolder++
+		}
+	}
+	if _, err := claudeSetupIn(home, true); err != nil || !bytes.Equal(read(), installed) || bytes.Count(installed, []byte("claude-hook")) != len(claudeEvents) || bytes.Count(installed, []byte("lodecut-output")) != wantFolder {
 		t.Fatalf("second install changed the settings: %v\n%s", err, read())
 	}
 	if _, err := claudeSetupIn(home, false); err != nil || compact(read()) != compact([]byte(original)) {
@@ -194,6 +201,8 @@ func TestClaudeSetup(t *testing.T) {
 
 // Two installations that run at once, as two terminals or two agents do.
 func TestScanInstallAtOnce(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("COPILOT_HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	exists := func(path ...string) bool { _, err := os.Stat(filepath.Join(path...)); return err == nil }
@@ -216,7 +225,7 @@ func TestScanInstallAtOnce(t *testing.T) {
 		claude := func() error { _, err := claudeSetupIn(home, true); return err }
 		together(claude, claude)
 		settings, _ := os.ReadFile(filepath.Join(home, "settings.json"))
-		if !exists(home, "lodecut-output", "lodecut.exe") || bytes.Count(settings, []byte("claude-hook")) != len(claudeEvents) {
+		if !exists(home, "lodecut-output", programName()) || bytes.Count(settings, []byte("claude-hook")) != len(claudeEvents) {
 			t.Fatalf("hooks without a program, or twice:\n%s", settings)
 		}
 		agent := func(name string, install bool) func() error {
@@ -224,7 +233,7 @@ func TestScanInstallAtOnce(t *testing.T) {
 			return func() error { _, err := agentSetupIn(user, name, install); return err }
 		}
 		together(agent("gemini", true), agent("qwen", true))
-		if err := agent("qwen", false)(); err != nil || !exists(user, ".lodecut", "lodecut.exe") {
+		if err := agent("qwen", false)(); err != nil || !exists(user, ".lodecut", programName()) {
 			t.Fatal("the program that Gemini still needs is gone", err)
 		}
 		if err := agent("gemini", false)(); err != nil || exists(user, ".lodecut") {
@@ -234,6 +243,8 @@ func TestScanInstallAtOnce(t *testing.T) {
 }
 
 func TestScanUninstall(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
 	// The user deleted the folder first. The rules for our path must go too.
 	home := t.TempDir()
 	if _, err := claudeSetupIn(home, true); err != nil {
@@ -269,6 +280,9 @@ func TestScanUninstall(t *testing.T) {
 
 // Windows refuses to delete or overwrite a program that runs.
 func TestSetupWhileTheInstalledProgramRuns(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows executable-sharing lock behavior")
+	}
 	home, temp := t.TempDir(), t.TempDir()
 	t.Setenv("TMPDIR", temp)
 	t.Setenv("TMP", temp)

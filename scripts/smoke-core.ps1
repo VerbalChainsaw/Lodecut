@@ -24,7 +24,7 @@ try {
   Check (!(Test-Path "$unpack/src/rtk.exe")) 'Core shipped an upstream executable'
   & "$unpack/scripts/install.ps1" -CodexHome $profile
   $adapter="$profile/skills/lodecut-output/lodecut.exe"
-  Check ((& $adapter version) -eq 'Lodecut 1.6.0') 'Unexpected installed adapter'
+  Check ((& $adapter version) -eq 'Lodecut 1.6.1-dev.9') 'Unexpected installed adapter'
   $hook=(Get-Content "$profile/hooks.json" -Raw | ConvertFrom-Json).hooks.PreToolUse[0].hooks[0].command
   function Resolve-Command([string]$line){
     $evt=@{hook_event_name='PreToolUse';tool_name='Bash';tool_input=@{command=$line}}|ConvertTo-Json -Compress

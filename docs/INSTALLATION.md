@@ -2,9 +2,10 @@
 
 ## Unified setup
 
-The unified setup command reads installed app profiles and executable discovery and previews changes without writing. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native Linux x64 were executed; Linux arm64 ran under QEMU; macOS x64/arm64 were built only. See [release notes](RELEASE-1.6.0.md).
+Start with the unified setup host discovery and preview. It reads local profiles and executable discovery without writing or invoking a model. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native Linux x64 were executed; Linux arm64 ran under QEMU; macOS x64/arm64 were built only. See [release notes](RELEASE-1.6.0.md).
 
 ```text
+lodecut setup hosts
 lodecut setup
 lodecut setup plan remove
 lodecut setup install codex claude
@@ -14,9 +15,11 @@ lodecut savings
 lodecut savings --project
 ```
 
-Omit host names to operate on detected apps, or select individual hosts. If you explicitly request installation for an undetected host, setup returns a failure before applying selected changes. Optional names: gemini, qwen, copilot (also modern VS Code Copilot shared harness), opencode, pi, omp. Setup validates all selected configurations before applying, preserves other configuration and permission rules, and keeps one exact displaced config copy under each profile's .lodecut-backups. If a file cannot be parsed, the preview/apply refuses the affected action before changing it. The operation applies per host, not as one cross-app transaction. If another app changes its configuration between preflight and commit, retry with the preserved configuration. A repeated install does not rewrite a byte-identical configuration. Host hook trust remains a native host decision.
+Omit host names to install only hosts with a native executable on PATH, or select individual hosts explicitly. Profile presence alone is not proof of a working CLI or hook. An explicitly named profile-only Desktop/custom host can be configured without claiming a loaded session; a known foreign Windows CLI inherited in WSL must be replaced on PATH by the native executable. If you explicitly request installation for an undetected or unsupported host, setup returns a failure before applying selected changes. No host selected for installation also returns failure. Optional names: gemini (observe-only), qwen, copilot (also modern VS Code Copilot shared harness), opencode, pi, omp. Gemini respects GEMINI_CLI_HOME/.gemini, Pi respects PI_CODING_AGENT_DIR. DSH/DeepSeek requires a separate explicit native startup overlay (below); Hermes has no qualified automatic adapter. See the [current host verification](evidence/host-autoconfig-20261224.md). Setup validates all selected configurations before applying, preserves other configuration and permission rules, and keeps one exact displaced config copy under each profile's .lodecut-backups. If a file cannot be parsed, the preview/apply refuses the affected action before changing it. The operation applies per host, not as one cross-app transaction. If another app changes its configuration between preflight and commit, retry with the preserved configuration. A repeated install does not rewrite a byte-identical configuration. Host hook trust remains a native host decision.
 
 Use independent native Linux/WSL and Windows agent profiles; the project itself may be on a mounted drive. Never share config/state on Windows-mounted or network filesystems. Lodecut refuses those storage locations to avoid incompatible cross-OS locking. Uninstall keeps eligible evidence.
+
+The Claude profile folder itself may be a symbolic link or a Windows junction to a local folder; hooks and rules keep the path you use. Links below it, and links to a network folder, are refused.
 
 Windows needs PowerShell 7.2+ and the complete package; a binary copied out of that package is not a substitute for the existing PowerShell installer. Pi and OMP support successful complete native shell output via local extension; Kiro/ZCode do not have safe automatic post-result replacement within this design. [Exact host limits and primary references](evidence/everywhere-apps.md).
 
@@ -49,7 +52,7 @@ tar -xzf Lodecut-v1.6.0-core-linux-x64.tar.gz
 ./lodecut doctor
 ```
 
-On Linux arm64 substitute the linux-arm64 archive name. On macOS substitute macos-x64 or macos-arm64 and verify with shasum -a 256 -c; these macOS builds have not been run on a Mac. Use setup install claude instead for Claude Code, or list both hosts if you use both. Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Optional Linux host integrations are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
+On Linux arm64 substitute the linux-arm64 archive name. On macOS substitute macos-x64 or macos-arm64 and verify with shasum -a 256 -c; these macOS builds have not been run on a Mac. Use setup install claude instead for Claude Code, or list both hosts if you use both. Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Pi now has a qualified native WSL extension/producer check; other optional Linux hosts are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
 
 For a pre-publication 1.6.0 candidate, upgrade using the checksum-verified public archive once available; the same version string may refer to distinct candidate bytes. Do not transplant just an executable from a different package. To roll back use the retained prior archive and its normal host-specific removal/install instructions. Earlier working data remains; do not delete recall state merely because a package is replaced.
 
@@ -139,9 +142,24 @@ retains stored output. See [the adapter's existing behavior and limits](FEATURES
 Replace `gemini` with `qwen`, `copilot` or `opencode` for the selected agent.
 The installer owns only Lodecut's integration. Host installation, enabling and
 supported result replacement are still separate concerns. The post-command
-mechanism does not rewrite the producer; Qwen cannot replace a failing result.
+mechanism does not rewrite the producer; Gemini is observe-only because its native deny hook turns a successful result into failure. Qwen cannot replace a failing result.
 Check exact host capability and version before enabling any integration.
 Cursor/Grok Build are not an independent supported rewriting route.
+
+## DeepSeek Harness (native explicit opt-in)
+
+Use the actual DSH CLI (not a bare DeepSeek provider API). On a native machine with DSH 0.3.0-rc.4 and a durable Lodecut package, prepare the overlay:
+
+~~~text
+lodecut setup dsh prepare ABSOLUTE_OUTPUT_DIRECTORY
+dsh --profile PROFILE --patch ABSOLUTE_OUTPUT_DIRECTORY/lodecut-dsh.patch.yml --dump-config
+dsh --profile PROFILE --patch ABSOLUTE_OUTPUT_DIRECTORY/lodecut-dsh.patch.yml
+lodecut savings --app dsh
+~~~
+
+Select your actual DSH profile. Use the generated patch only at startup; no profile file, gateway, credentials, or running session is altered by preparation. Disable the existing native RTK Workbench using the host's own controls before choosing Lodecut; the Lodecut plugin remains idle if it detects an enabled Workbench in the native loader graph. Do not layer them or replace the Workbench executable with Lodecut Core. Omitting the patch on the next normal start unloads Lodecut and leaves retained evidence intact. Moving/upgrading the executable requires preparing a new dedicated overlay directory; the tool refuses to overwrite edited overlay files.
+
+The plugin only changes model-facing text of complete successful foreground local Bash/PowerShell results. Canonical structured execution value, producer, permissions, exit status, nested/programmatic calls, failures, clipped output, stderr, unknown and unprofitable outputs remain under the host's control. Actual Windows native loader and producer passed exact recovery, conflict and negative checks; native Linux DSH was not installed for an equivalent host execution check. [Exact DSH qualification](evidence/dsh-opt-in-20261224.md).
 
 ## Use, recall and privacy
 

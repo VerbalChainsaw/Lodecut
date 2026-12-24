@@ -95,10 +95,10 @@ func TestAgentHooks(t *testing.T) {
 	input := map[string]any{"command": "cat app.log"}
 	gemini := map[string]any{"hook_event_name": "AfterTool", "session_id": "g", "cwd": folder, "tool_name": "run_shell_command", "tool_input": input,
 		"tool_response": map[string]any{"llmContent": "<untrusted_context>\nOutput: " + log + "Exit Code: 3\nProcess Group PGID: 7\n</untrusted_context>"}}
-	var denied struct{ Decision, Reason string }
-	if err := json.Unmarshal([]byte(agentAnswer(t, "gemini", gemini)), &denied); err != nil || denied.Decision != "deny" ||
-		!strings.HasPrefix(denied.Reason, "<untrusted_context>\nOutput: [Lodecut log view") || !strings.HasSuffix(denied.Reason, "\nExit Code: 3\nProcess Group PGID: 7\n</untrusted_context>") {
-		t.Fatalf("gemini: %v %.300s", err, denied.Reason)
+	// Gemini AfterTool deny turns a successful producer into an
+	// execution_failed result in the native 0.65.0 contract. Observe only.
+	if got := agentAnswer(t, "gemini", gemini); got != "" {
+		t.Fatalf("Gemini must not block successful output: %.300s", got)
 	}
 	qwen := map[string]any{"hook_event_name": "PostToolUse", "session_id": "q", "cwd": folder, "tool_name": "run_shell_command", "tool_input": input,
 		"tool_response": map[string]any{"llmContent": "Directory: (root)\nOutput (stdout and stderr combined): " + log + "Execution Error: (none)\nExit Code: 0\nSignal: (none)\nProcess Group PGID: (none)"}}
@@ -123,8 +123,8 @@ func TestAgentHooks(t *testing.T) {
 		}
 	}
 
-	// Codex cuts a long result. The file behind it is read only when the
-	// command did nothing but print it.
+	// Codex cuts the native result; neither simple nor compound commands
+	// may reopen the file or turn a clipped preview into a measured result.
 	log = testLog(1500)
 	if err := os.WriteFile(filepath.Join(folder, "app.log"), []byte(log), 0600); err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestAgentHooks(t *testing.T) {
 		return out.String()
 	}
 	for _, command := range []string{"Get-Content app.log", "Get-Content -Raw 'app.log'", "cat app.log"} {
-		if got := ask(command); !strings.Contains(got, `"decision":"block"`) || !strings.Contains(got, "Lodecut log view: 1500 lines") {
+		if got := ask(command); got != "" {
 			t.Fatalf("%s: %.300s", command, got)
 		}
 	}

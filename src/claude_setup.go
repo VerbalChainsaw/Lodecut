@@ -231,9 +231,8 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 // The caller names the rules to add or remove and gets those that changed: a
 // rule that the user had before must stay after an uninstall.
 func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([]byte, []string, error) {
-	missingFile := raw == nil
 	raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
-	if missingFile {
+	if len(raw) == 0 {
 		raw = []byte("{}")
 	}
 	settings, err := readMembers(raw)
@@ -315,7 +314,7 @@ func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([
 		}
 	}
 	// Preserve the permission object's existence and bytes unless a known
-	// owned historical allow entry actually changes.
+	// owned allow entry actually changes.
 	if permissionChanged {
 		put("permissions", permissions)
 	}
@@ -524,10 +523,12 @@ func claudeSetupAlone(home string, install, preview bool) (string, error) {
 	if recorded != nil && (err != nil || owned.Version != 1) || current != nil && (recorded == nil || owned.SHA256 != digest(current) && owned.Before != digest(current)) {
 		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", target)
 	}
-	// Never grant permissions automatically. Preserve the user's allow/ask/deny
-	// rules; on removal only remove allow entries an old receipt proves we added.
+	// Add only rules for Lodecut's own command parts. Preserve the user's
+	// allow/ask/deny rules; on removal take out only the recorded owned rules.
 	var rules []string
-	if !install {
+	if install {
+		rules = claudeRules(folder)
+	} else {
 		rules = slices.Clone(owned.Rules)
 	}
 	base := settings

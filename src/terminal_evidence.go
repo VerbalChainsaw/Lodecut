@@ -22,7 +22,7 @@ const structuredEvidenceMinimum = 8 << 10
 // pipe open. Stop waiting for it this long after the command itself ended.
 const childWait = 2 * time.Second
 
-const childWaitNotice = "\n[Lodecut: the command has ended, but a process it started is still running. Anything that process prints from now on is not shown.]\n"
+const childWaitNotice = "\n[Lodecut: the command has ended, but a process it started is still running. Anything that process prints from now on is not shown. Lodecut drains it temporarily; redirect persistent helpers to a file.]\n"
 
 // Native commands inherit the terminal streams separately. Close stdout to the
 // filter only after Wait has delivered the producer status, so a failed

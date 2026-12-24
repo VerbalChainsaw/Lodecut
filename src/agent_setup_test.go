@@ -8,6 +8,8 @@ import (
 )
 
 func TestAgentSetup(t *testing.T) {
+	t.Setenv("GEMINI_CLI_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("COPILOT_HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	user := t.TempDir()
@@ -33,7 +35,7 @@ func TestAgentSetup(t *testing.T) {
 		return string(data)
 	}
 	files := map[string]string{}
-	program := filepath.Join(user, ".lodecut", "lodecut.exe")
+	program := filepath.Join(user, ".lodecut", programName())
 	for name, folder := range folders {
 		path := filepath.Join(user, folder, filepath.FromSlash(agentTargets[name].file))
 		for range 2 {

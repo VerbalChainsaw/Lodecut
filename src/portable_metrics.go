@@ -66,7 +66,7 @@ func projectIdentity(cwd string) string {
 }
 
 func validMetricsApp(app string) bool {
-	if app == "codex" || app == "claude" || app == "shared" || app == "standalone" {
+	if app == "codex" || app == "claude" || app == "shared" || app == "standalone" || app == "dsh" {
 		return true
 	}
 	return agentTargets[app] != nil
@@ -522,12 +522,30 @@ func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 }
 
 func runSavings(args []string, out, errOut io.Writer) int {
-	if len(args) > 1 || len(args) == 1 && args[0] != "--project" {
-		fmt.Fprintln(errOut, "usage: lodecut savings [--project]")
+	filter, app := "", ""
+	project := false
+	usage := func() int {
+		fmt.Fprintln(errOut, "usage: lodecut savings [--project] [--app NAME]")
 		return 2
 	}
-	filter := ""
-	if len(args) == 1 {
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--project":
+			if project {
+				return usage()
+			}
+			project = true
+		case "--app":
+			if app != "" || i+1 >= len(args) || !validMetricsApp(args[i+1]) {
+				return usage()
+			}
+			i++
+			app = args[i]
+		default:
+			return usage()
+		}
+	}
+	if project {
 		cwd, _ := os.Getwd()
 		filter = projectIdentity(cwd)
 	}
@@ -537,10 +555,13 @@ func runSavings(args []string, out, errOut io.Writer) int {
 	if filter != "" {
 		fmt.Fprintf(out, "Project in current directory: %s\n", filter)
 	}
+	if app != "" {
+		fmt.Fprintf(out, "App filter: %s (shared/unattributed recall is not included; use unfiltered savings for total).\n", app)
+	}
 	fmt.Fprintln(out, "APP  PROJECT-ID  changed/raw/unknown  failures  recall-calls  original-bytes  view-bytes  recall-bytes  net-bytes  approx-net-tokens")
 	keys := make([]metricKey, 0, len(counts))
 	for k := range counts {
-		if filter == "" || k.Project == filter {
+		if (filter == "" || k.Project == filter) && (app == "" || k.App == app) {
 			keys = append(keys, k)
 		}
 	}
@@ -564,6 +585,14 @@ func runSavings(args []string, out, errOut io.Writer) int {
 		total.cost += t.cost
 	}
 	writeMetricsTotal(out, "TOTAL", "-", total)
+	if total.measured+total.raw == 0 {
+		fmt.Fprintf(out, "No completed output comparisons available; savings unmeasured (%d unknown results, %d known retrieval bytes).\n", total.incomplete, total.cost)
+	} else if total.original == 0 {
+		fmt.Fprintf(out, "%d completed comparisons with no original bytes; percentage unavailable, %d unknown results.\n", total.measured+total.raw, total.incomplete)
+	} else {
+		net := total.original - total.shown - total.cost
+		fmt.Fprintf(out, "Measured net: %d B (%+.1f%% of observed original bytes), %d completed comparisons, %d unknown; includes known retrieval, not model cost.\n", net, 100*float64(net)/float64(total.original), total.measured+total.raw, total.incomplete)
+	}
 	fmt.Fprintln(out, "Project IDs are local hashes of the Git worktree root or command working directory. Shared recall calls remain 'shared' when the caller app is unknown; all known retrieval output and argument bytes are charged in the total.")
 	return 0
 }

@@ -129,8 +129,15 @@ func claudeView(command, key, passKey string, raw []byte, code int) []byte {
 
 func handleClaudeHook(in io.Reader, out io.Writer) {
 	var event claudeEventInput
-	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
-	if err != nil || len(data) > 2*filterLimit || json.Unmarshal(data, &event) != nil || recallDisabled() {
+	if recallDisabled() || os.Getenv("LODECUT_DISABLE") == "1" {
+		return
+	}
+	data := boundedHookInput(in, "claude")
+	if data == nil {
+		return
+	}
+	if json.Unmarshal(data, &event) != nil {
+		recordHookDiagnostic("claude", "hook_input_invalid")
 		return
 	}
 	shell := event.Tool == "Bash" || event.Tool == "PowerShell"
@@ -152,13 +159,15 @@ func handleClaudeHook(in io.Reader, out io.Writer) {
 			code, _ := strconv.Atoi(exit[1])
 			claudeEnded(piped[1], piped[2], code)
 			observePipeOutcome(event, piped[2], code)
-		} else if piped == nil {
+			writeDisplayReply(out, nil, pipeResultDisplay(event.Session, piped[2]))
+		} else if piped == nil && !ownCommand.MatchString(event.command()) {
 			code, known := 0, false
 			if exit != nil {
 				code, _ = strconv.Atoi(exit[1])
 				known = true
 			}
 			observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(event.Error), nil, code, known, true)
+			claudeDisplayAnswer(out, nil, int64(len(event.Error)), int64(len(event.Error)), known)
 		}
 	}
 }
@@ -182,40 +191,19 @@ func claudeEveryday(event claudeEventInput, response map[string]json.RawMessage,
 	}
 	recallProgram = claudeRecallProgram(event.Tool)
 	producing = labelFor(event.Session, event.Tool, event.Cwd, command)
-	view := everyday(session, key, command, raw)
+	var view []byte
+	if claudeCompound(command) {
+		view = claudeCompoundView(session, key, command, raw)
+	} else {
+		view = everyday(session, key, command, raw)
+	}
 	observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, command, raw, view, 0, true)
 	if !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
-		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
+		claudeDisplayAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response}, int64(len(raw)), int64(len(view)), true)
 		pruneRecall()
-	}
-}
-
-func claudeOversized(event claudeEventInput, response map[string]json.RawMessage, out io.Writer) {
-	var path string
-	if json.Unmarshal(response["persistedOutputPath"], &path) != nil || !filepath.IsAbs(path) {
-		return
-	}
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > filterLimit {
-		return
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	recallProgram = claudeRecallProgram(event.Tool)
-	producing = labelFor(event.Session, event.Tool, event.Cwd, event.command())
-	view := oversized(event.command(), raw)
-	var preview string
-	_ = json.Unmarshal(response["stdout"], &preview)
-	observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(preview), view, 0, true)
-	if view != nil {
-		response["stdout"], _ = json.Marshal(string(view))
-		delete(response, "persistedOutputPath")
-		delete(response, "persistedOutputSize")
-		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
-		pruneRecall()
+	} else if !ownCommand.MatchString(event.command()) {
+		claudeDisplayAnswer(out, nil, int64(len(raw)), int64(len(raw)), true)
 	}
 }
 
@@ -235,24 +223,42 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 	if set("interrupted") || set("isImage") || set("backgroundTaskId") {
 		return
 	}
+	// Recovery and already-processed wrapper output must never be compressed or
+	// credited again. Preserve the special native pipe outcome route below.
+	if ownCommand.MatchString(event.command()) && claudePipe.FindStringSubmatch(event.command()) == nil {
+		return
+	}
+	// A host-owned persisted preview is not the complete original stream.
+	// Never open the host path or replace its preview with a different file.
+	// Existing pipe receipts still describe their own actual pre-host stream.
+	if set("persistedOutputPath") && claudePipe.FindStringSubmatch(event.command()) == nil {
+		code, known := 0, true
+		if value := string(response["exitCode"]); value != "" {
+			var err error
+			code, err = strconv.Atoi(value)
+			known = err == nil
+		}
+		observePortableResult("claude", event.Session, event.ToolUse, event.Cwd, event.command(), "host", 0, 0, false, code, known)
+		claudeDisplayAnswer(out, nil, 0, 0, false)
+		return
+	}
 	if value := string(response["exitCode"]); value != "" && value != "0" {
 		code, err := strconv.Atoi(value)
 		observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(stdout+stderr), nil, code, err == nil)
+		claudeDisplayAnswer(out, nil, int64(len(stdout)+len(stderr)), int64(len(stdout)+len(stderr)), err == nil)
 		return
 	}
 	if piped := claudePipe.FindStringSubmatch(event.command()); piped != nil {
 		claudeEnded(piped[1], piped[2], 0) // already shortened
 		observePipeOutcome(event, piped[2], 0)
+		writeDisplayReply(out, nil, pipeResultDisplay(event.Session, piped[2]))
 		return
 	}
-	if stderr != "" || !filepath.IsAbs(event.Cwd) {
+	if stderr != "" || !filepath.IsAbs(event.Cwd) || strings.HasSuffix(strings.ToLower(strings.TrimSpace(event.command())), "# raw") || (claudeCompound(event.command()) && (set("gitOperation") || set("bashEditDiff"))) {
 		observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(stdout+stderr), nil, 0, true)
-		return
-	}
-	// A result over Claude Code's own limit reaches the hook cut short, and
-	// Claude gets a short preview and a file instead of the text.
-	if set("persistedOutputPath") {
-		claudeOversized(event, response, out)
+		if !ownCommand.MatchString(event.command()) {
+			claudeDisplayAnswer(out, nil, int64(len(stdout)+len(stderr)), int64(len(stdout)+len(stderr)), true)
+		}
 		return
 	}
 	handledCall = callID(event.Session, event.ToolUse)
@@ -278,7 +284,9 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 	observeAgentView("claude", event.Session, event.ToolUse, folder, event.command(), raw, view, 0, true)
 	if !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
-		claudeAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response})
+		claudeDisplayAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response}, int64(len(raw)), int64(len(view)), true)
 		pruneRecall()
+	} else if !ownCommand.MatchString(event.command()) {
+		claudeDisplayAnswer(out, nil, int64(len(raw)), int64(len(raw)), true)
 	}
 }

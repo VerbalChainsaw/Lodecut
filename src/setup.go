@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -99,6 +100,14 @@ func sameConfig(a, b []byte) bool { return (a == nil) == (b == nil) && bytes.Equ
 func checkConfigDirs(home, parent string) error {
 	for dir := parent; ; dir = filepath.Dir(dir) {
 		info, err := os.Lstat(dir)
+		if err == nil && dir == home && info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			// Only the profile root may be a link or a junction. Retain the logical path
+			// for hook identity; callers validate its native filesystem.
+			info, err = os.Stat(dir)
+			if err != nil {
+				return err
+			}
+		}
 		if err == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
 			return fmt.Errorf("%s is not a regular directory", dir)
 		}
@@ -137,8 +146,54 @@ func setupPlanMessage(label, config, exe string, change, install bool) string {
 }
 
 type setupHost struct {
-	name, home, command string
-	present             bool
+	name, home, command                     string
+	present, profile, nativeCLI, foreignCLI bool
+}
+
+// A Windows executable/shim inherited through WSL PATH is not a native
+// Linux host. Verify the physical executable path, never launch it merely
+// for discovery. A local profile alone still cannot establish a running app.
+func detectNativeCLI(command string) (native, foreign bool) {
+	path, err := exec.LookPath(command)
+	if err != nil {
+		return false, false
+	}
+	path, err = filepath.Abs(path)
+	if err != nil || validateNativeStatePath(path) != nil {
+		return false, true
+	}
+	if runtime.GOOS != "windows" {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil || strings.EqualFold(filepath.Ext(resolved), ".exe") {
+			return false, true
+		}
+		f, err := os.Open(resolved)
+		if err != nil {
+			return false, false
+		}
+		var magic [2]byte
+		n, _ := f.Read(magic[:])
+		f.Close()
+		if n == 2 && magic == [2]byte{'M', 'Z'} {
+			return false, true
+		}
+	}
+	return true, false
+}
+
+func (h setupHost) discovery() string {
+	profile := "profile absent"
+	if h.profile {
+		profile = "profile present"
+	}
+	cli := "CLI not on native PATH"
+	if h.nativeCLI {
+		cli = "native CLI on PATH (not a hook/session check)"
+	}
+	if h.foreignCLI {
+		cli = "foreign/non-native CLI on PATH ignored"
+	}
+	return profile + "; " + cli
 }
 
 func setupHosts(user string) ([]setupHost, error) {
@@ -160,12 +215,41 @@ func setupHosts(user string) ([]setupHost, error) {
 		}
 		hosts[i].home = abs
 		info, err := os.Stat(abs)
-		hosts[i].present = err == nil && info.IsDir()
-		if _, err := exec.LookPath(h.command); err == nil {
-			hosts[i].present = true
-		}
+		hosts[i].profile = err == nil && info.IsDir()
+		hosts[i].nativeCLI, hosts[i].foreignCLI = detectNativeCLI(h.command)
+		hosts[i].present = hosts[i].profile || hosts[i].nativeCLI
 	}
 	return hosts, nil
+}
+
+type unsupportedHost struct{ name, command, home, detail string }
+
+func unsupportedHosts(user string) []unsupportedHost {
+	return []unsupportedHost{
+		{"deepseek", "dsh", homeFrom("DSH_HOME", ".dsh")(user), "DSH (DeepSeek Harness), not a standalone DeepSeek model CLI. Explicit opt-in adapter: setup dsh prepare OUTPUT_DIRECTORY; no automatic profile mutation. Existing native RTK Workbench must not be stacked with Lodecut."},
+		{"hermes", "hermes", homeFrom("HERMES_HOME", ".hermes")(user), "Hermes Agent: no qualified native result replacement; explicit Lodecut CLI only. No generic automatic filter."},
+	}
+}
+func reportUnsupportedHosts(user string, out io.Writer) {
+	for _, h := range unsupportedHosts(user) {
+		info, err := os.Stat(h.home)
+		native, foreign := detectNativeCLI(h.command)
+		d := setupHost{profile: err == nil && info.IsDir(), nativeCLI: native, foreignCLI: foreign}
+		fmt.Fprintf(out, "%s: %s; %s", h.name, d.discovery(), h.detail)
+		if h.name == "deepseek" && validateNativeStatePath(h.home) == nil {
+			workbench := filepath.Join(h.home, "profiles", "web", "node_modules", "dsh-rtk-workbench", "package.json")
+			if info, err := os.Stat(workbench); err == nil && info.Mode().IsRegular() {
+				fmt.Fprint(out, " Workbench package present in the web profile (not proof enabled/loaded).")
+			}
+		}
+		fmt.Fprintln(out)
+	}
+}
+func setupHostDescription(h setupHost) string {
+	if h.name == "gemini" {
+		return h.discovery() + "; observe-only (native deny changes successful result to failure)"
+	}
+	return h.discovery() + "; automatic adapter available; verify host hook loading separately"
 }
 
 // User executes this command from an extracted Core package on Windows.
@@ -232,8 +316,22 @@ func configureHost(h setupHost, user string, install, preview bool) (string, err
 
 func setupCommand(args []string, out, errOut io.Writer) int {
 	install, plan := true, true
+	hostList := false
 	if len(args) > 0 {
 		switch args[0] {
+		case "dsh":
+			if len(args) != 3 || args[1] != "prepare" {
+				fmt.Fprintln(errOut, "usage: setup dsh prepare OUTPUT_DIRECTORY")
+				return 2
+			}
+			return prepareDSH(args[2], out, errOut)
+		case "hosts":
+			if len(args) != 1 {
+				fmt.Fprintln(errOut, "usage: setup hosts")
+				return 2
+			}
+			hostList = true
+			args = nil
 		case "plan":
 			args = args[1:]
 			if len(args) > 0 && (args[0] == "install" || args[0] == "remove" || args[0] == "uninstall") {
@@ -247,7 +345,7 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 			install, plan = false, false
 			args = args[1:]
 		default:
-			fmt.Fprintln(errOut, "usage: setup [plan [install|remove] | install | remove] [host ...]")
+			fmt.Fprintln(errOut, "usage: setup [hosts | plan [install|remove] | install | remove] [host ...]")
 			return 2
 		}
 	}
@@ -266,9 +364,62 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
+	if hostList {
+		for _, h := range hosts {
+			fmt.Fprintf(out, "%s: %s\n", h.name, setupHostDescription(h))
+		}
+		reportUnsupportedHosts(user, out)
+		fmt.Fprintln(out, "Preview configuration: setup [plan] install HOST; apply explicitly with setup install HOST. No settings changed.")
+		return 0
+	}
 	wanted := map[string]bool{}
 	for _, name := range args {
+		if name == "dsh" {
+			name = "deepseek"
+		}
+		for _, unsupported := range unsupportedHosts(user) {
+			if name == unsupported.name {
+				fmt.Fprintf(errOut, "%s: %s No hosts updated.\n", name, unsupported.detail)
+				return 1
+			}
+		}
 		wanted[name] = true
+	}
+	if len(args) == 0 {
+		reportUnsupportedHosts(user, out)
+	}
+	// Removed native client folders can leave a shared owned adapter behind.
+	// Include known receipt owners in an unfiltered removal, without treating
+	// them as present clients for installation/discovery.
+	staleOwned := map[string]bool{}
+	if !install && len(args) == 0 {
+		if err := validateNativeStatePath(user); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		path := filepath.Join(user, agentFolder, ".lodecut-install.json")
+		if err := checkConfigDirs(user, filepath.Dir(path)); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		data, err := readRegular(path)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		if data != nil {
+			var receipt struct {
+				Version int
+				Agents  []string
+			}
+			if json.Unmarshal(data, &receipt) != nil || receipt.Version != 1 {
+				fmt.Fprintln(errOut, "Invalid shared adapter ownership receipt:", path)
+				return 1
+			}
+			for _, name := range receipt.Agents {
+				staleOwned[name] = true
+			}
+		}
 	}
 	var chosen []setupHost
 	missing := false
@@ -277,8 +428,21 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 			continue
 		}
 		delete(wanted, h.name)
-		if !h.present {
-			if len(args) > 0 && install && !plan {
+		fmt.Fprintf(out, "%s: %s\n", h.name, setupHostDescription(h))
+		// An explicit host may be a Desktop or custom profile without a
+		// PATH CLI. Automatic install must not treat stale profile folders
+		// or inherited Windows executables as verified native clients.
+		if install && len(args) == 0 && !h.nativeCLI {
+			fmt.Fprintf(out, "%s: automatic install skipped; use explicit setup install %s only for the intended active native profile.\n", h.name, h.name)
+			continue
+		}
+		if install && h.foreignCLI {
+			fmt.Fprintf(errOut, "%s: only a foreign CLI is on PATH; select its native runtime or correct PATH first. No hosts updated.\n", h.name)
+			missing = true
+			continue
+		}
+		if !h.present && (install || len(args) == 0 && !staleOwned[h.name]) {
+			if len(args) > 0 && install {
 				fmt.Fprintf(errOut, "%s: requested host has no detected profile or CLI. Open or install the host first; no hosts updated.\n", h.name)
 				missing = true
 			} else {
@@ -298,8 +462,25 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	if len(chosen) == 0 {
-		fmt.Fprintln(out, "No matching supported agent profiles found. Open the host once, then retry.")
+		fmt.Fprintln(out, "No matching supported native CLI/profile selected. Review setup hosts, then choose the actual native host.")
+		if install && !plan {
+			return 1
+		}
 		return 0
+	}
+	for i, h := range chosen {
+		for _, other := range chosen[:i] {
+			left, right := filepath.Clean(h.home), filepath.Clean(other.home)
+			if runtime.GOOS == "windows" {
+				left, right = strings.ToLower(left), strings.ToLower(right)
+			}
+			a, aErr := os.Stat(h.home)
+			b, bErr := os.Stat(other.home)
+			if left == right || aErr == nil && bErr == nil && os.SameFile(a, b) {
+				fmt.Fprintf(errOut, "%s and %s resolve to the same profile; choose separate native profiles. No hosts updated.\n", h.name, other.name)
+				return 1
+			}
+		}
 	}
 	failed := false
 	for _, h := range chosen {

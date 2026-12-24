@@ -70,7 +70,7 @@ A plain command returns normal and error output as one stream in the original or
 `lodecut.exe claude install` adds hooks for the Bash and PowerShell tools. Folding, comparison, storage and recall are the same code as for Codex. There are two ways to a shorter result:
 
 - A plain test, build or lint command gets a pipe: `npm test` runs as `set -o pipefail; npm test 2>&1 | '.../lodecut.exe' claude-view KEY RUN` in Bash and as `npm test 2>&1 | .../view.ps1 KEY RUN` in PowerShell. This also shortens failing runs, which a hook cannot do afterwards. The exit status is the command's own.
-- Searches, `git log` and commands after `cd FOLDER &&` are shortened after they succeeded. Their failing runs arrive in full.
+- Searches, `git log` and commands after `cd FOLDER &&` are shortened after they succeeded. Their failing runs arrive in full. The local compound-result successor also supports a bounded, recoverable PostToolUse excerpt of long completed human inspection text, with explicit omitted line ranges; see [measured evidence and limits](evidence/claude-compound-results.md).
 
 Permission rules: Claude Code checks each part of a line on its own, so rules for `npm test` decide as they did before. Lodecut never returns a permission decision. The installer adds allow rules for Lodecut's own parts only: `set -o pipefail`, `claude-view`, `view.ps1` and `recall`. A command stays as it is where the pipe could change a decision:
 
@@ -85,7 +85,7 @@ Limits:
 - A test that leaves a server running keeps the pipe open. In Bash, Lodecut notices that the command itself has ended, finishes a few seconds later and lets the server run. In PowerShell the shell itself waits for the pipe, so Lodecut says so and does not pipe that command again. `dotnet`, `gradle` and `msbuild` never get the pipe, because they leave build servers.
 - In PowerShell the folder of the installation must have no spaces, and lines from stderr can move a little relative to stdout.
 - Cursor and Grok Build load Claude Code's hooks by themselves. Lodecut does not change commands there.
-- `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are left alone, since their exit status may not be that of the tests.
+- `cd FOLDER && COMMAND` and a trailing `2>&1` are understood. Commands with a pipe, `;` or `||` are never rewritten; their aggregate exit is not learned as a test status. A complete successful human terminal result may receive a recoverable view after it has finished; machine/private/source/diff data, native clipped previews and uncertain results remain raw. Claude host-owned persisted paths are not reopened or replaced; they are counted as unknown, and native retrieval remains the host's responsibility. Exact Lodecut recall is never compressed a second time.
 
 ## Any command
 
@@ -112,12 +112,14 @@ A result is left alone when it is under 2,000 characters, when the shorter form 
 | Claude Code (Linux x64 / native WSL) | Passing and failing supported Bash runs | Separate profile and Bash adapter; optional host hooks are not live-qualified on Linux. |
 | Codex (Windows) | Passing and failing runs | Native Windows command adapter. Unknown syntax remains raw. |
 | Claude Code (PowerShell or Git Bash) | Passing and failing supported runs | Post-command views for eligible successful commands; shell rules still decide whether piping is allowed. |
-| Gemini CLI | Passing and failing runs | Eligible post-command results. |
+| Gemini CLI | Observe-only | Native deny changes successful shell execution to a failure; preserve native output and status. |
 | Qwen Code | Passing runs; a hook cannot replace a failing result | Eligible successful commands. |
-| GitHub Copilot CLI | Passing and failing runs | Eligible post-command results. Modern VS Code Copilot shares the adapter contract; no native VS Code session was verified. |
-| OpenCode | Passing and failing runs | Eligible post-command results. |
-| Pi | Successful complete Bash or supported PowerShell results | Native tool_result extension tested through Pi’s loader; failing, truncated or nested programmatic results remain raw. |
+| GitHub Copilot CLI | Eligible post-command view (contract/fixture) | Native current CLI detected; fresh offline native session was not qualified. Modern VS Code Copilot shares the hook contract; no native VS Code session was verified. |
+| OpenCode | Eligible post-command view (contract/fixture) | Native host executable not present in latest verification. |
+| Pi | Successful complete Bash or supported PowerShell results | Native Pi loader and real Bash producer qualified on Windows and WSL; failing, truncated or nested programmatic results remain raw. |
 | Oh My Pi | Successful complete Bash results | Extension verified with a shaped event and a real shell producer; actual OMP host not yet verified. |
+| DeepSeek Harness (DSH) | Completed native foreground successful stdout-only Bash/PowerShell via explicit overlay | Actual Windows native loader and PowerShell producer qualified. Canonical value/status unchanged; existing Workbench activation blocks Lodecut. No automatic profile mutation. |
+| Hermes Agent | No qualified automatic Lodecut replacement | Generic automatic replay did not save net tokens; manual CLI only. |
 | Kiro / ZCode | No safe automatic output replacement | Explicit manual CLI use only; observational hooks cannot replace output without changing native permission semantics. |
 | Cursor / Grok Build | No independent rewriting route | Unsupported as separate Lodecut adapters. |
 
@@ -125,7 +127,7 @@ These are host adapter capabilities, not a claim that every model, host version 
 
 ## Local diagnostics and accounting
 
-`doctor` reports local native profile/storage, registration markers, installed hash receipt and bounded log status, without editing or triggering a model. `savings` groups measured adapter-boundary bytes per app and hashed project, including measured recall output/argument bytes. Tokens are approximate bytes/4, not model-token counts or billing. `savings --project` selects the current project. Unknown streams are not treated as zero. [Accounting details and limitations](evidence/portable-metrics.md).
+`doctor` reports local native profile/storage, registration markers, native PATH/profile distinction, installed hash receipt and bounded log status, without editing or triggering a model. `savings` groups measured adapter-boundary bytes per app and hashed project, including measured recall output/argument bytes. Tokens are approximate bytes/4, not model-token counts or billing. `savings --project` selects the current project. Unknown streams are not treated as zero. Changed result counts include reductions and expansions, with the actual signed byte delta retained. [Accounting details and limitations](evidence/portable-metrics.md).
 
 ## Search and the note after compaction
 
@@ -138,3 +140,13 @@ These are host adapter capabilities, not a claim that every model, host version 
 ## Search and hook observation
 
 Literal `rg -n` or `rg --line-number` with safe flags can use ordered, reversible file-path groups. The native codec verifies its reconstruction and retained exact original before showing a profitable view. The qualified 1.6.0 implementation can factor one literal shared directory and optional filename once: in an `@LDC-RG-2` view join `@LDC-ROOT` + each `@F` part + optional `@LDC-TAIL` for the exact path, then read the original line-numbered rows beneath it. More detail in the [paired qualification](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.0/docs/evidence/successor-20261223.md). Native heading, machine outputs, compound commands, failed searches and unprofitable or already-previewed results retain their original presentation. The local observer separately records coarse hook decisions and supported terminal stream-byte counts. See [local usage accounting](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor).
+
+## In-client savings notices (local 1.6.1-dev.1)
+
+Each installed adapter has a local display mode: `lodecut display on` prints a short native user-only notice when a measured output shrinks; `lodecut display all` also shows unchanged or unmeasured results; `lodecut display off` silences notices; `lodecut display status` reports the selection. Run the installed executable for the intended profile, not an unrelated build. The default is off; mode only changes the local adapter state, not host permissions, prompts or model settings. The synchronous hook's `systemMessage` is separate from model-visible tool output and does not add `additionalContext`. Savings are per result, before retrieval; use `lodecut savings` for measured cumulative net savings and unknown coverage. Native terminal/SDK transport is verified; the Desktop Code engine is shared but the GUI shell has no documented arbitrary status panel API. No claim that a permanent third-party toolbar exists. The optional local dashboard remains useful for totals.
+
+## Visual budget helpers (local 1.6.1-dev.2)
+
+`lodecut vision info IMAGE` estimates Claude high-resolution vision tokens from dimensions. `vision preview IMAGE NEW.png [max-edge]` creates an explicitly lossy antialiased overview at 1280 px by default; `vision crop IMAGE NEW.png X Y WIDTH HEIGHT` creates an unscaled detail crop in original coordinates. PNG/JPEG input, PNG output, no overwrite, original unchanged; no provider calls. Neither mode silently modifies a Read/MCP image or claims visual/billing savings. Use the optional [lodecut-vision skill](../skills/lodecut-vision/SKILL.md) for deliberate preview-first visual QA, expanding to full detail when necessary. Native Windows and native WSL checks cover dimensions, transparent crop pixels, source preservation and overwrite refusal.
+
+Pi 1.10 native interactive footer shows the last finalized shell result's gross output-byte reduction from the text reaching this adapter to the native end event, not the session aggregate or billing. A candidate alone cannot earn savings; if another extension restores the original, savings are zero, and an unmatched final result is unmeasured. Existing display on/all/off controls it and headless sessions emit no user-only footer. [Native final-result chain proof](evidence/pi-final-recipient-20261224.md).

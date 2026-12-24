@@ -72,6 +72,10 @@ func TestPortableSavingsMixedAndPrivate(t *testing.T) {
 	if !strings.Contains(report, "approx tokens") || !strings.Contains(report, "not billing") {
 		t.Fatal("estimated token boundary not disclosed")
 	}
+	output.Reset()
+	if runSavings([]string{"--app", "gemini"}, &output, &stderr) != 0 || !strings.Contains(output.String(), "TOTAL  -  1/0/0  0  1  100  25  40  35  8.8") || !strings.Contains(output.String(), "Measured net: 35 B (+35.0%") || strings.Contains(output.String(), "codex  ") {
+		t.Fatalf("app-filtered totals or net summary incorrect: %s", output.String())
+	}
 }
 
 func TestPortableDailyRetentionAndCap(t *testing.T) {

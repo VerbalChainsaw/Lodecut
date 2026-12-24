@@ -13,9 +13,9 @@ import (
 	"strings"
 )
 
-// Agents whose hooks can replace a command's output after it has ended: Gemini
-// CLI, Qwen Code, GitHub Copilot (command line, app and VS Code share one
-// harness) and OpenCode, and Codex for commands that its own hook leaves alone.
+// Agents whose hooks can replace a command's output after it has ended: Qwen
+// Code, GitHub Copilot and OpenCode, and Codex for commands its own hook leaves
+// alone. Gemini's AfterTool observes only: a deny/reason becomes a tool error.
 // The command itself is never touched, so permission rules see what they always
 // saw. Each agent only differs in how it words a result.
 
@@ -23,6 +23,8 @@ type agentRun struct {
 	// The agent does not say when it drops earlier results from the
 	// conversation. Gemini CLI announces that before every single request.
 	forgets bool
+	// Only a native adapter with verified complete, successful stdout and empty stderr may opt in.
+	completeStdout bool
 
 	shell   string // "Bash", "PowerShell" or "cmd", for the recall command
 	session string
@@ -63,7 +65,13 @@ func agentRecallProgram(shell string) func() string {
 }
 
 // A command that Lodecut wrapped or that reads its store is finished already.
-var ownCommand = regexp.MustCompile(`(?i)(?:lodecut(?:\.exe)?|rtk-codex\.exe)|(?:lodecut|rtk)-output[\\/]|[\\/](?:auto|view)\.ps1\b`)
+// Match executable/adapter paths conservatively, but don't treat every
+// mention of the bare product name (e.g. rg -n Lodecut .) as an invocation.
+// A command-position bare executable or known CLI verb also covers POSIX
+// paths, quoted shell calls and nested wrappers without parsing their shell.
+var ownCommand = regexp.MustCompile(`(?i)(?:lodecut\.exe|rtk-codex\.exe|(?:lodecut|rtk)-output[\\/]|[\\/](?:auto|view)\.ps1\b)` +
+	`|(?:^|[;&|()\r\n])\s*(?:(?:command|exec|sudo|env)\s+)*["']?(?:[^\s"';&|()]*[\\/])?lodecut["']?(?:\s|$)` +
+	`|(?:^|[\s"'\\/])lodecut["']?\s+["']?(?:--host|--help|recall(?:-everywhere|-dir)?|terminal|snapshot|rerun|filter|git(?:-resolved)?|run|claude(?:-hook|-view)?|codex|agent(?:-hook)?|setup|doctor|savings|display|vision|version|prune|adopt|drain)(?:["']|\s|$)`)
 
 // The shorter text for one ended command, or "" to leave it.
 func (r agentRun) view() string {
@@ -75,9 +83,8 @@ func (r agentRun) view() string {
 		tool = "PowerShell"
 	}
 	raw := []byte(r.output)
-	if len(raw) > 0 && raw[len(raw)-1] != '\n' {
-		raw = append(raw, '\n') // most agents cut the last line end off
-	}
+	// Preserve the host-provided bytes, including whether its final line ends in LF.
+	// Existing views and retention consume the exact input, not reconstructed stdout.
 	command, folder := "", r.folder
 	if r.known {
 		if command = claudeCommand(tool, r.command); command != "" {
@@ -100,7 +107,11 @@ func (r agentRun) view() string {
 			session = ""
 		}
 		producing = labelFor(r.session, r.shell, r.folder, r.command)
-		view = everyday(session, key, r.command, raw)
+		if r.completeStdout && r.known && r.code == 0 && claudeCompound(r.command) && claudeCompoundEligible(r.command, raw) {
+			view = claudeCompoundView(session, key, r.command, raw)
+		} else {
+			view = everyday(session, key, r.command, raw)
+		}
 	} else {
 		if r.code != 0 && (strings.HasPrefix(command, "git ") || searchCommand(command)) {
 			return ""
@@ -122,27 +133,6 @@ func (r agentRun) view() string {
 
 // A result that the agent cut and saved. The hook names the file, and what the
 // agent shows of it has to be in there.
-func (r agentRun) tooLarge(path, shown string) string {
-	if !filepath.IsAbs(path) || recallDisabled() || ownCommand.MatchString(r.command) {
-		return ""
-	}
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > filterLimit {
-		return ""
-	}
-	raw, err := os.ReadFile(path)
-	if end := shown[len(shown)-min(len(shown), 200):]; err != nil || !strings.Contains(shown, path) || !bytes.Contains(raw, []byte(strings.TrimSpace(end))) {
-		return ""
-	}
-	recallProgram = agentRecallProgram(r.shell)
-	producing = labelFor(r.session, r.shell, r.folder, r.command)
-	view := oversized(r.command, raw)
-	if view != nil {
-		pruneRecall()
-	}
-	return string(view)
-}
-
 // Gemini CLI and Qwen Code wrap the output in lines of their own. They stay.
 // A program can print such lines too, so only the last ones, once each and in
 // the agent's order, are the agent's. An error text belongs to the output.
@@ -190,17 +180,20 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 	prior := metricsCallerApp
 	metricsCallerApp = name
 	defer func() { metricsCallerApp = prior }()
-	data, err := io.ReadAll(io.LimitReader(in, 2*filterLimit+1))
-	if err != nil || len(data) > 2*filterLimit {
+	data := boundedHookInput(in, name)
+	if data == nil {
 		return
 	}
-	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	answer := func(value any) {
 		encoder := json.NewEncoder(out)
 		encoder.SetEscapeHTML(false)
-		_ = encoder.Encode(value)
+		if err := encoder.Encode(value); err != nil {
+			recordHookDiagnostic(name, "hook_reply_failed")
+		}
 	}
 	switch name {
+	case "dsh":
+		dshFinished(data, out)
 	case "pi", "omp":
 		piFinished(name, data, out)
 	case "gemini", "qwen":
@@ -211,6 +204,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			} `json:"tool_response"`
 		}
 		if json.Unmarshal(data, &event) != nil {
+			recordHookDiagnostic(name, "hook_input_invalid")
 			return
 		}
 		switch event.Event {
@@ -233,8 +227,21 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			return
 		}
 		before, output, after, code, ok := geminiParts(text)
+		// The native host may have already clipped or summarized the tool
+		// result, or moved a process into the background. Do not credit that
+		// preview as a complete stream or read a host-owned persisted path.
+		if strings.Contains(text, "[Tool output truncated to conserve memory") ||
+			strings.Contains(text, "Command moved to background (PID:") ||
+			name == "gemini" && !ok {
+			if !ownCommand.MatchString(event.command()) {
+				observePortableResult(name, event.Session, event.ToolUse, event.Cwd, event.command(), "host", 0, 0, false, code, false, event.Event == "PostToolUseFailure")
+			}
+			return
+		}
 		if !ok {
-			observeAgentView(name, event.Session, event.ToolUse, event.Cwd, event.command(), []byte(text), nil, 0, false, event.Event == "PostToolUseFailure")
+			if !ownCommand.MatchString(event.command()) {
+				observePortableResult(name, event.Session, event.ToolUse, event.Cwd, event.command(), "host", 0, 0, false, 0, false, event.Event == "PostToolUseFailure")
+			}
 			return
 		}
 		folder := event.Cwd
@@ -246,8 +253,15 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 				}
 			}
 		}
+		if name == "gemini" {
+			// Gemini CLI 0.65.0 executeToolWithHooks treats AfterTool deny as
+			// execution_failed, even after success. A passive hook can report
+			// observed unchanged bytes but must not retain or substitute text.
+			observeAgentView(name, event.Session, event.ToolUse, folder, event.command(), []byte(text), nil, code, true)
+			return
+		}
 		handledCall = callID(event.Session, event.ToolUse)
-		view := agentRun{name == "gemini", agentShell(name), event.Session, event.Agent, folder, event.command(), output, code, true}.view()
+		view := agentRun{shell: agentShell(name), session: event.Session, agent: event.Agent, folder: folder, command: event.command(), output: output, code: code, known: true}.view()
 		var shown []byte
 		if view != "" && event.Event != "PostToolUseFailure" {
 			shown = []byte(before + strings.TrimRight(view, "\n") + after)
@@ -255,8 +269,6 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		observeAgentView(name, event.Session, event.ToolUse, folder, event.command(), []byte(text), shown, code, true)
 		switch {
 		case view == "" || event.Event == "PostToolUseFailure": // only recorded for the next run
-		case name == "gemini":
-			answer(map[string]string{"decision": "deny", "reason": before + strings.TrimRight(view, "\n") + after})
 		default:
 			answer(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PostToolUse",
 				"updatedToolOutput": map[string]string{"llmContent": before + strings.TrimRight(view, "\n") + after}}})
@@ -272,6 +284,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			Error   string                     `json:"error"`
 		}
 		if json.Unmarshal(data, &event) != nil {
+			recordHookDiagnostic(name, "hook_input_invalid")
 			return
 		}
 		if event.Trigger != "" && event.Tool == "" {
@@ -284,7 +297,9 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			return
 		}
 		if event.Error != "" {
-			observeAgentView(name, event.Session, "", event.Cwd, command, []byte(event.Error), nil, 0, false, true)
+			if !ownCommand.MatchString(command) {
+				observePortableResult(name, event.Session, "", event.Cwd, command, "host", 0, 0, false, 0, false, true)
+			}
 			return
 		}
 		if json.Unmarshal(event.Result["textResultForLlm"], &text) != nil {
@@ -292,11 +307,13 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		}
 		parts := copilotResult.FindStringSubmatch(text)
 		if parts == nil {
-			observeAgentView(name, event.Session, "", event.Cwd, command, []byte(text), nil, 0, false)
+			if !ownCommand.MatchString(command) {
+				observePortableResult(name, event.Session, "", event.Cwd, command, "host", 0, 0, false, 0, false)
+			}
 			return // still running, or another form
 		}
 		code, _ := strconv.Atoi(parts[3])
-		view := (agentRun{false, shell, event.Session, "", event.Cwd, command, parts[1], code, true}).view()
+		view := (agentRun{shell: shell, session: event.Session, folder: event.Cwd, command: command, output: parts[1], code: code, known: true}).view()
 		var shown []byte
 		if view != "" {
 			shown = []byte(strings.TrimRight(view, "\n") + "\n" + strings.TrimLeft(parts[2], "\n"))
@@ -316,6 +333,7 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 			Call    string `json:"call"`
 		}
 		if json.Unmarshal(data, &event) != nil {
+			recordHookDiagnostic(name, "hook_input_invalid")
 			return
 		}
 		if event.Event == "compact" {
@@ -329,12 +347,15 @@ func handleAgentHook(name string, in io.Reader, out io.Writer) {
 		if event.Exit != nil {
 			run.code, run.known = *event.Exit, true
 		}
-		view := ""
 		if event.File != "" {
-			view = run.tooLarge(event.File, event.Output)
-		} else {
-			view = run.view()
+			// The host owns the persisted original. Do not reopen or expand its
+			// preview, or count an unverified result as the complete stream.
+			if !ownCommand.MatchString(event.Command) {
+				observePortableResult(name, event.Session, event.Call, event.Folder, event.Command, "host", 0, 0, false, run.code, run.known)
+			}
+			return
 		}
+		view := run.view()
 		if view != "" {
 			answer(map[string]string{"output": view})
 		}
@@ -346,38 +367,9 @@ func background(value json.RawMessage) bool {
 	return len(value) > 0 && string(value) != "false" && string(value) != "null"
 }
 
-// Codex shows only the start and the end of a long result, and the hook gets no
-// more. When the command did nothing but print one file, the rest is there.
-var (
-	codexCut  = regexp.MustCompile(`^Warning: truncated output \([^\n]*\)\nTotal output lines: \d+\n\n`)
-	printFile = regexp.MustCompile(`(?i)^(?:cat|type|gc|get-content)(?: -raw| -path| -literalpath)* (?:"([^"$` + "`" + `*?]+)"|'([^'*?]+)'|([^\s"'$` + "`" + `*?;|&<>(){}\[\],-][^\s"'$` + "`" + `*?;|&<>(){}\[\],]*))(?: -raw)?$`)
-)
-
-func printedFile(command, folder, start string) []byte {
-	match := printFile.FindStringSubmatch(strings.TrimSpace(command))
-	if match == nil {
-		return nil
-	}
-	path := match[1] + match[2] + match[3]
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(folder, path)
-	}
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > filterLimit {
-		return nil
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	// It must be the very text that Codex printed.
-	line := func(text []byte) []byte { return bytes.ReplaceAll(text, []byte("\r\n"), []byte("\n")) }
-	head := line([]byte(start[:min(len(start), 1000)]))
-	if len(head) < 500 || !bytes.HasPrefix(line(raw), head) {
-		return nil
-	}
-	return raw
-}
+// A clipped host preview is not the original stream. Do not reconstruct a
+// command by opening its current file or count the preview as full evidence.
+var codexCut = regexp.MustCompile(`^Warning: truncated output \([^\n]*\)\nTotal output lines: \d+\n\n`)
 
 // Codex reports a result without its exit status, and what a hook puts in its
 // place is all the model gets.
@@ -403,27 +395,25 @@ func codexFinished(data []byte, out io.Writer) {
 	if runtime.GOOS != "windows" {
 		shell = "Bash"
 	}
-	if cut := codexCut.FindStringIndex(event.Response); cut != nil {
-		raw := printedFile(event.Input.Command, event.Cwd, event.Response[cut[1]:])
-		if raw == nil || recallDisabled() || ownCommand.MatchString(event.Input.Command) {
-			observeAgentView("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, []byte(event.Response), nil, 0, false)
-			return
+	if ownCommand.MatchString(event.Input.Command) && (strings.Contains(event.Input.Command, " -ReceiptId ") || strings.Contains(event.Input.Command, " --receipt ")) {
+		writeDisplayReply(out, nil, nativeResultDisplay(event.Session, event.ToolUse))
+		return
+	}
+	if codexCut.MatchString(event.Response) {
+		if !ownCommand.MatchString(event.Input.Command) {
+			observePortableResult("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, "host", 0, 0, false, 0, false)
+			writeDisplayReply(out, nil, resultDisplay(0, 0, false))
 		}
-		recallProgram = agentRecallProgram(shell)
-		producing = labelFor(event.Session, shell, event.Cwd, event.Input.Command)
-		view := oversized(event.Input.Command, raw)
-		if view != nil {
-			pruneRecall()
-			_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": string(view)})
-		}
-		observeAgentView("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, []byte(event.Response), view, 0, false)
 		return
 	}
 	view := (agentRun{shell: shell, session: event.Session, agent: event.Agent, folder: event.Cwd, command: event.Input.Command, output: event.Response}).view()
 	var shown []byte
 	if view != "" {
 		shown = []byte(fmt.Sprintf("%s\n%s", strings.TrimRight(view, "\n"), codexNoStatus))
-		_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": string(shown)})
+		writeDisplayReply(out, map[string]any{"decision": "block", "reason": string(shown)}, resultDisplay(int64(len(event.Response)), int64(len(shown)), true))
 	}
 	observeAgentView("codex", event.Session, event.ToolUse, event.Cwd, event.Input.Command, []byte(event.Response), shown, 0, false)
+	if shown == nil && !ownCommand.MatchString(event.Input.Command) {
+		writeDisplayReply(out, nil, resultDisplay(int64(len(event.Response)), int64(len(event.Response)), true))
+	}
 }

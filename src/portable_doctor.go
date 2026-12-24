@@ -191,10 +191,19 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 	} else {
 		fmt.Fprintln(out, "Local state: native path; no writes performed.")
 	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if hosts, err := setupHosts(home); err == nil {
+			fmt.Fprintln(out, "Host discovery (local; no launch or model calls):")
+			for _, h := range hosts {
+				fmt.Fprintf(out, "%s: %s\n", h.name, setupHostDescription(h))
+			}
+			reportUnsupportedHosts(home, out)
+		}
+	}
 	for _, t := range doctorTargets() {
 		fmt.Fprintf(out, "%s: ", t.name)
 		expected, registered := doctorReceipt(t)
-		p, err := os.Lstat(t.profile)
+		p, err := os.Stat(t.profile)
 		if os.IsNotExist(err) {
 			if registered {
 				fmt.Fprintln(out, "installation receipt remains but profile is missing. Restore the profile before setup.")
@@ -204,8 +213,8 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 			fmt.Fprintln(out, "profile absent (not installed or not initialized); open the app once before setup.")
 			continue
 		}
-		if err != nil || !p.IsDir() || p.Mode()&os.ModeSymlink != 0 || validateNativeStatePath(t.profile) != nil {
-			fmt.Fprintln(out, "profile inaccessible, linked or non-native; use a separate native profile.")
+		if err != nil || !p.IsDir() || validateNativeStatePath(t.profile) != nil || checkConfigDirs(t.profile, filepath.Dir(t.config)) != nil {
+			fmt.Fprintln(out, "profile inaccessible or non-native, or a linked directory below it; use a separate native profile.")
 			issues++
 			continue
 		}
@@ -282,6 +291,7 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(out, "Coverage warnings: preserve existing logs, use native local state, and check permissions/cap. Missing receipts do not imply a failed producer.")
 		issues++
 	}
+	issues += processLifecycleReport(out)
 	if issues > 0 {
 		fmt.Fprintf(out, "%d item(s) need attention. No files changed.\n", issues)
 		return 1

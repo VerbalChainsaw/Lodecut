@@ -92,7 +92,7 @@ func TestSupplementPreservesBytesAndDirectRecall(t *testing.T) {
 	}
 	id := nativeID(original)
 	header := expanded[prefix : len(expanded)-len(original[prefix:])]
-	if !bytes.Contains(header, []byte("WARNING: unique marker 27")) || !bytes.Contains(header, []byte("lodecut.exe")) || !bytes.Contains(header, []byte(id)) {
+	if !bytes.Contains(header, []byte("WARNING: unique marker 27")) || !bytes.Contains(header, []byte(programName())) || !bytes.Contains(header, []byte(id)) {
 		t.Fatal("recovery and diagnostics missing")
 	}
 	recalled, err := engine([]string{"recall", id, "--full"}, nil)
