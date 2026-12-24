@@ -49,7 +49,7 @@ A stronger competitive study would run matched, long investigative tasks under s
 
 Context Mode can be the better tool when broad indexed retrieval is the problem. In historical targeted-fact comparisons, its queries used less text than a broad earlier Lodecut view. Lodecut's advantage is focused: repeated native command execution and recoverable terminal evidence with little additional infrastructure. These tools are not interchangeable, and no overall market-leading performance claim is justified.
 
-The [local successor evidence](evidence/successor-20261223.md) adds a matched native Windows/Linux deep-search comparison, a native-heading control, and a known-fact query negative. It measures exact view/retrieval cost rather than attributing vendor microbenchmarks to another workload.
+The [local successor evidence](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.0/docs/evidence/successor-20261223.md) adds a matched native Windows/Linux deep-search comparison, a native-heading control, and a known-fact query negative. It measures exact view/retrieval cost rather than attributing vendor microbenchmarks to another workload.
 
 ## Platforms and adoption
 

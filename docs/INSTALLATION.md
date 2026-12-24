@@ -51,6 +51,8 @@ tar -xzf Lodecut-v1.6.0-core-linux-x64.tar.gz
 
 On Linux arm64 substitute the linux-arm64 archive name. On macOS substitute macos-x64 or macos-arm64 and verify with shasum -a 256 -c; these macOS builds have not been run on a Mac. Use setup install claude instead for Claude Code, or list both hosts if you use both. Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Optional Linux host integrations are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
 
+For a pre-publication 1.6.0 candidate, upgrade using the checksum-verified public archive once available; the same version string may refer to distinct candidate bytes. Do not transplant just an executable from a different package. To roll back use the retained prior archive and its normal host-specific removal/install instructions. Earlier working data remains; do not delete recall state merely because a package is replaced.
+
 ## From RTK-Codex (Windows)
 
 For an existing RTK-Codex 1.3.0 installation, run the Lodecut installer directly; do not uninstall the existing adapter first. For each app the installer

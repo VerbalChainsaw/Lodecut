@@ -14,6 +14,12 @@ Provenance: the exact Linux benchmark executable is not available. The matching 
 
 The prerelease Everywhere ELF replay was independently executed and checked before final 1.6.0 configuration/logging hardening; it is not a new full replay on the shipped bytes. Fetching every full recall handle was a deliberately expensive stress case and erased the savings. Actual later retrieval cost depends on use. [Full research and competitive comparison](RESEARCH.md) and [exact historical evidence](evidence/portable-metrics.md) separate measurements from platform and runtime capabilities.
 
+## Qualified 1.6.0 implementation
+
+The final native Linux executable replayed the same 376 recorded results: 267,095 to 113,567 output tokens (57.48% lower), 170 exact handles, zero mismatches; fetching all full handles adds 184,695 response tokens before call overhead. In an independent 160-file deep search, the corrected 1.6.0 implementation reduced the prior candidate's full views from 7,186 to 4,288 Windows tokens and 6,546 to 4,114 Linux tokens. Exact reconstruction passed. A modeled capped Windows view plus one required narrow lookup was 4,223 tokens; Linux required no lookup at 4,084 modeled tokens. Native planned queries for one known fact used only 66 and 62 tokens, respectively. This is output and retrieval evidence, not model-session productivity, coverage or billing.
+
+[Exact native report and reproduction](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.0/docs/evidence/successor-20261223.md).
+
 ## What improves the odds of a useful reduction?
 
 - Long streams with repeated passing tests, recurring build messages, log patterns or grouped search rows.
