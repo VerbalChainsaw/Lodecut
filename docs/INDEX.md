@@ -19,6 +19,7 @@ Current Windows and Linux x64 Core: [1.5.0 download and SHA-256](https://github.
 - [CodePlan2 / reverse decision on native state](DECISIONS-EVERYWHERE.md)
 - [Native agent compatibility matrix](evidence/everywhere-apps.md)
 - [Portable diagnostics, logging and savings](evidence/portable-metrics.md)
+- [Final candidate hardening receipt and release status](evidence/everywhere-final-hardening.md)
 
 ## Maintainer and historical reference
 

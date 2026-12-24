@@ -37,3 +37,7 @@ Director approved MIT for original Core; vendor Full remains separately licensed
 Director Job 4: work from public main 6404f98 on codex/lodecut-everywhere, return exact branch bundle and CODEX-REPORT.md for Claude to review; no real profile, tag, push or release. Read DECISIONS-EVERYWHERE.md, evidence/everywhere-apps.md and evidence/portable-metrics.md. Native-state guards in native_state*.go and store.go keep independent profiles/recall; setup.go owns discovery/preview, existing platform installers own changes; portable_metrics.go and portable_doctor.go report bounded local receipt accounting; about_saved.go ranks current-project stored lines. Review actual changed paths and focused evidence. Use Lodestar project context where available for continuity, not as a Lodecut dependency. Do not alter original published 1.4/1.5 assets or MIT license on this branch.
 
 [Integrated exact candidate verification and remaining limits](evidence/everywhere-verification.md).
+
+## Final candidate configuration and data-handoff review
+
+Read the [final hardening receipt](evidence/everywhere-final-hardening.md) for changed paths, observed failures, native verification, version boundaries and the exact remaining review requirement. Runtime commit 14890b7 on codex/lodecut-everywhere; upstream published 1.5.0 is not this revision. Use the source bundle, not public downloads, to review this candidate.

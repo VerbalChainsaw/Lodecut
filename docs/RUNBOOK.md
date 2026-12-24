@@ -40,6 +40,8 @@ Native Linux (including WSL), Windows and macOS have distinct state/profile path
 
 `doctor` performs read-only local checks, including installed executable receipt match (not proof a running model loaded it). `savings` reads capped local observation files grouped by app/project with retrieval cost. Native receipt logs and supplemental observations each cap at 2 MiB per UTC day, retain up to 30 days with opportunistic pruning, do not record raw command, output or query text, and can be disabled by LODECUT_OBSERVE_DISABLE. No scheduled task or service is needed. Existing optional Windows monitor remains compatible.
 
+A missing or duplicate owned hook, missing config with a remaining install receipt, or rejected accounting row makes candidate doctor return status 1. Preserve the current config before reapplying setup to that host. A customized legacy Copilot/OpenCode file must be preserved outside host discovery and its desired settings reapplied manually. A damaged tail is retained for diagnosis; the next valid receipt remains usable. No log deletion is necessary. See the [candidate audit receipt](evidence/everywhere-final-hardening.md).
+
 ## Troubleshooting
 
 Re-run the matching package installer for upgrades or remove it via the host-specific uninstall command in [installation](INSTALLATION.md). Keep the install manifest for troubleshooting conflicts. If a result has no recall reference, use the original command or its saved output; unsupported and small output may be raw. For developer operations, see [development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md).
