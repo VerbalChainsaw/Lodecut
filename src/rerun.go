@@ -1177,14 +1177,17 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 	code := status(producerErr)
 	var exit *exec.ExitError
 	exited := producerErr == nil || errors.As(producerErr, &exit)
+	if leftRunning {
+		out.giveBack()
+	}
 	out.finish(code, base)
 	if leftRunning {
 		_, _ = io.WriteString(view, childWaitNotice)
 	}
-	complete := exited && out.err == nil
-	rerunRemember(key, passKey, true, out.raw, code, exited && (!out.gaveBack || out.whole))
+	complete := !leftRunning && exited && out.err == nil
+	rerunRemember(key, passKey, true, out.raw, code, !leftRunning && exited && (!out.gaveBack || out.whole))
 	observeCompletion(receipt, "Rerun", code, rawOut.bytes(), 0, viewOut.bytes(), 0, complete && completeCounts(rawOut, viewOut))
-	if producerErr == nil && !complete {
+	if producerErr == nil && out.err != nil {
 		return 1
 	}
 	return code

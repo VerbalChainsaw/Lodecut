@@ -269,9 +269,8 @@ func snapshotEligible(data []byte) bool {
 
 // Use the existing gzip store and its exact read-back and retention lock.
 // Check prior intact entries before publishing the current bytes so an
-// evicted or damaged prior record can never masquerade as unchanged. The
-// Windows recall mutex is recursive on its owning (locked OS) thread, so
-// native publication can reuse this same lock. Commit the bounded metadata
+// evicted or damaged prior record can never masquerade as unchanged. Publish
+// both streams under this one lock on every OS. Commit the bounded metadata
 // only after both native entries are verified.
 func snapshotRemember(key string, stdout, stderr []byte, code int) (bool, error) {
 	dir, err := entriesDir()
@@ -305,7 +304,7 @@ func snapshotRemember(key string, stdout, stderr []byte, code int) (bool, error)
 				if info, err := os.Lstat(filepath.Join(dir, stream.id+".gz")); err == nil && !info.Mode().IsRegular() {
 					return errors.New("Lodecut snapshot entry is not a regular file")
 				}
-				if err := keepNative(stream.data, stream.id); err != nil {
+				if err := keepNativeIn(dir, stream.data, stream.id, true); err != nil {
 					return err
 				}
 			}
@@ -417,7 +416,7 @@ func runSnapshotCommandObserved(scope, receipt string, cmd *exec.Cmd, out, errOu
 	childOut, rawOut := countObserved(stdout, measure)
 	childErr, rawErr := countObserved(stderr, measure)
 	cmd.Stdout, cmd.Stderr = childOut, childErr
-	producerErr := cmd.Run()
+	leftRunning, producerErr := runChild(cmd)
 	code := status(producerErr)
 	_, exited := producerErr.(*exec.ExitError)
 	finish := func(code int, complete bool) int {
@@ -425,13 +424,16 @@ func runSnapshotCommandObserved(scope, receipt string, cmd *exec.Cmd, out, errOu
 			complete && completeCounts(rawOut, rawErr, viewOut, viewErr))
 		return code
 	}
-	if budget.overflow.Load() || (producerErr != nil && !exited) {
+	if leftRunning || budget.overflow.Load() || (producerErr != nil && !exited) {
 		snapshotForget(key)
 		outErr, errErr := stdout.flush(), stderr.flush()
+		if leftRunning && outErr == nil {
+			_, outErr = io.WriteString(out, childWaitNotice)
+		}
 		if producerErr == nil && (outErr != nil || errErr != nil) {
 			return finish(1, false)
 		}
-		return finish(code, (producerErr == nil || exited) && outErr == nil && errErr == nil)
+		return finish(code, !leftRunning && (producerErr == nil || exited) && outErr == nil && errErr == nil)
 	}
 	outView, errView := snapshotPresent(key, stdout.buffer.Bytes(), stderr.buffer.Bytes(), code)
 	_, outErr := out.Write(outView)

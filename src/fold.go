@@ -225,6 +225,12 @@ func keepNative(raw []byte, id string) error {
 	if err != nil {
 		return err
 	}
+	return keepNativeIn(dir, raw, id, false)
+}
+
+// A snapshot already owns this directory's recall lock across both streams
+// and the index commit. Reacquiring it works on Windows but stalls Unix flock.
+func keepNativeIn(dir string, raw []byte, id string, locked bool) error {
 	pending, err := os.MkdirTemp(dir, "pending-")
 	if err != nil {
 		return err
@@ -264,7 +270,7 @@ func keepNative(raw []byte, id string) error {
 		return err
 	}
 	name := id + ".gz"
-	return withRecallLock(dir, func() error {
+	commit := func() error {
 		if err := makeRoom(dir, name, info.Size(), 1); err != nil {
 			return err
 		}
@@ -273,7 +279,11 @@ func keepNative(raw []byte, id string) error {
 		}
 		labelSaved(dir, id, raw)
 		return nil
-	})
+	}
+	if locked {
+		return commit()
+	}
+	return withRecallLock(dir, commit)
 }
 
 func readNative(path, id string) ([]byte, error) {

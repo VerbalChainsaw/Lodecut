@@ -122,7 +122,7 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		done <- err
 	}()
 	leftRunning, err := runChild(c)
-	ok.Store(err == nil)
+	ok.Store(err == nil && !leftRunning)
 	_ = feed.Close()
 	_ = w.Close()
 	ferr := <-done
@@ -140,9 +140,9 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 	}
 	_, exited := err.(*exec.ExitError)
 	if tap != nil {
-		tap.exited = err == nil || exited
+		tap.exited = !leftRunning && (err == nil || exited)
 	}
-	complete := (err == nil || exited) && ferr == nil && serr == nil &&
+	complete := !leftRunning && (err == nil || exited) && ferr == nil && serr == nil &&
 		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil) &&
 		(observedMode != "Rerun" || tap != nil)
 	code := 0

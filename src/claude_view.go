@@ -335,7 +335,7 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 		tap := &rerunTap{}
 		err := filterHeld(io.TeeReader(input, tap), stdout, "--terminal-tests", func() bool { return source.code == 0 }, 500*time.Millisecond, time.Second)
 		if !stopped.Load() {
-			remember(tap.raw, !tap.over && err == nil)
+			remember(tap.raw, !left.Load() && !tap.over && err == nil)
 			finished = err == nil
 			return 0
 		}
@@ -363,8 +363,11 @@ func runClaudeView(args []string, stdin io.Reader, stdout io.Writer) int {
 		stream.finish(exitStopped, base)
 		return 143
 	}
+	if left.Load() || copyErr != nil {
+		stream.giveBack()
+	}
 	stream.finish(source.code, base)
-	remember(stream.raw, !stream.gaveBack || stream.whole)
+	remember(stream.raw, !left.Load() && copyErr == nil && (!stream.gaveBack || stream.whole))
 	finished = copyErr == nil
 	return 0
 }
