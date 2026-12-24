@@ -22,7 +22,7 @@ Windows needs PowerShell 7.2+ and the complete candidate package; a binary copie
 
 ## Select the correct package
 
-Lodecut Core offers Windows x64 and native Linux x64 packages. The Windows package contains a Go executable and PowerShell installer. Normal use needs
+The 1.6.0 review kit contains Windows x64, Linux x64 and arm64, and build-only macOS x64 and arm64 packages. The following examples assume the 1.6.0 kit, not the public 1.5.0 downloads. The Windows package contains a Go executable and PowerShell installer. Normal use needs
 PowerShell 7.2+ for the Codex adapter, the relevant host agent, and no separate
 Go, Node or legacy RTK installation. Verify the exact
 archive against the SHA-256 sidecar and extract the whole ZIP into a durable
@@ -30,19 +30,19 @@ folder. Do not mix files between versions. Only the separate Full build carries
 the upstream legacy engine; see [third-party terms](../THIRD_PARTY.md).
 
 ```powershell
-Get-FileHash -LiteralPath .\Lodecut-v1.5.0-core-win-x64.zip -Algorithm SHA256
-Expand-Archive -LiteralPath .\Lodecut-v1.5.0-core-win-x64.zip -DestinationPath .\lodecut-1.5.0
-Set-Location .\lodecut-1.5.0
+Get-FileHash -LiteralPath .\Lodecut-v1.6.0-core-win-x64.zip -Algorithm SHA256
+Expand-Archive -LiteralPath .\Lodecut-v1.6.0-core-win-x64.zip -DestinationPath .\lodecut-1.6.0
+Set-Location .\lodecut-1.6.0
 .\src\lodecut.exe version
 ```
 
 ## Linux x64 and WSL
 
-Download the Linux tar.gz and its SHA-256 sidecar from the [current release](https://github.com/VerbalChainsaw/Lodecut/releases/latest). Run:
+For the 1.6.0 candidate, use the Linux tar.gz and its matching SHA-256 sidecar from the review packet. The [public release list](https://github.com/VerbalChainsaw/Lodecut/releases) is separate. Run:
 
 ```bash
-sha256sum -c Lodecut-v1.5.0-core-linux-x64.tar.gz.sha256
-tar -xzf Lodecut-v1.5.0-core-linux-x64.tar.gz
+sha256sum -c Lodecut-v1.6.0-core-linux-x64.tar.gz.sha256
+tar -xzf Lodecut-v1.6.0-core-linux-x64.tar.gz
 ./lodecut version
 ./lodecut codex install
 ./lodecut claude install

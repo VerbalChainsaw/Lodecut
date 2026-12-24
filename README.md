@@ -8,7 +8,7 @@ Lodecut is a local terminal-output adapter for coding agents. It reduces repetit
 
 ## Everywhere review candidate (unreleased)
 
-The review branch adds native Linux x64/arm64 and macOS x64/arm64 build/package paths; Mac execution remains unqualified. Use a native profile and store per OS, including WSL. This branch adds unified discovery/preview, safe config backup, local reason logs, diagnostics/savings, ranked retained-output search, Pi and Oh My Pi (OMP) integrations. The existing published 1.5.0 links remain stable release links, not downloads for this candidate.
+The [1.6.0 review candidate](docs/RELEASE-1.6.0.md) adds native Linux x64/arm64 and macOS x64/arm64 build/package paths; Mac execution remains unqualified. Use a native profile and store per OS, including WSL. This branch adds unified discovery/preview, safe config backup, local reason logs, diagnostics/savings, ranked retained-output search, Pi and Oh My Pi (OMP) integrations. The existing published 1.5.0 links remain stable release links, not downloads for this candidate.
 
 From the extracted candidate package, `lodecut setup` previews detected apps and changes, `lodecut setup install` applies those changes, and `lodecut setup remove` removes owned integrations. On Windows run `.\src\lodecut.exe` from the complete package; native Linux/macOS use `./lodecut`. Run `doctor` for diagnostics, `savings` for local adapter-byte estimates and `savings --project` for the current project. Use `recall --all --about "WORDS"` to find likely matching facts across retained current-project outputs.
 

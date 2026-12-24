@@ -40,4 +40,4 @@ Director Job 4: work from public main 6404f98 on codex/lodecut-everywhere, retur
 
 ## Final candidate configuration and data-handoff review
 
-Read the [final hardening receipt](evidence/everywhere-final-hardening.md) for changed paths, observed failures, native verification, version boundaries and the exact remaining review requirement. Runtime commit 14890b7 on codex/lodecut-everywhere; upstream published 1.5.0 is not this revision. Use the source bundle, not public downloads, to review this candidate.
+Read the [final hardening receipt](evidence/everywhere-final-hardening.md) for changed paths, observed failures, native verification, version boundaries and the exact remaining review requirement. Hardening commit 14890b7 on codex/lodecut-everywhere, with subsequent 1.6.0 version stamp and [release notes](RELEASE-1.6.0.md); upstream published 1.5.0 is not this revision. Use the source bundle, not public downloads, to review this candidate.

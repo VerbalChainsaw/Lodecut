@@ -26,10 +26,10 @@ else:
 if not valid:
     raise SystemExit(f"Binary does not match requested {args.platform} {args.arch}")
 args.output.mkdir(parents=True, exist_ok=True)
-archive = args.output / f"Lodecut-v1.5.0-core-{args.platform}-{args.arch}.tar.gz"
+archive = args.output / f"Lodecut-v1.6.0-core-{args.platform}-{args.arch}.tar.gz"
 names = ["LICENSE", "README.md", "THIRD_PARTY.md", "docs/INDEX.md",
          "docs/INSTALLATION.md", "docs/FEATURES.md", "docs/RUNBOOK.md",
-         "docs/EVIDENCE.md", "docs/RESEARCH.md", "docs/RELEASE-1.5.0.md",
+         "docs/EVIDENCE.md", "docs/RESEARCH.md", "docs/RELEASE-1.6.0.md", "docs/RELEASE-1.5.0.md",
          "docs/DECISIONS-EVERYWHERE.md", "docs/evidence/everywhere-apps.md", "docs/evidence/portable-metrics.md", "docs/evidence/everywhere-final-hardening.md",
          "notices/GO-LICENSE", "notices/GO-PATENTS"]
 def mode(info):

@@ -16,6 +16,7 @@ Current Windows and Linux x64 Core: [1.5.0 download and SHA-256](https://github.
 
 ## Everywhere review candidate (unreleased)
 
+- [1.6.0 candidate release notes and package guide](RELEASE-1.6.0.md)
 - [CodePlan2 / reverse decision on native state](DECISIONS-EVERYWHERE.md)
 - [Native agent compatibility matrix](evidence/everywhere-apps.md)
 - [Portable diagnostics, logging and savings](evidence/portable-metrics.md)
