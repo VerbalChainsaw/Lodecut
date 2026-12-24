@@ -170,7 +170,7 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 				return nil, false, fmt.Errorf("%s: %w", add.event, err)
 			}
 		}
-		present := false
+		present, correct := 0, 0
 		for _, group := range groups {
 			members, err := readMembers(group)
 			if err != nil {
@@ -193,17 +193,26 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 				kept = append(kept, group)
 				continue
 			}
-			present = true
+			present += len(hooks) - len(others)
+			var matcher string
+			if json.Unmarshal(getMember(members, "matcher"), &matcher) == nil && matcher == add.matcher {
+				for _, hook := range hooks {
+					var h execHook
+					if isOurs(hook) && json.Unmarshal(hook, &h) == nil && h.Type == "command" {
+						correct++
+					}
+				}
+			}
 			if len(others) > 0 {
 				kept = append(kept, writeMembers(setMember(members, "hooks", encodeRaw(others))))
 			}
 		}
-		if install == present {
+		if install && present == 1 && correct == 1 || !install && present == 0 {
 			continue
 		}
 		changed = true
 		if install {
-			kept = append(groups, encodeRaw(struct {
+			kept = append(kept, encodeRaw(struct {
 				Matcher string `json:"matcher,omitempty"`
 				Hooks   []any  `json:"hooks"`
 			}{add.matcher, []any{add.hook}}))

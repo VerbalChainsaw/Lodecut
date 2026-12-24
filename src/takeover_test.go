@@ -91,8 +91,8 @@ func TestSetupReplacesRTKForAgents(t *testing.T) {
 		t.Fatal(err)
 	}
 	putFile(t, filepath.Join(user, ".gemini", "settings.json"), string(gemini))
-	putFile(t, filepath.Join(user, ".copilot", "hooks", "rtk-codex.json"), `{"comment":"Added by RTK-Codex"}`)
-	putFile(t, filepath.Join(user, ".config", "opencode", "plugins", "rtk-codex.js"), "// Added by RTK-Codex. After")
+	putFile(t, filepath.Join(user, ".copilot", "hooks", "rtk-codex.json"), string(legacyAgentConfig("copilot", exe)))
+	putFile(t, filepath.Join(user, ".config", "opencode", "plugins", "rtk-codex.js"), string(legacyAgentConfig("opencode", exe)))
 	putFile(t, exe, "old program")
 	putFile(t, filepath.Join(folder, rtkRecord), string(encodeRaw(rtkInstall{Version: 1, SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte("old program"))), Agents: []string{"gemini", "copilot", "opencode"}})))
 	putFile(t, filepath.Join(folder, "."+rtkState, "entries", strings.Repeat("b", 32)+".gz"), "kept")

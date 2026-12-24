@@ -271,13 +271,19 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 		wanted[name] = true
 	}
 	var chosen []setupHost
+	missing := false
 	for _, h := range hosts {
 		if len(args) > 0 && !wanted[h.name] {
 			continue
 		}
 		delete(wanted, h.name)
 		if !h.present {
-			fmt.Fprintf(out, "%s: not detected (no profile or CLI); skipped\n", h.name)
+			if len(args) > 0 && install && !plan {
+				fmt.Fprintf(errOut, "%s: requested host has no detected profile or CLI. Open or install the host first; no hosts updated.\n", h.name)
+				missing = true
+			} else {
+				fmt.Fprintf(out, "%s: not detected (no profile or CLI); skipped\n", h.name)
+			}
 			continue
 		}
 		chosen = append(chosen, h)
@@ -287,6 +293,9 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 			fmt.Fprintln(errOut, "Unknown host:", k)
 		}
 		return 2
+	}
+	if missing {
+		return 1
 	}
 	if len(chosen) == 0 {
 		fmt.Fprintln(out, "No matching supported agent profiles found. Open the host once, then retry.")

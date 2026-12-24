@@ -250,7 +250,7 @@ func appendLocalObservation(root, ledger string, now time.Time, record any) bool
 	defer release()
 	path := filepath.Join(dir, now.UTC().Format("2006-01-02")+".jsonl")
 	before, err := os.Lstat(path)
-	flags := os.O_APPEND | os.O_WRONLY
+	flags := os.O_APPEND | os.O_RDWR
 	if os.IsNotExist(err) {
 		pruneLocalObservations(dir, now)
 		flags |= os.O_CREATE | os.O_EXCL
@@ -266,6 +266,20 @@ func appendLocalObservation(root, ledger string, now time.Time, record any) bool
 	if err != nil || !info.Mode().IsRegular() || (before != nil && !os.SameFile(before, info)) ||
 		info.Size() > hookObservationMaxBytes-int64(len(data)) {
 		return false
+	}
+	// A process can die before the newline reaches disk. Keep that tail as
+	// evidence, but don't concatenate and lose the next valid receipt.
+	if info.Size() > 0 {
+		var tail [1]byte
+		if _, err := f.ReadAt(tail[:], info.Size()-1); err != nil {
+			return false
+		}
+		if tail[0] != '\n' {
+			if info.Size() >= hookObservationMaxBytes-int64(len(data)) {
+				return false
+			}
+			data = append([]byte{'\n'}, data...)
+		}
 	}
 	n, err := f.Write(data)
 	if err != nil || n != len(data) {

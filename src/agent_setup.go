@@ -21,6 +21,22 @@ import (
 //go:embed opencode.js
 var opencodePlugin string
 
+// Exact RTK-Codex v1.3.0 generated OpenCode adapter, pinned for migration;
+// only a complete known adapter is removable, never a comment/marker alone.
+//
+//go:embed legacy-opencode.txt
+var legacyOpenCode string
+
+func legacyAgentConfig(name, exe string) []byte {
+	switch name {
+	case "opencode":
+		return []byte(strings.Replace(legacyOpenCode, "__RTK__", string(encodeRaw(exe)), 1))
+	case "copilot":
+		return bytes.ReplaceAll(copilotConfig(exe, false), []byte(`"Added by Lodecut"`), []byte(`"Added by RTK-Codex"`))
+	}
+	return nil
+}
+
 const agentFileMark = "Lodecut"
 
 type agentTarget struct {
@@ -180,23 +196,26 @@ func agentSetupAlone(user, name string, install, preview, allowInit bool) (strin
 		if old, err = readRtkInstall(filepath.Join(user, rtkAgentFolder)); err != nil {
 			return "", err
 		}
-		if agent.text != nil {
+		if name == "copilot" || name == "opencode" {
 			oldFile = filepath.Join(home, filepath.FromSlash(strings.Replace(agent.file, "lodecut", "rtk-codex", 1)))
-			var readErr error
-			oldBytes, readErr = readRegular(oldFile)
-			if readErr != nil {
-				return "", readErr
+			oldBytes, err = readRegular(oldFile)
+			if err != nil {
+				return "", err
 			}
-			if !bytes.Contains(oldBytes, []byte("Added by "+rtkName)) {
+			if oldBytes == nil || !slices.Contains(old.Agents, name) && !bytes.Contains(oldBytes, []byte("Added by "+rtkName)) {
 				oldFile = ""
+			} else {
+				normalize := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+				if !bytes.Equal(normalize(oldBytes), normalize(legacyAgentConfig(name, filepath.Join(old.folder, rtkProgram)))) {
+					return "", fmt.Errorf("customized legacy %s configuration: %s. Preserve it outside host discovery before migrating; no changes made to this adapter", name, oldFile)
+				}
 			}
-			if oldFile != "" && strings.HasSuffix(oldFile, ".json") && !json.Valid(oldBytes) {
-				return "", fmt.Errorf("%s is not valid JSON; leave it untouched", oldFile)
+		} else if agent.text == nil {
+			if without, err := agent.edit(before, path, filepath.Join(old.folder, rtkProgram), false); err != nil {
+				return "", err
+			} else if without != nil {
+				base = without
 			}
-		} else if without, err := agent.edit(before, path, filepath.Join(old.folder, rtkProgram), false); err != nil {
-			return "", err
-		} else if without != nil {
-			base = without
 		}
 	}
 	after, err := agent.edit(base, path, target, install)

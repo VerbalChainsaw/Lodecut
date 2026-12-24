@@ -45,15 +45,23 @@ func isDoctorJSONObject(data []byte) bool {
 }
 
 // Compare the installed executable to the receipt rather than trusting a filename.
-func doctorBinaryReceipt(t doctorTarget) bool {
+func doctorReceipt(t doctorTarget) (string, bool) {
 	folder := filepath.Dir(t.binary)
 	record := ".lodecut-install.json"
 	if t.name == "codex" && runtime.GOOS != "windows" {
 		record = ".lodecut-linux-install.json"
 	}
-	b, err := readRegular(filepath.Join(folder, record))
+	path := filepath.Join(folder, record)
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return "", false
+	}
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1024*1024 {
+		return "", true
+	}
+	b, err := readRegular(path)
 	if err != nil || len(b) == 0 || len(b) > 1024*1024 {
-		return false
+		return "", true
 	}
 	var receipt struct {
 		Version int               `json:"version"`
@@ -63,7 +71,7 @@ func doctorBinaryReceipt(t doctorTarget) bool {
 		Agents  []string          `json:"agents"`
 	}
 	if json.Unmarshal(b, &receipt) != nil || receipt.Version != 1 {
-		return false
+		return "", true
 	}
 	expected := receipt.SHA256
 	if t.name == "codex" {
@@ -81,9 +89,13 @@ func doctorBinaryReceipt(t doctorTarget) bool {
 			}
 		}
 		if !found {
-			return false
+			return "", false
 		}
 	}
+	return expected, true
+}
+
+func doctorBinaryReceipt(t doctorTarget, expected string) bool {
 	f, err := os.Open(t.binary)
 	if err != nil {
 		return false
@@ -94,6 +106,58 @@ func doctorBinaryReceipt(t doctorTarget) bool {
 		return false
 	}
 	return expected != "" && strings.EqualFold(fmt.Sprintf("%x", digest.Sum(nil)), expected)
+}
+
+// Check the installer schema in memory: a marker can outlive a missing event.
+func doctorConfiguration(t doctorTarget, data []byte) bool {
+	if t.name == "claude" {
+		change, _, err := editClaudeSettings(data, t.binary, nil, true)
+		return err == nil && change == nil
+	}
+	if a := agentTargets[t.name]; a != nil {
+		change, err := a.edit(data, t.config, t.binary, true)
+		if a.text != nil && err == nil {
+			return bytes.Equal(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")), bytes.ReplaceAll(a.text(t.binary), []byte("\r\n"), []byte("\n")))
+		}
+		return err == nil && change == nil
+	}
+	var c struct {
+		Hooks map[string][]struct {
+			Matcher string
+			Hooks   []execHook
+		}
+	}
+	if json.Unmarshal(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}), &c) != nil {
+		return false
+	}
+	cmd := posixQuote(t.binary)
+	if runtime.GOOS == "windows" {
+		cmd = filepath.ToSlash(t.binary)
+		if !claudePlainPath.MatchString(strings.ReplaceAll(cmd, "~", "_")) {
+			cmd = filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe") + " /d /c \"" + cmd + "\""
+		}
+	}
+	for event, matcher := range map[string]string{"PreToolUse": "^Bash$", "PostToolUse": "^Bash$", "SessionStart": "compact"} {
+		count, correct := 0, 0
+		for _, g := range c.Hooks[event] {
+			for _, h := range g.Hooks {
+				match := h.Command == cmd
+				if runtime.GOOS == "windows" {
+					match = strings.EqualFold(filepath.ToSlash(h.Command), filepath.ToSlash(cmd))
+				}
+				if match {
+					count++
+					if h.Type == "command" && len(h.Args) == 0 && g.Matcher == matcher {
+						correct++
+					}
+				}
+			}
+		}
+		if count != 1 || correct != 1 {
+			return false
+		}
+	}
+	return true
 }
 
 // Read-only and intentionally does not echo paths, settings, credentials,
@@ -129,8 +193,14 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 	}
 	for _, t := range doctorTargets() {
 		fmt.Fprintf(out, "%s: ", t.name)
+		expected, registered := doctorReceipt(t)
 		p, err := os.Lstat(t.profile)
 		if os.IsNotExist(err) {
+			if registered {
+				fmt.Fprintln(out, "installation receipt remains but profile is missing. Restore the profile before setup.")
+				issues++
+				continue
+			}
 			fmt.Fprintln(out, "profile absent (not installed or not initialized); open the app once before setup.")
 			continue
 		}
@@ -141,6 +211,11 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 		}
 		before, err := os.Lstat(t.config)
 		if os.IsNotExist(err) {
+			if registered {
+				fmt.Fprintln(out, "installation receipt remains but configuration is missing. Preview setup, then reinstall this host.")
+				issues++
+				continue
+			}
 			fmt.Fprintln(out, "no Lodecut configuration; run lodecut setup to preview, then setup install.")
 			continue
 		}
@@ -175,6 +250,11 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 			continue
 		}
 		if !bytes.Contains(bytes.ToLower(data), []byte("lodecut")) {
+			if registered {
+				fmt.Fprintln(out, "installation receipt remains but adapter registration is missing. Preview setup, then reinstall this host.")
+				issues++
+				continue
+			}
 			fmt.Fprintln(out, "no Lodecut marker detected. Run lodecut setup to preview, then setup install.")
 			continue
 		}
@@ -184,22 +264,20 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 			issues++
 			continue
 		}
-		if !doctorBinaryReceipt(t) {
+		if !registered || !doctorBinaryReceipt(t, expected) {
 			fmt.Fprintln(out, "Lodecut marker and binary present, but installation receipt or hash is missing/mismatched. Preserve edits; use the matching package setup preview.")
+			issues++
+			continue
+		}
+		if !doctorConfiguration(t, data) {
+			fmt.Fprintln(out, "adapter configuration incomplete, edited or out of date. Preserve custom settings, review setup preview and repair the indicated host.")
 			issues++
 			continue
 		}
 		fmt.Fprintln(out, "Lodecut marker and native executable match the installation receipt; check app hook enable/trust status and open a fresh session. Marker is not proof of active native hooks.")
 	}
-	coverage := metricsCoverage{}
-	for _, root := range metricsRoots() {
-		for _, ledger := range []string{"hook-observations", portableLedger} {
-			readMetricsRows(root.path, ledger, observationDays, &coverage, func(_ []byte, _ string) {})
-		}
-	}
-	// The CLI's data report applies strict row validation; doctor only scans
-	// bounded file coverage, then recommends savings for rejected rows.
-	fmt.Fprintf(out, "Receipt files readable: %d; unsafe/inaccessible: %d; near daily cap: %d. Run lodecut savings for actual accounting.\n", coverage.files, coverage.rejected, coverage.clipped)
+	_, coverage := collectSavings()
+	fmt.Fprintf(out, "Receipt files readable: %d; rejected rows or inaccessible files: %d; near daily cap: %d. Run lodecut savings for accounting.\n", coverage.files, coverage.rejected, coverage.clipped)
 	if coverage.rejected > 0 || coverage.clipped > 0 {
 		fmt.Fprintln(out, "Coverage warnings: preserve existing logs, use native local state, and check permissions/cap. Missing receipts do not imply a failed producer.")
 		issues++

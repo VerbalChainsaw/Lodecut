@@ -349,16 +349,8 @@ func addMetricResult(t *metricTotals, raw, view int64, complete, known bool, sta
 	t.shown += view
 }
 
-func runSavings(args []string, out, errOut io.Writer) int {
-	if len(args) > 1 || len(args) == 1 && args[0] != "--project" {
-		fmt.Fprintln(errOut, "usage: lodecut savings [--project]")
-		return 2
-	}
-	filter := ""
-	if len(args) == 1 {
-		cwd, _ := os.Getwd()
-		filter = projectIdentity(cwd)
-	}
+// Doctor and savings use identical bounded reads, validation and deduplication.
+func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 	counts := map[metricKey]*metricTotals{}
 	get := func(k metricKey) *metricTotals {
 		if counts[k] == nil {
@@ -526,6 +518,20 @@ func runSavings(args []string, out, errOut io.Writer) int {
 			t.failures++
 		}
 	}
+	return counts, coverage
+}
+
+func runSavings(args []string, out, errOut io.Writer) int {
+	if len(args) > 1 || len(args) == 1 && args[0] != "--project" {
+		fmt.Fprintln(errOut, "usage: lodecut savings [--project]")
+		return 2
+	}
+	filter := ""
+	if len(args) == 1 {
+		cwd, _ := os.Getwd()
+		filter = projectIdentity(cwd)
+	}
+	counts, coverage := collectSavings()
 	fmt.Fprintf(out, "Lodecut local savings, last %d UTC days (bytes measured at adapter boundary; approx tokens = bytes / 4, not billing)\n", observationDays)
 	fmt.Fprintf(out, "Sources: %d bounded receipt files; %d rejected/inaccessible; %d near daily cap. Unknown includes bypasses without byte counts. Missing, clipped or unsupported streams can be unmeasured. Host post-results can already be truncated.\n", coverage.files, coverage.rejected, coverage.clipped)
 	if filter != "" {
