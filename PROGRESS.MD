@@ -42,8 +42,8 @@ MIT license for original Core; Windows and native Linux x64 packages, independen
 
 [Verified 1.5.0 delivery receipt](docs/evidence/1.5.0-delivery.md).
 
-## Everywhere candidate
+## Lodecut 1.6.0 release preparation
 
-Implementations and verification scoped to codex/lodecut-everywhere; see the native coverage matrix and portable metrics evidence. Publication and actual user-profile installation are held.
+Implementation e5e14c6393c6d054a6aeb69f5fee30ce495dfe26 is verified in disposable profiles. The release worktree prepares public-facing documentation; runtime and package tooling remain identical to the reviewed source. The actual user-profile install is separate. Publication is recorded only after the remote release and its assets are verified.
 
 [Executed verification receipt with package hashes and 376-record replay](docs/evidence/everywhere-verification.md).
