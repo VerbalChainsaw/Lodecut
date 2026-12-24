@@ -6,9 +6,9 @@ Use Go 1.26.12+ targeting Windows amd64 and PowerShell 7.2+. Source-only checks 
 
 Verify the ZIP's SHA-256. Use scripts/smoke-core.ps1 -Zip ZIP on the extracted Core, and the installer suite on extracted Full. Test fresh Codex commands against the actual installed version. Download published assets and compare checksums and runtime hashes. To roll back to v1.1 uninstall the current release, install the previous ZIP, and reverify the hook. Existing data remains.
 
-## Everywhere review candidate
+## Multi-platform release builds
 
-Cross-build Go with CGO_ENABLED=0 on windows/amd64, linux/amd64, linux/arm64, darwin/amd64 and darwin/arm64. The package-linux.py script accepts --platform linux|macos and --arch x64|arm64; it checks architecture/magic and executable digest and preserves executable mode in the tar.gz. This branch is for review, not an authorization to tag, publish or install into a real profile. Verify host capability using disposable homes; macOS remains build-only without a native Mac. Use `scripts/workload-audit/replay-claude.py capture` with the recovered historical 376-record corpus, and `score` with tiktoken o200k_base to compare recorded output. The exact original 1.4 benchmark binary is not available, so retain distinct reconstruction/candidate results.
+Cross-build Go with CGO_ENABLED=0 on windows/amd64, linux/amd64, linux/arm64, darwin/amd64 and darwin/arm64. The package-linux.py script accepts --platform linux|macos and --arch x64|arm64; it checks architecture/magic and executable digest and preserves executable mode in the tar.gz. Use the versioned package and checksum for the authorized target release; never overwrite older release assets. Verify host capability using disposable homes; macOS remains build-only without a native Mac. Use `scripts/workload-audit/replay-claude.py capture` with the recovered historical 376-record corpus, and `score` with tiktoken o200k_base to compare recorded output. The exact original 1.4 benchmark binary is not available, so retain distinct reconstruction/candidate results.
 
 ## Native Linux Core
 

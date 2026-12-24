@@ -114,16 +114,16 @@ A result is left alone when it is under 2,000 characters, when the shorter form 
 | Claude Code (PowerShell or Git Bash) | Passing and failing supported runs | Post-command views for eligible successful commands; shell rules still decide whether piping is allowed. |
 | Gemini CLI | Passing and failing runs | Eligible post-command results. |
 | Qwen Code | Passing runs; a hook cannot replace a failing result | Eligible successful commands. |
-| GitHub Copilot CLI | Passing and failing runs | Eligible post-command results. VS Code and app coverage are not established. |
+| GitHub Copilot CLI | Passing and failing runs | Eligible post-command results. Modern VS Code Copilot shares the adapter contract; no native VS Code session was verified. |
 | OpenCode | Passing and failing runs | Eligible post-command results. |
-| Pi | Successful complete Bash or supported PowerShell results | Candidate native tool_result extension; failing, truncated or nested programmatic results remain raw. |
-| Oh My Pi | Successful complete Bash results | Candidate extension; actual OMP host not yet verified. |
-| Kiro / ZCode | No safe automatic output replacement | Candidate supports explicit manual CLI use only; observational hooks cannot replace output without changing native permission semantics. |
+| Pi | Successful complete Bash or supported PowerShell results | Native tool_result extension tested through Pi’s loader; failing, truncated or nested programmatic results remain raw. |
+| Oh My Pi | Successful complete Bash results | Extension verified with a shaped event and a real shell producer; actual OMP host not yet verified. |
+| Kiro / ZCode | No safe automatic output replacement | Explicit manual CLI use only; observational hooks cannot replace output without changing native permission semantics. |
 | Cursor / Grok Build | No independent rewriting route | Unsupported as separate Lodecut adapters. |
 
 These are host adapter capabilities, not a claim that every model, host version or command produces savings. Check [installation](INSTALLATION.md) for each adapter and [measurement scope](EVIDENCE.md) for the output-token comparison.
 
-## Candidate local diagnostics and accounting
+## Local diagnostics and accounting
 
 `doctor` reports local native profile/storage, registration markers, installed hash receipt and bounded log status, without editing or triggering a model. `savings` groups measured adapter-boundary bytes per app and hashed project, including measured recall output/argument bytes. Tokens are approximate bytes/4, not model-token counts or billing. `savings --project` selects the current project. Unknown streams are not treated as zero. [Accounting details and limitations](evidence/portable-metrics.md).
 

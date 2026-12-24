@@ -1,6 +1,6 @@
 # Lodecut documentation
 
-Current Windows and Linux x64 Core: [1.5.0 download and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0).
+Current Core: [1.6.0 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0); [1.5.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0).
 
 [Product and use cases](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Quick guide](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/guide.html) · [Evidence and limits](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/evidence.html)
 
@@ -14,13 +14,13 @@ Current Windows and Linux x64 Core: [1.5.0 download and SHA-256](https://github.
 - [Optional Windows usage monitor](https://github.com/VerbalChainsaw/Lodecut/tree/main/scripts/usage-monitor) — independent local accounting; no requirement to install it.
 - [Third-party terms](../THIRD_PARTY.md) — what Core contains and the distinct Full engine terms.
 
-## Everywhere review candidate (unreleased)
+## Lodecut 1.6.0
 
-- [1.6.0 candidate release notes and package guide](RELEASE-1.6.0.md)
+- [1.6.0 release notes and package guide](RELEASE-1.6.0.md)
 - [CodePlan2 / reverse decision on native state](DECISIONS-EVERYWHERE.md)
 - [Native agent compatibility matrix](evidence/everywhere-apps.md)
 - [Portable diagnostics, logging and savings](evidence/portable-metrics.md)
-- [Final candidate hardening receipt and release status](evidence/everywhere-final-hardening.md)
+- [Final candidate hardening receipt (historical evidence)](evidence/everywhere-final-hardening.md)
 
 ## Maintainer and historical reference
 

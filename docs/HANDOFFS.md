@@ -41,3 +41,7 @@ Director Job 4: work from public main 6404f98 on codex/lodecut-everywhere, retur
 ## Final candidate configuration and data-handoff review
 
 Read the [final hardening receipt](evidence/everywhere-final-hardening.md) for changed paths, observed failures, native verification, version boundaries and the exact remaining review requirement. Hardening commit 14890b7 on codex/lodecut-everywhere, with subsequent 1.6.0 version stamp and [release notes](RELEASE-1.6.0.md); upstream published 1.5.0 is not this revision. Use the source bundle, not public downloads, to review this candidate.
+
+## 1.6.0 publication handoff
+
+The Director superseded the earlier Claude-review hold with explicit authorization contingent on the independent DeepSeek Full review of implementation e5e14c6393c6d054a6aeb69f5fee30ce495dfe26. The historical review packet, earlier evidence, and its hold text remain historical; do not treat them as the current publication decision. The release/lodecut-1.6.0 branch adds only public-facing documentation beyond that implementation. Verify the review result, remote main ancestry, exact tag, release assets and each SHA-256 after upload. Use the [1.6.0 release guide](RELEASE-1.6.0.md) and [development and distribution](DEVELOPMENT.md); keep older versions intact. Distinguish the actual published files from an installed or trusted native hook.

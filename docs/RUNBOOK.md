@@ -32,7 +32,7 @@ For Claude Code the store is `~/.claude/lodecut-output/.lodecut-output-state`. `
 Use `# raw` for sensitive material and machine consumers. It skips Lodecut and its retained copy, not the calling agent’s terminal visibility. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
 
 
-## Everywhere candidate configuration and accounting
+## Configuration and accounting in 1.6.0
 
 `setup` is a read-only preview; `setup install` and `setup remove` operate on detected or named hosts. Existing settings and permissions remain separate from Lodecut's own hooks. A changed configuration keeps its last exact displaced copy under the profile's .lodecut-backups directory, outside hook discovery. To recover from a configuration mistake, preserve the current config, compare with the backup, and restore the intended prior file while the host is not actively editing it. Use ordinary remove/reinstall for the runtime files and receipts rather than deleting unrelated profile contents.
 
@@ -40,7 +40,7 @@ Native Linux (including WSL), Windows and macOS have distinct state/profile path
 
 `doctor` performs read-only local checks, including installed executable receipt match (not proof a running model loaded it). `savings` reads capped local observation files grouped by app/project with retrieval cost. Native receipt logs and supplemental observations each cap at 2 MiB per UTC day, retain up to 30 days with opportunistic pruning, do not record raw command, output or query text, and can be disabled by LODECUT_OBSERVE_DISABLE. No scheduled task or service is needed. Existing optional Windows monitor remains compatible.
 
-A missing or duplicate owned hook, missing config with a remaining install receipt, or rejected accounting row makes candidate doctor return status 1. Preserve the current config before reapplying setup to that host. A customized legacy Copilot/OpenCode file must be preserved outside host discovery and its desired settings reapplied manually. A damaged tail is retained for diagnosis; the next valid receipt remains usable. No log deletion is necessary. See the [candidate audit receipt](evidence/everywhere-final-hardening.md).
+A missing or duplicate owned hook, missing config with a remaining install receipt, or rejected accounting row makes doctor return status 1. Preserve the current config before reapplying setup to that host. A customized legacy Copilot/OpenCode file must be preserved outside host discovery and its desired settings reapplied manually. A damaged tail is retained for diagnosis; the next valid receipt remains usable. No log deletion is necessary. See the [historical hardening receipt](evidence/everywhere-final-hardening.md).
 
 ## Troubleshooting
 

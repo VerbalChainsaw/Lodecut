@@ -1,6 +1,6 @@
-# Lodecut 1.6.0: Everywhere review candidate
+# Lodecut 1.6.0: Everywhere
 
-**Release status:** packaged for review; not tagged, installed in a real profile, or released publicly. Version 1.6.0 is distinct from the existing public 1.5.0 downloads. Do not overwrite a 1.5.0 archive. Core is MIT, with bundled notices; no model subscription, daemon or telemetry is required to run it.
+Download the [1.6.0 package and checksum](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0) for your platform. Older [1.5.0 assets](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0) are preserved. Core is MIT, with bundled notices; no model subscription, daemon or telemetry is required to run it.
 
 ## Changes from 1.5.0
 
@@ -10,6 +10,6 @@
 
 ## Choose and verify
 
-Use the archive and matching SHA-256 sidecar from the same review kit. Normal Windows x64 entry point in the extracted ZIP: `.\src\lodecut.exe version`, then `.\src\lodecut.exe setup`. Native Linux x64/ARM64: extract the matching tarball to a local filesystem, then `./lodecut version` and `./lodecut setup`. The executable must report **Lodecut 1.6.0**. Preview first; apply using `setup install HOST`, then `doctor`. Host trust remains in the host. See [install, upgrade and remove](INSTALLATION.md) and the [runbook](RUNBOOK.md).
+Use the archive and matching SHA-256 sidecar from the same release. Normal Windows x64 entry point in the extracted ZIP: `.\src\lodecut.exe version`, then `.\src\lodecut.exe setup`. Native Linux x64/ARM64 and build-only macOS x64/ARM64: extract the matching tarball to a local filesystem, then `./lodecut version` and `./lodecut setup`. The executable must report **Lodecut 1.6.0**. Preview first; apply using `setup install HOST`, then `doctor`. Host trust remains in the host. See [install, upgrade and remove](INSTALLATION.md) and the [runbook](RUNBOOK.md).
 
 Windows x64 and WSL Linux x64 were run in synthetic native profiles. Linux ARM64 was exercised under QEMU, not on physical ARM hardware. macOS x64 and ARM64 are cross-built packages only. The earlier 376-run Linux replay measured 57.65% fewer presented output tokens, with zero recall mismatches; it does not measure this exact release byte-for-byte, API cost, or model productivity.

@@ -1,8 +1,8 @@
 # Installation and upgrade
 
-## Everywhere review candidate (unreleased)
+## Unified setup
 
-The unified setup command reads installed app profiles and executable discovery and previews changes without writing. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. The candidate may be built/package-tested on x64 and arm64; see the review report for platforms actually run.
+The unified setup command reads installed app profiles and executable discovery and previews changes without writing. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native Linux x64 were executed; Linux arm64 ran under QEMU; macOS x64/arm64 were built only. See [release notes](RELEASE-1.6.0.md).
 
 ```text
 lodecut setup
@@ -14,15 +14,15 @@ lodecut savings
 lodecut savings --project
 ```
 
-Omit host names to operate on detected apps, or select a single host. Optional names: gemini, qwen, copilot (also modern VS Code Copilot shared harness), opencode, pi, omp. Setup validates all selected configurations before applying, preserves other configuration and permission rules, and keeps one exact displaced config copy under each profile's .lodecut-backups. If a file cannot be parsed, the preview/apply refuses the affected action before changing it. The operation applies per host, not as one cross-app transaction. If another app changes its configuration between preflight and commit, retry with the preserved configuration. A repeated install does not rewrite a byte-identical configuration. Host hook trust remains a native host decision.
+Omit host names to operate on detected apps, or select individual hosts. If you explicitly request installation for an undetected host, setup returns a failure before applying selected changes. Optional names: gemini, qwen, copilot (also modern VS Code Copilot shared harness), opencode, pi, omp. Setup validates all selected configurations before applying, preserves other configuration and permission rules, and keeps one exact displaced config copy under each profile's .lodecut-backups. If a file cannot be parsed, the preview/apply refuses the affected action before changing it. The operation applies per host, not as one cross-app transaction. If another app changes its configuration between preflight and commit, retry with the preserved configuration. A repeated install does not rewrite a byte-identical configuration. Host hook trust remains a native host decision.
 
 Use independent native Linux/WSL and Windows agent profiles; the project itself may be on a mounted drive. Never share config/state on Windows-mounted or network filesystems. Lodecut refuses those storage locations to avoid incompatible cross-OS locking. Uninstall keeps eligible evidence.
 
-Windows needs PowerShell 7.2+ and the complete candidate package; a binary copied out of that package is not a substitute for the existing PowerShell installer. Pi and OMP support successful complete native shell output via local extension; Kiro/ZCode do not have safe automatic post-result replacement within this design. [Exact host limits and primary references](evidence/everywhere-apps.md).
+Windows needs PowerShell 7.2+ and the complete package; a binary copied out of that package is not a substitute for the existing PowerShell installer. Pi and OMP support successful complete native shell output via local extension; Kiro/ZCode do not have safe automatic post-result replacement within this design. [Exact host limits and primary references](evidence/everywhere-apps.md).
 
 ## Select the correct package
 
-The 1.6.0 review kit contains Windows x64, Linux x64 and arm64, and build-only macOS x64 and arm64 packages. The following examples assume the 1.6.0 kit, not the public 1.5.0 downloads. The Windows package contains a Go executable and PowerShell installer. Normal use needs
+The [1.6.0 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0) contains Windows x64, Linux x64 and arm64, and build-only macOS x64 and arm64 packages. Always choose the matching platform and architecture; verify each SHA-256 sidecar. The Windows package contains a Go executable and PowerShell installer. Normal use needs
 PowerShell 7.2+ for the Codex adapter, the relevant host agent, and no separate
 Go, Node or legacy RTK installation. Verify the exact
 archive against the SHA-256 sidecar and extract the whole ZIP into a durable
@@ -36,19 +36,20 @@ Set-Location .\lodecut-1.6.0
 .\src\lodecut.exe version
 ```
 
-## Linux x64 and WSL
+## Native Linux, including WSL, and macOS
 
-For the 1.6.0 candidate, use the Linux tar.gz and its matching SHA-256 sidecar from the review packet. The [public release list](https://github.com/VerbalChainsaw/Lodecut/releases) is separate. Run:
+Download the archive and matching SHA-256 sidecar from the [1.6.0 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0). For Linux x64, run:
 
 ```bash
 sha256sum -c Lodecut-v1.6.0-core-linux-x64.tar.gz.sha256
 tar -xzf Lodecut-v1.6.0-core-linux-x64.tar.gz
 ./lodecut version
-./lodecut codex install
-./lodecut claude install
+./lodecut setup
+./lodecut setup install codex
+./lodecut doctor
 ```
 
-Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Optional Linux host integrations are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
+On Linux arm64 substitute the linux-arm64 archive name. On macOS substitute macos-x64 or macos-arm64 and verify with shasum -a 256 -c; these macOS builds have not been run on a Mac. Use setup install claude instead for Claude Code, or list both hosts if you use both. Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Optional Linux host integrations are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
 
 ## From RTK-Codex (Windows)
 
@@ -56,7 +57,7 @@ For an existing RTK-Codex 1.3.0 installation, run the Lodecut installer directly
 
 - points the hooks to Lodecut, and removes the allow rules of RTK-Codex in Claude Code. The two are never active together.
 - deletes the files that RTK-Codex installed. In Codex an edited one stops the installation before anything changes, see
-  [an edited SKILL.md](#an-edited-skillmd). The other installers leave it where it is.
+  [an edited SKILL.md](#an-edited-skillmd). The other installers preserve edited files; customized dedicated RTK Copilot/OpenCode files must be moved outside host discovery and their desired settings reapplied manually.
 - moves the kept outputs along, so `recall ID` still opens them. The recall commands printed in older conversations name
   a program that is gone: use the ID with the new one.
 - leaves every other hook and setting as it is.
