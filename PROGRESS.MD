@@ -47,3 +47,8 @@ MIT license for original Core; Windows and native Linux x64 packages, independen
 Implementation e5e14c6393c6d054a6aeb69f5fee30ce495dfe26 is verified in disposable profiles. The release worktree prepares public-facing documentation; runtime and package tooling remain identical to the reviewed source. The actual user-profile install is separate. Publication is recorded only after the remote release and its assets are verified.
 
 [Executed verification receipt with package hashes and 376-record replay](docs/evidence/everywhere-verification.md).
+
+
+## Local successor, 2026-12-23 CT
+
+Fixed deterministic native Unix snapshot lock contention and incomplete descendant capture/receipt flags. Added an independently decoded exact search path-affix view and literal Linux color-flag parity. Verified both core native routes and eight disposable setup/doctor configurations on Windows x64 and WSL Linux x64; live model sessions were not run. [Exact receipts, paired measurements and remaining limits](docs/evidence/successor-20261223.md). No source push, release, or real profile modification.

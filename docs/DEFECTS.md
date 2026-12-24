@@ -11,3 +11,8 @@ Mixed-stream clipping could hide stderr's recovery handle. The compact stderr an
 ## After 1.2.1
 
 The adversarial scan of December 23, 2026, its fixes and the known limits are in [changes since 1.2.1](CHANGES-SINCE-1.2.1.md#the-adversarial-scan).
+
+
+## Local successor boundary fixes
+
+[Reproducers and before/after evidence](evidence/successor-20261223.md) cover deterministic Unix snapshot lock contention, incorrect complete receipts and late descendant output, Linux literal color-flag parity, and the long-prefix search compression gap. The original 1.6.0 packaged Linux executable reproduces the lock defect; do not equate its earlier installation proof with a successful repeat capture.

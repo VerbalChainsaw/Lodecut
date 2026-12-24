@@ -22,6 +22,10 @@ Current Core: [1.6.0 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Portable diagnostics, logging and savings](evidence/portable-metrics.md)
 - [Final candidate hardening receipt (historical evidence)](evidence/everywhere-final-hardening.md)
 
+## Local successor (unreleased)
+
+- [Windows/Linux reliability and paired exact search evidence](evidence/successor-20261223.md)
+
 ## Maintainer and historical reference
 
 [Development and distribution](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEVELOPMENT.md) · [Project architecture](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DESIGN.md) · [Plan](https://github.com/VerbalChainsaw/Lodecut/blob/main/PLAN.MD) · [Progress](https://github.com/VerbalChainsaw/Lodecut/blob/main/PROGRESS.MD) · [Defects](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DEFECTS.md) · [Decisions](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/DECISIONS.md) · [Handoffs](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HANDOFFS.md) · [Release and research archive](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/HISTORY.md)

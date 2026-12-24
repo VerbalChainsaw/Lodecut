@@ -53,7 +53,7 @@ func checkSearchExactView(t *testing.T, original, view []byte) {
 		t.Fatal("expected profitable reversible search view")
 	}
 	head, rest, ok := bytes.Cut(view, []byte("\n"))
-	if !ok || string(head) != searchViewMarker {
+	if !ok || (string(head) != searchViewMarker && string(head) != searchRootViewMarker) {
 		t.Fatalf("invalid marker: %.200s", head)
 	}
 	handle, body, ok := bytes.Cut(rest, []byte("\n"))
@@ -91,6 +91,23 @@ func TestSearchExactView(t *testing.T) {
 		!bytes.Contains(view, []byte("7:\r\n")) ||
 		!bytes.Contains(view, []byte("8:  leading and trailing spaces  \n")) {
 		t.Fatal("varying row values or original EOL bytes changed")
+	}
+}
+
+func TestSearchSharedDirectoryExact(t *testing.T) {
+	searchTestEnv(t)
+	var original bytes.Buffer
+	const root = `C:\work\research\comparative long investigation\composed apps\`
+	for i := range 80 {
+		fmt.Fprintf(&original, "%scomponent-%03d\\verify.py:%d:\tunique_2_025 repeated finding %03d\r\n", root, i, i+1, i)
+	}
+	raw := original.Bytes()
+	view := compactSearch(raw, 0)
+	checkSearchExactView(t, raw, view)
+	if !bytes.HasPrefix(view, []byte(searchRootViewMarker)) ||
+		bytes.Count(view, []byte("\n"+searchRootMarker)) != 1 ||
+		bytes.Count(view, []byte("\n"+searchShortMarker)) != 80 {
+		t.Fatal("expected the common directory exactly once and all 80 files")
 	}
 }
 

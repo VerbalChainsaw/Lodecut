@@ -3,13 +3,18 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
 const (
-	searchViewMarker = "@LDC-RG-1 Exact rg rows; each @LDC-FILE JSON path prefixes following original line numbers and text until the next @LDC-FILE."
-	searchFileMarker = "@LDC-FILE "
+	searchViewMarker     = "@LDC-RG-1 Exact rg rows; each @LDC-FILE JSON path prefixes following original line numbers and text until the next @LDC-FILE."
+	searchRootViewMarker = "@LDC-RG-2 Exact rg rows. Path = @LDC-ROOT prefix + @F part + optional @LDC-TAIL suffix. Original line numbers and text follow each @F."
+	searchRootMarker     = "@LDC-ROOT "
+	searchTailMarker     = "@LDC-TAIL "
+	searchShortMarker    = "@F "
+	searchFileMarker     = "@LDC-FILE "
 )
 
 // Only a rooted Windows drive colon may appear inside the file path. Treat
@@ -94,11 +99,69 @@ func searchSafeText(raw []byte) bool {
 	return true
 }
 
-// Prefix one explicit JSON path per contiguous group. Each following row is
-// the precise original tail, so group order, duplicates, line numbers, match
-// bytes and mixed LF/CRLF survive. No dictionary aliases or semantic filtering.
-func encodeSearch(raw []byte) ([]byte, bool) {
+// Factor a literal common directory and optionally a shared final filename.
+// No path normalization or case folding. The existing per-file format wins
+// when the added metadata cannot repay its cost.
+func searchCommonAffixes(raw []byte) (root, tail []byte) {
+	var prior []byte
+	groups := 0
+	for len(raw) > 0 {
+		at := bytes.IndexByte(raw, '\n')
+		if at < 0 {
+			return nil, nil
+		}
+		path, _, ok := parseSearchRow(raw[:at+1])
+		if !ok {
+			return nil, nil
+		}
+		raw = raw[at+1:]
+		if bytes.Equal(prior, path) {
+			continue
+		}
+		prior = path
+		groups++
+		if groups == 1 {
+			at := bytes.LastIndexAny(path, "/\\") + 1
+			root, tail = path[:at], path[at:]
+			if len(tail) < 12 {
+				tail = nil
+			}
+		} else {
+			n := 0
+			for n < min(len(root), len(path)) && root[n] == path[n] {
+				n++
+			}
+			root = root[:bytes.LastIndexAny(root[:n], "/\\")+1]
+		}
+		if !bytes.HasSuffix(path, tail) || len(path) < len(root)+len(tail) {
+			tail = nil
+		}
+		if len(root) < 16 {
+			return nil, nil
+		}
+	}
+	if groups < 3 {
+		return nil, nil
+	}
+	return root, tail
+}
+
+// Prefix one JSON path per contiguous group, optionally factoring one
+// shared directory and filename. Row order, duplicates and raw LF/CRLF survive.
+func encodeSearch(raw, root, suffix []byte) ([]byte, bool) {
 	var out bytes.Buffer
+	marker := searchFileMarker
+	if len(root) > 0 {
+		marker = searchShortMarker
+		out.WriteString(searchRootMarker)
+		out.Write(encodeRaw(string(root)))
+		out.WriteByte('\n')
+		if len(suffix) > 0 {
+			out.WriteString(searchTailMarker)
+			out.Write(encodeRaw(string(suffix)))
+			out.WriteByte('\n')
+		}
+	}
 	var prior []byte
 	for len(raw) > 0 {
 		lineEnd := bytes.IndexByte(raw, '\n')
@@ -108,16 +171,12 @@ func encodeSearch(raw []byte) ([]byte, bool) {
 		line := raw[:lineEnd+1]
 		raw = raw[lineEnd+1:]
 		path, tail, ok := parseSearchRow(line)
-		if !ok {
+		if !ok || !bytes.HasPrefix(path, root) || !bytes.HasSuffix(path, suffix) || len(path) < len(root)+len(suffix) {
 			return nil, false
 		}
 		if !bytes.Equal(path, prior) {
-			encoded, err := json.Marshal(string(path))
-			if err != nil {
-				return nil, false
-			}
-			out.WriteString(searchFileMarker)
-			out.Write(encoded)
+			out.WriteString(marker)
+			out.Write(encodeRaw(string(path[len(root) : len(path)-len(suffix)])))
 			out.WriteByte('\n')
 			prior = path
 		}
@@ -135,6 +194,25 @@ func encodeSearch(raw []byte) ([]byte, bool) {
 func decodeSearch(encoded []byte) ([]byte, bool) {
 	var out bytes.Buffer
 	var path []byte
+	var root, suffix string
+	marker := searchFileMarker
+	if rest, found := bytes.CutPrefix(encoded, []byte(searchRootMarker)); found {
+		line, remainder, ok := bytes.Cut(rest, []byte("\n"))
+		if !ok || json.Unmarshal(line, &root) != nil || !validSearchPath([]byte(root)) ||
+			len(root) < 16 || !strings.ContainsAny(root[len(root)-1:], "/\\") {
+			return nil, false
+		}
+		encoded = remainder
+		marker = searchShortMarker
+		if rest, found := bytes.CutPrefix(encoded, []byte(searchTailMarker)); found {
+			line, remainder, ok := bytes.Cut(rest, []byte("\n"))
+			if !ok || json.Unmarshal(line, &suffix) != nil || len(suffix) < 12 ||
+				strings.ContainsAny(suffix, "/\\") {
+				return nil, false
+			}
+			encoded = remainder
+		}
+	}
 	haveRow := false
 	for len(encoded) > 0 {
 		lineEnd := bytes.IndexByte(encoded, '\n')
@@ -143,16 +221,16 @@ func decodeSearch(encoded []byte) ([]byte, bool) {
 		}
 		line := encoded[:lineEnd+1]
 		encoded = encoded[lineEnd+1:]
-		if bytes.HasPrefix(line, []byte(searchFileMarker)) {
+		if bytes.HasPrefix(line, []byte(marker)) {
 			if len(path) > 0 && !haveRow {
 				return nil, false
 			}
 			var decoded string
-			if err := json.Unmarshal(line[len(searchFileMarker):lineEnd], &decoded); err != nil ||
-				!validSearchPath([]byte(decoded)) {
+			if err := json.Unmarshal(line[len(marker):lineEnd], &decoded); err != nil ||
+				(decoded == "" && suffix == "") || !validSearchPath([]byte(root+decoded+suffix)) {
 				return nil, false
 			}
-			path = []byte(decoded)
+			path = []byte(root + decoded + suffix)
 			haveRow = false
 			continue
 		}
@@ -176,27 +254,35 @@ func compactSearch(raw []byte, previewed int) []byte {
 	if previewed != 0 || !searchSafeText(raw) {
 		return raw
 	}
-	body, ok := encodeSearch(raw)
-	if !ok {
-		return raw
-	}
 	id := nativeID(raw)
-	var view bytes.Buffer
-	view.WriteString(searchViewMarker)
-	view.WriteByte('\n')
-	view.WriteString(recoveryHint(id))
-	view.WriteByte('\n')
-	view.Write(body)
-	if view.Len()+64 >= len(raw) {
-		return raw
+	hint := recoveryHint(id)
+	var best, body []byte
+	before, bestTokens := 0, 0
+	try := func(marker string, root, suffix []byte) {
+		encoded, ok := encodeSearch(raw, root, suffix)
+		if !ok || len(marker)+len(hint)+len(encoded)+66 >= len(raw) {
+			return
+		}
+		view := []byte(marker + "\n" + hint + "\n")
+		view = append(view, encoded...)
+		if before == 0 {
+			before = estimatedTokens(raw)
+		}
+		after := estimatedTokens(view)
+		if before-after >= 64 && after*100 <= before*80 && (best == nil || after < bestTokens) {
+			best, body, bestTokens = view, encoded, after
+		}
 	}
-	before, after := estimatedTokens(raw), estimatedTokens(view.Bytes())
-	if before-after < 64 || after*100 > before*80 {
+	try(searchViewMarker, nil, nil)
+	if root, suffix := searchCommonAffixes(raw); root != nil {
+		try(searchRootViewMarker, root, suffix)
+	}
+	if best == nil {
 		return raw
 	}
 	decoded, ok := decodeSearch(body)
 	if !ok || !bytes.Equal(decoded, raw) || publishNative(raw, id) != nil {
 		return raw
 	}
-	return view.Bytes()
+	return best
 }

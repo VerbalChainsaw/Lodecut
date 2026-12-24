@@ -68,8 +68,13 @@ GENERAL_VIEW = re.compile(r"\[x[0-9]+\]|\[previous [0-9]+ lines x[0-9]+ total\]|
                           r"\[Large terminal output: exact original retained for narrow recovery\]")
 SEARCH_HEADER_TEXT = ("@LDC-RG-1 Exact rg rows; each @LDC-FILE JSON path prefixes following original "
                       "line numbers and text until the next @LDC-FILE.")
-SEARCH_HEADER = re.compile(r"^" + either_name(SEARCH_HEADER_TEXT) + r"\r?$", re.M)
+SEARCH_ROOT_HEADER_TEXT = ("@LDC-RG-2 Exact rg rows. Path = @LDC-ROOT prefix + @F part + "
+                           "optional @LDC-TAIL suffix. Original line numbers and text follow each @F.")
+SEARCH_HEADER = re.compile(r"^(?:" + either_name(SEARCH_HEADER_TEXT) + "|" +
+                           either_name(SEARCH_ROOT_HEADER_TEXT) + r")\r?$", re.M)
+SEARCH_ROOT = re.compile(r"^@(?:LDC|RTK)-ROOT ", re.M)
 SEARCH_FILE = re.compile(r"^@(?:LDC|RTK)-FILE ", re.M)
+SEARCH_SHORT_FILE = re.compile(r"^@F ", re.M)
 SEARCH_ARG = re.compile(r"""(?:--color=never|[a-zA-Z0-9_.:/\\\-]+|'[^'\r\n`]+'|"[^"\r\n$`]+")""")
 SEARCH_FLAG = {"-n", "--line-number", "-nH", "-Hn", "-H", "--with-filename", "--no-heading",
                "--color=never", "-F", "--fixed-strings", "-i", "--ignore-case",
@@ -418,14 +423,18 @@ def represented_originals(mode, body):
     if mode == "search":
         header = SEARCH_HEADER.search(body)
         hint = NATIVE_HINT.search(body)
-        group = SEARCH_FILE.search(body)
-        if (header and len(SEARCH_HEADER.findall(body)) == 1 and hint and group and
+        affixed = bool(header and "-RG-2 " in header[0])
+        group = (SEARCH_SHORT_FILE if affixed else SEARCH_FILE).search(body)
+        root = list(SEARCH_ROOT.finditer(body))
+        root_ok = (len(root) == 1 and hint and group and hint.start() < root[0].start() < group.start()
+                   if affixed else not root)
+        if (header and len(SEARCH_HEADER.findall(body)) == 1 and hint and group and root_ok and
                 header.start() < hint.start() < group.start() and len(stand) == len(all_ids) == 1
                 and not legacy and not has_marker(body, "@LDC-UNITTEST-1", "@LDC-END stderr", "[Lodecut snapshot ", "Paged records ")):
             # rg's stdout is exact; any separate stderr companion is unknown.
             return stand, True
         return None
-    if has_marker(body, "@LDC-UNITTEST-1", "@LDC-END stderr", "[Lodecut snapshot ", "Paged records ", "@LDC-RG-1"):
+    if has_marker(body, "@LDC-UNITTEST-1", "@LDC-END stderr", "[Lodecut snapshot ", "Paged records ", "@LDC-RG-1", "@LDC-RG-2"):
         return None
     strict = stand + legacy
     return (strict, False) if len(strict) == len(all_ids) == 1 else None

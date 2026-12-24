@@ -45,3 +45,8 @@ Read the [final hardening receipt](evidence/everywhere-final-hardening.md) for c
 ## 1.6.0 publication handoff
 
 The Director superseded the earlier Claude-review hold with explicit authorization contingent on the independent DeepSeek Full review of implementation e5e14c6393c6d054a6aeb69f5fee30ce495dfe26. The historical review packet, earlier evidence, and its hold text remain historical; do not treat them as the current publication decision. The release/lodecut-1.6.0 branch adds only public-facing documentation beyond that implementation. Verify the review result, remote main ancestry, exact tag, release assets and each SHA-256 after upload. Use the [1.6.0 release guide](RELEASE-1.6.0.md) and [development and distribution](DEVELOPMENT.md); keep older versions intact. Distinguish the actual published files from an installed or trusted native hook.
+
+
+## Local Windows/Linux successor
+
+Director-authorized post-1.6.0 engineering cycle, local branch `codex/lodecut-successor-20261223` from verified `d861ff8`. Read [exact before/after receipts, alternatives, host matrix and reproductions](evidence/successor-20261223.md). Snapshot lock and partial-capture fix is isolated in `41a83df`. Search uses an exact optional root/basename view; verify Windows and WSL through the normal disposable setup and native registered hook probes. Restore the original behavior by dropping successor commits from a separate checkout only, never altering the installed stable or held release artifact. No actual model session or public promotion performed. Preserve the previous holder and authorized review condition. The documented executable digests, not the version string, distinguish this candidate from the original 1.6.0 artifacts.

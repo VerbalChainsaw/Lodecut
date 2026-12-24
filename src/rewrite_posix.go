@@ -29,14 +29,20 @@ func rewritePOSIX(input, session string) string {
 			break
 		}
 	}
-	if !posixPlain.MatchString(input) {
+	search := strings.HasPrefix(input, "rg ") && searchCommand(input)
+	literal := input
+	if search {
+		// One prevalidated rg flag contains a literal equals sign. Match
+		// the remaining simple argv grammar without relaxing shell syntax.
+		literal = strings.ReplaceAll(literal, " --color=never", " --color-never")
+	}
+	if !posixPlain.MatchString(literal) {
 		return ""
 	}
 	args := strings.Fields(input)
 	if len(args) < 2 || strings.Contains(args[0], "/") {
 		return ""
 	}
-	search := args[0] == "rg" && searchCommand(input)
 	git := matches("git (?:status(?: --short| -s| --porcelain)?|log(?: (?:-[0-9]{1,4}|-n [0-9]{1,4}))?)", input)
 	covered, check := targetedCommand(input)
 	literalScript := mode != "" && mode != "View" && matches("(?:node|python3?) [a-zA-Z0-9_.][a-zA-Z0-9_./-]*\\.(?:js|cjs|mjs|py)", input)

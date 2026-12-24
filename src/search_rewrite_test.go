@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSearchCommandGrammar(t *testing.T) {
 	for _, command := range []string{
@@ -40,6 +43,24 @@ func TestSearchCommandGrammar(t *testing.T) {
 	} {
 		if searchCommand(command) {
 			t.Errorf("unsafe or unsupported search was accepted: %s", command)
+		}
+	}
+}
+
+func TestPosixSearchLiteralColorParity(t *testing.T) {
+	const literal = "rg -n -H --color=never needle ."
+	rewritten := rewritePOSIX(literal, "test-session")
+	if !strings.HasSuffix(rewritten, " terminal Search -- "+literal) {
+		t.Fatalf("literal flag did not reach the original native command: %q", rewritten)
+	}
+	for _, command := range []string{
+		"FOO=x rg -n --color=never needle .",
+		"rg -n --color=always needle .",
+		"rg -n --color=never needle . > out",
+		"rg -n --color=never 'pattern|one' .",
+	} {
+		if actual := rewritePOSIX(command, "test-session"); actual != "" {
+			t.Fatalf("wrapped unsupported shell input %q as %q", command, actual)
 		}
 	}
 }

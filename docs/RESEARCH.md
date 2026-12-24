@@ -49,6 +49,8 @@ A stronger competitive study would run matched, long investigative tasks under s
 
 Context Mode can be the better tool when broad indexed retrieval is the problem. In historical targeted-fact comparisons, its queries used less text than a broad earlier Lodecut view. Lodecut's advantage is focused: repeated native command execution and recoverable terminal evidence with little additional infrastructure. These tools are not interchangeable, and no overall market-leading performance claim is justified.
 
+The [local successor evidence](evidence/successor-20261223.md) adds a matched native Windows/Linux deep-search comparison, a native-heading control, and a known-fact query negative. It measures exact view/retrieval cost rather than attributing vendor microbenchmarks to another workload.
+
 ## Platforms and adoption
 
 Core 1.5.0 adds a native Linux x64 executable and a separate Bash Codex installer alongside Windows x64. Claude Code has a separate shell adapter; native Linux and Windows installs use independent profiles. Linux accepts a narrower literal shell grammar than Windows PowerShell. Unsupported shell syntax remains with the host. Optional Gemini, Qwen, Copilot CLI and OpenCode adapters depend on their host hook capabilities; Linux live-host coverage for those optional integrations is not established. macOS, ARM packages, every host version and full live-model productivity are not claimed. WSL counts as Linux when running native Linux agent and binary, not when sharing the Windows agent profile.

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scan import SessionScanner, STDERR_HEADER_TEXT, SEARCH_HEADER_TEXT, original_tokens, tokens
+from scan import SessionScanner, STDERR_HEADER_TEXT, SEARCH_HEADER_TEXT, SEARCH_ROOT_HEADER_TEXT, original_tokens, tokens
 
 
 def ev(kind, p, ts="2026-12-21T12:00:00Z"):
@@ -288,6 +288,14 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(row["recall_hashes"], [h])
         self.assertIn("partial_baseline", row["flags"])
         self.assertEqual(row["savings_tokens"], row["raw_tokens"] - row["view_tokens"])
+        v2 = (SEARCH_ROOT_HEADER_TEXT + "\n" + hint + '\n@LDC-ROOT "some/very-long-path/"\n'
+              '@LDC-TAIL "source.py"\n@F ""\n12:matched literal text\n')
+        affixed = self.code_pair("rg-v2", "rg -n -F 'matched literal' .", v2)
+        self.assertEqual(affixed["recall_hashes"], [h])
+        self.assertEqual(affixed["savings_tokens"], affixed["raw_tokens"] - affixed["view_tokens"])
+        broken = self.code_pair("rg-v2-missing-root", "rg -n -F 'matched literal' .",
+                                v2.replace('@LDC-ROOT "some/very-long-path/"\n', ""))
+        self.assertFalse(broken.get("recall_hashes"))
         recovery = self.code_pair("rg2", "& 'C:/Users/name/.codex/skills/lodecut-output/lodecut.exe' recall "+h+" --grep 'literal'", raw)
         self.assertEqual(recovery["recovery_hash"], h)
         self.assertEqual(recovery["recovery_tokens"], recovery["input_tokens"] + recovery["output_tokens"])
