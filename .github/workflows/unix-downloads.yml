@@ -1,0 +1,43 @@
+# Checks the published Linux and macOS downloads on GitHub's standard hosted
+# machines, which are free for a public repository. It runs when someone starts
+# it by hand, or pushes to the branch check/unix-downloads. Nothing else starts it.
+name: Check the Linux and macOS downloads
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version
+        default: 1.6.1
+  push:
+    branches: [check/unix-downloads]
+permissions:
+  contents: read
+env:
+  VERSION: ${{ inputs.version || '1.6.1' }}
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac ARM, runner: macos-15, asset: macos-arm64, machine: arm64 }
+          - { name: Mac Intel, runner: macos-15-intel, asset: macos-x64, machine: x86_64 }
+          - { name: Linux ARM, runner: ubuntu-24.04-arm, asset: linux-arm64, machine: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download from the public release pages
+        run: |
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          node --version; npm --version; python3 --version
+          mkdir new old
+          get() { curl -fsSL --retry 3 -o "$1/$2" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$3/$2"; }
+          get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION"
+          get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz.sha256" "$VERSION"
+          get old "Lodecut-v1.6.0-core-${{ matrix.asset }}.tar.gz" 1.6.0
+          tar -xzf old/*.tar.gz -C old lodecut
+          cd new && shasum -a 256 -c ./*.sha256
+      - name: Check
+        run: python3 tests/unix-package-check.py "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION" --old old/lodecut

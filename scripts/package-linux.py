@@ -44,5 +44,6 @@ with tarfile.open(archive, "w:gz") as tar:
 with tarfile.open(archive) as tar:
     assert hashlib.sha256(tar.extractfile("lodecut").read()).hexdigest() == args.sha256.lower()
 sidecar = archive.with_suffix(archive.suffix + ".sha256")
-sidecar.write_text(f"{digest(archive)}  {archive.name}\n", encoding="ascii")
+# Bytes, so that Windows writes no CRLF, which breaks sha256sum -c.
+sidecar.write_bytes(f"{digest(archive)}  {archive.name}\n".encode("ascii"))
 print(sidecar.read_text(), end="")
