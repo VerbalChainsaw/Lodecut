@@ -2,7 +2,7 @@
 
 ## Unified setup
 
-Start with the unified setup host discovery and preview. It reads local profiles and executable discovery without writing or invoking a model. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native Linux x64 were executed; Linux arm64 ran under QEMU; macOS x64/arm64 were built only. See [release notes](RELEASE-1.6.1.md).
+Start with the unified setup host discovery and preview. It reads local profiles and executable discovery without writing or invoking a model. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native Linux x64 were executed; Linux arm64 and macOS x64/arm64 passed [checks on GitHub's hosted machines](https://github.com/VerbalChainsaw/Lodecut/actions/runs/51750210920), without a live Claude Code or Codex session. See [release notes](RELEASE-1.6.1.md).
 
 ```text
 lodecut setup hosts
@@ -25,7 +25,7 @@ Windows needs PowerShell 7.2+ and the complete package; a binary copied out of t
 
 ## Select the correct package
 
-The [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1) contains Windows x64, Linux x64 and arm64, and build-only macOS x64 and arm64 packages. Always choose the matching platform and architecture; verify each SHA-256 sidecar. The Windows package contains a Go executable and PowerShell installer. Normal use needs
+The [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1) contains Windows x64, Linux x64 and arm64, and macOS x64 and arm64 packages. Always choose the matching platform and architecture; verify each SHA-256 sidecar. The Windows package contains a Go executable and PowerShell installer. Normal use needs
 PowerShell 7.2+ for the Codex adapter, the relevant host agent, and no separate
 Go, Node or legacy RTK installation. Verify the exact
 archive against the SHA-256 sidecar and extract the whole ZIP into a durable
@@ -52,7 +52,7 @@ tar -xzf Lodecut-v1.6.1-core-linux-x64.tar.gz
 ./lodecut doctor
 ```
 
-On Linux arm64 substitute the linux-arm64 archive name. On macOS substitute macos-x64 or macos-arm64 and verify with shasum -a 256 -c; these macOS builds have not been run on a Mac. Use setup install claude instead for Claude Code, or list both hosts if you use both. Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Pi now has a qualified native WSL extension/producer check; other optional Linux hosts are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
+On Linux arm64 substitute the linux-arm64 archive name. On macOS substitute macos-x64 or macos-arm64 and verify with shasum -a 256 -c; these macOS builds passed [checks on GitHub's hosted Macs](https://github.com/VerbalChainsaw/Lodecut/actions/runs/51750210920), without a live Claude Code or Codex session. Use setup install claude instead for Claude Code, or list both hosts if you use both. Run only the installer for the host you use. Codex uses CODEX_HOME or ~/.codex; Claude Code uses CLAUDE_CONFIG_DIR or ~/.claude. Use a native Linux profile, including in WSL, not a shared Windows profile. Review hooks in the host and open a fresh session. Re-run the installer for upgrades; use ./lodecut codex uninstall or ./lodecut claude uninstall to remove the corresponding integration. Retained evidence and unrelated hooks remain. The Linux Codex wrapper accepts supported simple literal commands; quotes, shell expansions, compound commands and pipes remain host-controlled. Pi now has a qualified native WSL extension/producer check; other optional Linux hosts are not qualified as live-host support. The Windows usage monitor is not included in the Linux package.
 
 For a pre-publication 1.6.1 candidate, upgrade using the checksum-verified public archive once available; the same version string may refer to distinct candidate bytes. Do not transplant just an executable from a different package. To roll back use the retained prior archive and its normal host-specific removal/install instructions. Earlier working data remains; do not delete recall state merely because a package is replaced.
 

@@ -8,7 +8,7 @@ Lodecut is a local terminal-output adapter for coding agents. It reduces repetit
 
 ## What’s new in 1.6.1
 
-The [1.6.1 release](docs/RELEASE-1.6.1.md) fixes fresh Claude Code installs, which in 1.6.0 could make an already allowed test command be refused, and adds a savings line in the client (`lodecut display on`), a live savings window for Windows, host discovery and an opt-in adapter for DeepSeek Harness. Linked Claude profile folders and empty settings files work. Gemini CLI is now observed only. macOS and Linux arm64 packages are cross-built and were not run. Use an independent native profile and state directory per OS, including WSL. [Previous 1.6.0 downloads](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0) remain available.
+The [1.6.1 release](docs/RELEASE-1.6.1.md) fixes fresh Claude Code installs, which in 1.6.0 could make an already allowed test command be refused, and adds a savings line in the client (`lodecut display on`), a live savings window for Windows, host discovery and an opt-in adapter for DeepSeek Harness. Linked Claude profile folders and empty settings files work. Gemini CLI is now observed only. The macOS and Linux arm64 downloads passed [install, output and recall checks on GitHub's hosted machines](https://github.com/VerbalChainsaw/Lodecut/actions/runs/51750210920), without a live Claude Code or Codex session. Use an independent native profile and state directory per OS, including WSL. [Previous 1.6.0 downloads](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0) remain available.
 
 From the extracted package, `lodecut setup` previews detected apps and changes, `lodecut setup install` applies those changes, and `lodecut setup remove` removes owned integrations. On Windows run `.\src\lodecut.exe` from the complete package; native Linux/macOS use `./lodecut`. Run `doctor` for diagnostics, `savings` for local adapter-byte estimates and `savings --project` for the current project. Use `recall --all --about "WORDS"` to find likely matching facts across retained current-project outputs.
 
@@ -52,7 +52,7 @@ Review the three Lodecut hooks in Codex and open a new session. For Claude Code,
 
 [Setup, upgrade from RTK-Codex, uninstall and additional agents](docs/INSTALLATION.md). Existing legacy marker names and variables remain compatible, but new configuration uses `LODECUT_` and `# lodecut-*`.
 
-Native Linux x64 / WSL, native Linux arm64 (emulated verification), and build-only macOS x64/arm64: verify and extract the correct tar.gz to a native local directory, then run:
+Native Linux x64 / WSL, native Linux arm64, and macOS x64/arm64: verify and extract the correct tar.gz to a native local directory, then run:
 
 ```bash
 ./lodecut setup
