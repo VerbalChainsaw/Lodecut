@@ -114,6 +114,14 @@ try:
             ask({"hook_event_name": "PostToolUse", "tool_input": {"command": command}, "tool_response": {"stdout": text, "stderr": "", "interrupted": False, "isImage": False} if arguments else text})
         return raw, view, text
 
+    # The first npm run in a new home can print a notice about npm itself, once. Get it
+    # out of the way, because the check compares the original of one run with another run.
+    tests(False)
+    first, second = (run(user, "npm", "test", cwd=project).stdout.decode() for _ in range(2))
+    extra = [line for line in first.splitlines() if line.strip() and line not in second.splitlines()]
+    print("     only in the very first npm run: " + (" | ".join(extra) or "nothing"))
+    check("npm prints the same in the next run", first.replace("\r", "").startswith(second.rstrip()) or first == second, extra)
+
     for app, program, arguments in (("Claude Code", claude, ("claude-hook",)), ("Codex", codex, ())):
         session = "01a299c7-8680-7a33-ac40-8363ddae9b7e"
         tests(False)
