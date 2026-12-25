@@ -524,12 +524,17 @@ func claudeSetupAlone(home string, install, preview bool) (string, error) {
 		return "", fmt.Errorf("%s was not installed by this program or has changed since. Move it away first", target)
 	}
 	// Add only rules for Lodecut's own command parts. Preserve the user's
-	// allow/ask/deny rules; on removal take out only the recorded owned rules.
-	var rules []string
-	if install {
-		rules = claudeRules(folder)
-	} else {
+	// allow/ask/deny rules; on removal take out only the owned rules.
+	rules := claudeRules(folder)
+	if !install {
+		// Without the record, which was in the folder, at least the rules that
+		// name the folder are known to be ours.
 		rules = slices.Clone(owned.Rules)
+		for _, rule := range claudeRules(folder) {
+			if strings.Contains(rule, filepath.ToSlash(folder)) && !slices.Contains(rules, rule) {
+				rules = append(rules, rule)
+			}
+		}
 	}
 	base := settings
 	var old rtkInstall
