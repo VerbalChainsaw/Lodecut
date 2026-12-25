@@ -4,8 +4,9 @@
 # Then:   pwsh -NoProfile -ExecutionPolicy Bypass -File .\tests\windows-check.ps1
 # It works in a new scratch folder under outputs\windows-check, and does not touch the real Codex or Claude Code.
 # -Rtk FOLDER names RTK-Codex 1.3.0, for the check that this program takes over from it.
+# -Core ZIP is the Core package to publish. -Old FILE is the lodecut.exe of 1.6.0, for the check of the upgrade.
 # Results: outputs\windows-check\results.txt and .json.
-param([string]$Rtk)
+param([string]$Rtk, [string]$Core, [string]$Old)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $dry = $env:LODECUT_KIT_DRYRUN -eq '1'
@@ -73,7 +74,7 @@ Note 'setup' (Start-It $exe @('version')).Out.Trim() 'info' (Get-FileHash $exe).
 
 Area 'built-in tests' {
     $env:LODECUT_TEST_PROGRAM = $exe
-    $names = 'TestUnprofitableLongSuccessGroupStillFoldsRepeats|TestRepeatedFailuresKeepTheirMessage|Rerun|Setup|Claude|Agent|Install|AfterRTK|OldNames'
+    $names = 'Setup|Claude|Agent|Install|Uninstall|AfterRTK|OldNames|FinalPathShares|HostDiscovery|PassiveHost|OwnCommand|CodexClipped|OpenCodePersisted|DSH|HookDiagnostics|HookObservation|Drain|HelperSurvives|PortableSavings'
     $run = Start-It (Join-Path $kit 'src/lodecut.test.exe') @('-test.v', '-test.run', $names) (Join-Path $kit 'src') '' 180000
     $passed = [regex]::Matches($run.Out, '(?m)^--- PASS').Count
     # Everything a failed test printed, up to the next test.
@@ -130,6 +131,38 @@ Area 'Claude adapter' {
     [void](Start-It $exe @('claude', 'install')); [void](Start-It $exe @('claude', 'uninstall'))
     $left = @([IO.Directory]::GetFiles([IO.Path]::GetTempPath(), 'lodecut-old-*.exe'))
     Check 'Claude adapter' 'the next installation clears the old copies away' (!$left.Count) ($left -join "`n")
+}
+Area 'From 1.6.0' {
+    # A fresh 1.6.0 added no rules, and Claude Code then refused a command that the user had allowed.
+    if (!$Old) { Check 'From 1.6.0' 'needs -Old FILE, the lodecut.exe of 1.6.0' $false; return }
+    Check 'From 1.6.0' 'the old program is 1.6.0' ((Start-It $Old @('version')).Out.Trim() -eq 'Lodecut 1.6.0') $Old
+    $kept = $env:CLAUDE_CONFIG_DIR; $env:CLAUDE_CONFIG_DIR = Join-Path $scratch 'claude-from-160'
+    try {
+        [void][IO.Directory]::CreateDirectory($env:CLAUDE_CONFIG_DIR)
+        $settings = Join-Path $env:CLAUDE_CONFIG_DIR 'settings.json'
+        [IO.File]::WriteAllText($settings, '{"permissions":{"allow":["Bash(npm test)"]}}')
+        [void](Start-It $Old @('claude', 'install'))
+        $allowed = { @(([IO.File]::ReadAllText($settings) | ConvertFrom-Json).permissions.allow) }
+        $first = @(& $allowed)
+        $run = Start-It $exe @('claude', 'install')
+        $second = @(& $allowed)
+        Check 'From 1.6.0' 'the upgrade adds the missing rules' ($run.Code -eq 0 -and $first.Count -eq 1 -and $second[0] -eq 'Bash(npm test)' -and $second -contains 'Bash(set -o pipefail)' -and @($second -like '*claude-view *').Count -eq 1 -and @($second -like 'Bash(*recall *').Count -eq 1) "$($run.Out) $($run.Err)`n$($second -join "`n")"
+        $run = Start-It $exe @('claude', 'uninstall')
+        Check 'From 1.6.0' 'uninstall takes out only those rules' ($run.Code -eq 0 -and ((& $allowed) -join '|') -eq 'Bash(npm test)') "$($run.Out) $($run.Err)`n$([IO.File]::ReadAllText($settings))"
+    } finally { $env:CLAUDE_CONFIG_DIR = $kept }
+}
+Area 'Core package' {
+    if (!$Core) { Check 'Core package' 'needs -Core ZIP, the package to publish' $false; return }
+    $sum = ([IO.File]::ReadAllText("$Core.sha256") -split ' ')[0]
+    Check 'Core package' 'the ZIP matches its SHA-256 file' ((Get-FileHash $Core).Hash -eq $sum) $sum
+    $inside = Join-Path $scratch 'core'; [IO.Compression.ZipFile]::ExtractToDirectory($Core, $inside)
+    Check 'Core package' 'it holds the program that is checked here' ((Get-FileHash (Join-Path $inside 'src/lodecut.exe')).Hash -eq (Get-FileHash $exe).Hash)
+    if ($dry) { Note 'Core package' 'the rest not on Linux' 'skip'; return }
+    $run = Start-It $pwsh @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $kit 'scripts/smoke-core.ps1'), '-Zip', $Core) $scratch '' 180000
+    Check 'Core package' 'installs, shortens, recalls and uninstalls from the ZIP' ($run.Code -eq 0 -and $run.Out -match '(?m)^PASS ') "exit $($run.Code) $($run.Out) $($run.Err)"
+    # The live window in Windows PowerShell, as its guide starts it, but without opening a window.
+    $run = Start-It 'powershell.exe' @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $inside 'scripts/usage-monitor/live-savings.ps1'), '-Binary', $exe, '-Snapshot') $scratch '' 30000
+    Check 'Core package' 'the live savings window can read the savings' ($run.Code -eq 0 -and $null -ne ($run.Out | ConvertFrom-Json).Total) "exit $($run.Code) $($run.Out) $($run.Err)"
 }
 Area 'Codex installer' {
     if ($dry) { Note 'Codex installer' 'not on Linux' 'skip'; return }

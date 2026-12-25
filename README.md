@@ -4,11 +4,11 @@
 
 Lodecut is a local terminal-output adapter for coding agents. It reduces repetitive command output, preserves meaningful results, and gives the agent a way to retrieve the original eligible output when it needs more detail. The command still runs every time.
 
-[Download Lodecut Core 1.6.0](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
+[Download Lodecut Core 1.6.1](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
 
-## What’s new in 1.6.0
+## What’s new in 1.6.1
 
-The [1.6.0 release](docs/RELEASE-1.6.0.md) adds unified setup, safe config backup, local reason logs, diagnostics/savings, ranked retained-output search, Pi and Oh My Pi (OMP) adapters, exact shared-path search views and corrected native snapshot and incomplete-output accounting. Windows x64 and native WSL Linux x64 were verified in disposable native profiles with the exact binaries and normal installed hooks; Linux arm64 ran under QEMU, not physical ARM; macOS x64/arm64 packages are build-only. Use an independent native profile and state directory per OS, including WSL. [Previous 1.5.0 downloads](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.5.0) remain available.
+The [1.6.1 release](docs/RELEASE-1.6.1.md) fixes fresh Claude Code installs, which in 1.6.0 could make an already allowed test command be refused, and adds a savings line in the client (`lodecut display on`), a live savings window for Windows, host discovery and an opt-in adapter for DeepSeek Harness. Linked Claude profile folders and empty settings files work. Gemini CLI is now observed only. macOS and Linux arm64 packages are cross-built and were not run. Use an independent native profile and state directory per OS, including WSL. [Previous 1.6.0 downloads](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0) remain available.
 
 From the extracted package, `lodecut setup` previews detected apps and changes, `lodecut setup install` applies those changes, and `lodecut setup remove` removes owned integrations. On Windows run `.\src\lodecut.exe` from the complete package; native Linux/macOS use `./lodecut`. Run `doctor` for diagnostics, `savings` for local adapter-byte estimates and `savings --project` for the current project. Use `recall --all --about "WORDS"` to find likely matching facts across retained current-project outputs.
 
@@ -36,7 +36,7 @@ Lodecut processes terminal text locally. Core needs no extra AI model, service, 
 
 ## Install
 
-Windows x64: download the Core ZIP and SHA-256 from the [1.6.0 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
+Windows x64: download the Core ZIP and SHA-256 from the [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
 
 ```powershell
 .\src\lodecut.exe setup
@@ -80,7 +80,7 @@ $lodecut = "$HOME/.codex/skills/lodecut-output/lodecut.exe"
 
 ## Where it works
 
-Codex on Windows (PowerShell) and native Linux (Bash) and Claude Code on Windows and Linux have distinct adapters. Linux rewrites a narrower literal shell grammar; unsupported forms stay raw. Gemini CLI, Qwen Code, GitHub Copilot CLI, OpenCode, Pi and OMP offer optional result hooks, with different host capabilities. See [exact host coverage](docs/FEATURES.md#agents). Core does not claim support for every agent, tool, operating system or command.
+Codex on Windows (PowerShell) and native Linux (Bash) and Claude Code on Windows and Linux have distinct adapters. Linux rewrites a narrower literal shell grammar; unsupported forms stay raw. Qwen Code, GitHub Copilot CLI, OpenCode, Pi and OMP offer optional result hooks, with different host capabilities. Gemini CLI is observed only. See [exact host coverage](docs/FEATURES.md#agents). Core does not claim support for every agent, tool, operating system or command.
 
 ## Understand the savings
 

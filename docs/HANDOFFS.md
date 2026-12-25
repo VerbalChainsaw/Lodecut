@@ -51,6 +51,6 @@ The Director superseded the earlier Claude-review hold with explicit authorizati
 
 Director-authorized post-1.6.0 engineering cycle, local branch `codex/lodecut-successor-20261223` from verified `d861ff8`. Read [exact before/after receipts, alternatives, host matrix and reproductions](evidence/successor-20261223.md). Snapshot lock and partial-capture fix is isolated in `41a83df`. Search uses an exact optional root/basename view; verify Windows and WSL through the normal disposable setup and native registered hook probes. Restore the original behavior by dropping successor commits from a separate checkout only, never altering the installed stable or held release artifact. No actual model session or public promotion performed. Preserve the previous holder and authorized review condition. The documented executable digests, not the version string, distinguish this candidate from the original 1.6.0 artifacts.
 
-## 1.6.1-dev.9
+## 1.6.1
 
-Development candidate on top of public 1.6.0. [What changed, with evidence](../PROGRESS.MD#161-dev9-development-candidate-not-released). The version string is a development version; the 1.6.0 release and its packages are unchanged.
+Prepared on top of public 1.6.0. [What changed, with evidence](../PROGRESS.MD#161-release-preparation) and the [release notes](RELEASE-1.6.1.md). Run tests/windows-check.ps1 with the exact executable before publishing.

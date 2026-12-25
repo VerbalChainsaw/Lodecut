@@ -53,7 +53,7 @@ Implementation e5e14c6393c6d054a6aeb69f5fee30ce495dfe26 is verified in disposabl
 
 Fixed deterministic native Unix snapshot lock contention and incomplete descendant capture/receipt flags. Added an independently decoded exact search path-affix view and literal Linux color-flag parity. Verified both core native routes and eight disposable setup/doctor configurations on Windows x64 and WSL Linux x64; live model sessions were not run. [Exact receipts, paired measurements and remaining limits](docs/evidence/successor-20261223.md). No source push, release, or real profile modification.
 
-## 1.6.1-dev.9 development candidate, not released
+## 1.6.1 release preparation
 
 - Setup: Lodecut's own allow rules are added on install, an empty settings file is accepted, and the Claude profile folder itself may be a symbolic link or a Windows junction to a local folder. Links below it and network folders are refused.
 - Claude: recoverable excerpts of long compound terminal results ([evidence](docs/evidence/claude-compound-results.md)), and exact recall that is never shortened again ([audit](docs/evidence/center-audit-20261224.md)).

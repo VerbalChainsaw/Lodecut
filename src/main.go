@@ -213,7 +213,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("Lodecut 1.6.1-dev.9")
+		fmt.Println("Lodecut 1.6.1")
 		return 0
 	case "adopt":
 		// The Codex installer asks for this after it replaced RTK-Codex.
