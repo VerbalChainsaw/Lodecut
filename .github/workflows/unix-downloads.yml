@@ -21,12 +21,12 @@ env:
   VERSION: ${{ inputs.version || '1.6.1' }}
 jobs:
   check:
-    if: ${{ !startsWith(inputs.target, 'windows-arm') }}
+    if: ${{ !contains(inputs.version, '-dev.') || !startsWith(inputs.target, 'windows-arm') }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ inputs.target == 'mac-intel-frozen' && fromJSON('[{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"}]') || fromJSON('[{"name":"Mac ARM","runner":"macos-15","asset":"macos-arm64","machine":"arm64","goos":"darwin","goarch":"arm64","platform":"macos","arch":"arm64"},{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"},{"name":"Linux ARM","runner":"ubuntu-24.04-arm","asset":"linux-arm64","machine":"aarch64","goos":"linux","goarch":"arm64","platform":"linux","arch":"arm64"}]') }}
+        include: ${{ contains(inputs.version, '-dev.') && inputs.target == 'mac-intel-frozen' && fromJSON('[{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"}]') || fromJSON('[{"name":"Mac ARM","runner":"macos-15","asset":"macos-arm64","machine":"arm64","goos":"darwin","goarch":"arm64","platform":"macos","arch":"arm64"},{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"},{"name":"Linux ARM","runner":"ubuntu-24.04-arm","asset":"linux-arm64","machine":"aarch64","goos":"linux","goarch":"arm64","platform":"linux","arch":"arm64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -71,7 +71,7 @@ jobs:
           python3 scripts/package-linux.py new/lodecut "$sha" --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --output new
           cd new && shasum -a 256 -c ./*.sha256
       - name: Check archive and managed lifecycle
-        if: ${{ inputs.target != 'mac-intel-frozen' }}
+        if: ${{ !contains(inputs.version, '-dev.') || inputs.target != 'mac-intel-frozen' }}
         run: python3 tests/unix-package-check.py "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION" --old old/lodecut
       - name: Frozen search, pages and exact retrieval on extracted candidate
         if: ${{ contains(inputs.version, '-dev.') }}

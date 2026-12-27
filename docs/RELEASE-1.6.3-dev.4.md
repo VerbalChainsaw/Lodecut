@@ -6,3 +6,5 @@
 - Native DeepSeek Flash independently executed the real search, targeted recall and paged public Git history in its Full harness. [Evidence](evidence/standalone-targets-dev4.md).
 
 Stable v1.6.2 hooks remain unchanged; no new daemon/provider dependency. No universal accuracy or provider-billing claim.
+
+- Native candidate packages qualified on Linux ARM64, macOS ARM64 and Intel; Windows ARM64 Core build, architecture-aware package and managed install now work on real ARM64, with native standalone routes and unchanged unrelated profile configuration. Full legacy engine remains Windows x64 only. [Native qualification](evidence/native-candidate-platforms-dev4.md).

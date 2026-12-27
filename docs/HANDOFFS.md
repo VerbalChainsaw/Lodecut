@@ -83,3 +83,7 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 [Evidence](evidence/frozen-native-benchmark.md). Reuse the previously completed native request; no second paid call. Numeric usage audit is available for exact prior turn. Fresh matched native sessions remain the next provider-level proof.
 
 Actual attached-computer image boundary [file-first receipt](evidence/file-first-vision-host.md): one native original versus budget overview + exact detail, true repeat crop and identical-file suppression. Preserve current-reference availability guard; no claim of provider billing or fresh-session cognition.
+
+## Dev.4 native candidate continuation
+
+[Native platform receipts](evidence/native-candidate-platforms-dev4.md) resolve the prior ARM/Mac execution gaps, including Windows ARM Core packaging/managed Codex route. Do not claim Full ARM support or native authenticated model activation. Reuse exact binary evidence and rebuild archive hashes for normal release promotion; no paid CI.

@@ -29,7 +29,7 @@ args.output.mkdir(parents=True, exist_ok=True)
 archive = args.output / f"Lodecut-v1.6.3-dev.4-core-{args.platform}-{args.arch}.tar.gz"
 names = ["LICENSE", "README.md", "THIRD_PARTY.md", "docs/INDEX.md",
          "docs/INSTALLATION.md", "docs/FEATURES.md", "docs/RUNBOOK.md",
-         "docs/EVIDENCE.md", "docs/RESEARCH.md", "docs/RELEASE-1.6.3-dev.4.md","docs/evidence/standalone-targets-dev4.md","docs/RELEASE-1.6.3-dev.3.md", "docs/evidence/storage-compound-dev3.md", "docs/RELEASE-1.6.3-dev.2.md", "docs/evidence/focus-accuracy-dev2.md", "docs/RELEASE-1.6.3-dev.1.md", "docs/ROADMAP-SUPERIORITY-20261227.md", "docs/evidence/vision-retrieval-dev1.md", "skills/lodecut-vision/SKILL.md", "skills/lodecut-focus/SKILL.md", "docs/RELEASE-1.6.2.md", "docs/RELEASE-1.6.1.md", "docs/RELEASE-1.6.0.md", "docs/COMPLETION-20261227.md",
+         "docs/EVIDENCE.md", "docs/RESEARCH.md", "docs/RELEASE-1.6.3-dev.4.md","docs/evidence/standalone-targets-dev4.md","docs/evidence/native-candidate-platforms-dev4.md","docs/RELEASE-1.6.3-dev.3.md", "docs/evidence/storage-compound-dev3.md", "docs/RELEASE-1.6.3-dev.2.md", "docs/evidence/focus-accuracy-dev2.md", "docs/RELEASE-1.6.3-dev.1.md", "docs/ROADMAP-SUPERIORITY-20261227.md", "docs/evidence/vision-retrieval-dev1.md", "skills/lodecut-vision/SKILL.md", "skills/lodecut-focus/SKILL.md", "docs/RELEASE-1.6.2.md", "docs/RELEASE-1.6.1.md", "docs/RELEASE-1.6.0.md", "docs/COMPLETION-20261227.md",
          "docs/DECISIONS-EVERYWHERE.md", "docs/evidence/everywhere-apps.md", "docs/evidence/portable-metrics.md", "docs/evidence/everywhere-final-hardening.md",
          "notices/GO-LICENSE", "notices/GO-PATENTS"]
 def mode(info):

@@ -82,3 +82,7 @@ Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) e
 ## Dev.4 portable search and data pages
 
 [Measured real-world targets and native DeepSeek receipt](docs/evidence/standalone-targets-dev4.md): 36 actual source rows, 114 actual Git records, first view 1,304→561 and 4,052→1,027 proxy tokens, every original field/line exact. Native DeepSeek Full 5 successful shell calls, both facts verified; native Windows and WSL CLI proof.
+
+## 1.6.3-dev.4 native platform qualification
+
+See [the exact native candidate receipts](docs/evidence/native-candidate-platforms-dev4.md): Linux ARM64 and both Mac architectures verified, Windows ARM64 standalone and managed Core verified; local x64 architecture checks and Full installer regression passed. Stable publication remains separate.
