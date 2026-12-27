@@ -66,3 +66,7 @@ See [current plan](docs/COMPLETION-20261227.md) and [actual standalone and setup
 ## 1.6.2 delivered
 
 Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) exact merge and all ten downloads verified; Windows and native WSL local installed targets updated; native Mac Intel, Mac ARM and Linux ARM hosted checks passed. [Delivery receipt and remaining real host limits](docs/evidence/1.6.2-delivery.md).
+
+## 1.6.3-dev.1 candidate
+
+[Roadmap and evidence](docs/ROADMAP-SUPERIORITY-20261227.md): budgeted vision, exact duplicate/delta crop/atlas, match-centered recovery and explicit incomplete-query coverage. Actual Windows and native WSL validation; stable 1.6.2 retained.

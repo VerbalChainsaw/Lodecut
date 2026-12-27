@@ -93,7 +93,7 @@ try:
     done = run(user, claude, "doctor")
     check("doctor finds no problem", done.returncode == 0, done.stdout.decode())
 
-    if tuple(map(int, args.version.split("."))) >= (1, 6, 2):
+    if tuple(map(int, args.version.split("-",1)[0].split("."))) >= (1, 6, 2):
         # Exercise only the changed standalone and selected-host boundaries on
         # the actual downloaded architecture, without a provider or extra job.
         env = {"HOME": str(user), "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}

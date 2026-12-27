@@ -62,3 +62,5 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 - [1.6.2 standalone and setup evidence](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.2/docs/evidence/standalone-1.6.2.md)
 
 - [1.6.2 distribution and local installation receipt](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/evidence/1.6.2-delivery.md)
+
+- [Development roadmap: measurable superiority and visual efficiency](ROADMAP-SUPERIORITY-20261227.md)

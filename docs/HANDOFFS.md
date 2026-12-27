@@ -61,3 +61,7 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 ## 1.6.2 delivered
 
 [Exact delivery receipt](evidence/1.6.2-delivery.md). Resume optional native-host expansion only from this stable release and the actual host contract. User's current release and prior Full/RTK data remain recoverable; do not duplicate the completed installation or retest unchanged packages.
+
+## 1.6.3-dev.1 development checkpoint
+
+[Roadmap](ROADMAP-SUPERIORITY-20261227.md), [evidence](evidence/vision-retrieval-dev1.md). Native Windows/WSL candidate proof. Next: matched unique-output and recovery workload; investigate capture-source image handling only on actual supported host contracts. No automatic suppression, no proxy or paid calls.
