@@ -83,3 +83,5 @@ Current Core: [1.6.3 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Matched native Sol, Terra, Luna and DeepSeek Flash model comparison](evidence/native-model-comparison-20261227.md).
 
 - [Root CLI identity and native DSH/focus accuracy repair](evidence/root-repair-20261227.md).
+
+- [1.6.3 actual public and local delivery receipt](evidence/1.6.3-delivery.md).

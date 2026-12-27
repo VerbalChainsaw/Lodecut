@@ -107,3 +107,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Root CLI identity and DSH/focus coverage
 
 [Root repair and native proof](docs/evidence/root-repair-20261227.md): canonical Windows stable CLI reconciled; unfiltered doctor detects drift, DSH no-final-LF controlled native proof 11,949 to 8,037 B with exact recovery, focus selector absence/overlap exact. Candidate native Windows/WSL; stable managed native hooks unchanged.
+
+## 1.6.3 public delivery
+
+[Actual release, install and public site receipt](docs/evidence/1.6.3-delivery.md). Public five archives and checksums matched, native Windows/WSL and exact Linux ARM/Mac binaries, local Windows/WSL CLI and managed profiles updated, DSH overlay updated and service ready. Model/provider activation remains distinct.
