@@ -29,4 +29,3 @@ Lodecut must be an independently installable, local, no-extra-model tool with ac
 **PLAN-OUT:** Option 2. Use a conservative ordinary-human-text fold (not explicit structured preview), preserve failure/partial output and original producer exit, inherit stdin, retain stderr independently. Raw bypass and private commands bypass retention. Native terminal hooks unchanged. Charge both actual stream byte counts, copied stderr delta zero; no speculative final host credit. Test same baseline fixture against changed code and focus on the shared lifecycle dependencies.
 
 **Verification and delivery:** Record exact source and binaries, same command outputs on Windows and WSL, targeted existing tests, package smoke, no paid model/CI. Current public release remains intact until new artifacts are qualified. Continue with the smallest real missing boundary next.
-
