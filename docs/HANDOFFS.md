@@ -105,3 +105,7 @@ Read the [offline stock baseline](evidence/native-model-comparison-20261227.md#o
 ## Root repair follow-up
 
 [Evidence and adoption](evidence/root-repair-20261227.md). Use canonical CLI install for future verified Windows package upgrades and actual PATH/host byte comparison; preserve stable hooks and native sessions until explicit candidate promotion. Local private numeric diagnosis in ignored root-repair report; no private data in Git. Focus on meaningful fixed-context reduction and new later-unknown workloads, not forced compound execution or inflated savings.
+
+## 1.6.3 current checkpoint
+
+Read [delivery receipt](evidence/1.6.3-delivery.md). Stable source tag 1086ffa. Start next successor from the current canonical main, preserve the one writer and use canonical CLI upgrade and native receipts, no paid unattended models. Focus next on evidence-driven improvements for bypassed compound commands, fixed context and native observations.
