@@ -35,3 +35,7 @@ See [candidate evidence](evidence/vision-retrieval-dev1.md) for actual Windows/W
 ## Dev.2 actual result
 
 [Measured Focus and local-model accuracy](evidence/focus-accuracy-dev2.md) advances P1: explicit query-aware stdout plus existing exact recall; 23,281 -> 1,493 actual total evaluated local input tokens over two matched tasks/two turns each, with 8/8 exact facts versus 7/8 raw. Actual controlled compound PowerShell output 8,978 -> 154 output tokens, exact retained original. Added `savings --opportunities` to show the largest unchanged-output buckets without a second ledger. The current local historical opportunity map indicates compound stdout is the largest measured unchanged category, but privacy/failure/structured and unknown coverage must not be mistaken for compressible bytes. Native automatic replacement expansion, repeated matched competitor benchmark and nonterminal capture integration remain separate.
+
+## Dev.3 completed improvements
+
+Exact interleaved repetition, native object identity/reuse/health, finer compound policy reasons, native Windows/WSL matrix and matched Qwen model proof in [dev.3 evidence](evidence/storage-compound-dev3.md). Remaining: real-world corpus qualification per host, independent exact task competitor comparisons, hosted macOS/ARM native proof, and controlled real provider usage when authorized. Historical unchanged bytes are not a savings guarantee.

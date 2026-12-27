@@ -74,3 +74,7 @@ Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) e
 ## Dev.2 measured accuracy and opportunities
 
 8/8 exact facts in two matched local-model tasks, 23,281 -> 1,493 evaluated input tokens; raw 7/8. Explicit focus and selective recovery verified Windows/native WSL; actual compound PowerShell output 8,978 -> 154 proxy tokens. Opportunity map uses existing accepted receipt totals. [Evidence](docs/evidence/focus-accuracy-dev2.md).
+
+## Dev.3 exact interleaved data and native storage
+
+[Candidate and evidence](docs/evidence/storage-compound-dev3.md), [release notes](docs/RELEASE-1.6.3-dev.3.md). Dev.2 4,865 -> dev.3 1,317 proxy evidence tokens; local Qwen two-turn 10,271 -> 3,281 input tokens, exact extracted facts 5/6 -> 6/6. Exact recovery, native publication reuse and corruption detection, compound decision categories, storage inventory. Stable hooks unchanged.

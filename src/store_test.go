@@ -50,10 +50,14 @@ func TestSandboxedStore(t *testing.T) {
 	}
 
 	sandbox(true)
+	// Keep the two raw objects distinct deterministically. Time.Now() modulo
+	// 900 can collide and make the two-object assertion flaky.
+	t.Setenv("RTK_RERUN_TEST_TIMING", "123")
 	if view := run(); strings.Contains(view, "recall") || strings.Count(view, "PASS ") != 60 {
 		t.Fatalf("nothing shows yet that the store lasts:\n%s", view)
 	}
 	sandbox(true)
+	t.Setenv("RTK_RERUN_TEST_TIMING", "456")
 	view := run()
 	if !strings.Contains(view, "unchanged lines") || strings.Count(recall(view), "PASS ") != 60 {
 		t.Fatal(view)

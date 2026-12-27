@@ -44,3 +44,7 @@ The optional Node scripts support legacy invocations. A fresh installation execu
 ## RC2 architecture
 
 The local native runtime adds a positive-format bounded stderr presentation, whole-result-cost-gated page planner and explicit exact snapshot comparison index. Both stream stores reuse native gzip recall and its retention lock. Pages are independently decodable. Snapshot scope is native session/executable/argv/cwd with exact separated bytes/status and one producer execution each time. [RC2 architecture and evidence](TERMINAL-SAVINGS-RC2.md).
+
+## Dev.3 native object reliability
+
+Retain v1 immutable gzip content identity and legacy DB format. Verify full decoded bytes and content address, reuse exact objects under the native retention lock, sync newly encoded bytes before publication, refuse nonregular paths and detect changed file identity on open. Keep format compatibility and retention policy; no migration/new daemon/index. Storage report derives directly from owned entries, distinguishes native integrity checks, legacy count, expired/unsafe objects and pending writes. See [engineering evidence](evidence/storage-compound-dev3.md).

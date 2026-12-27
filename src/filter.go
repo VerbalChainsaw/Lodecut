@@ -267,7 +267,13 @@ func compactGuarded(buf []byte, previewed int, machineData func([]byte) bool) []
 	if len(buf) < 512 || !eligibleNative(buf) || machineData(buf) || hasFoldMarkers(buf) {
 		return buf
 	}
-	return publishIfUseful(buf, previewed, foldAfter(buf[:previewed], buf[previewed:]))
+	folded := foldAfter(buf[:previewed], buf[previewed:])
+	if previewed == 0 || buf[previewed-1] == '\n' && !lineReference.Match(buf[:previewed]) {
+		if dictionary := factorInterleaved(buf[previewed:]); dictionary != nil && estimatedTokens(dictionary) < estimatedTokens(folded) {
+			folded = dictionary
+		}
+	}
+	return publishIfUseful(buf, previewed, folded)
 }
 
 // A cheap conservative proxy, not a model tokenizer. Count lexical chunks,

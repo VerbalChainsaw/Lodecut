@@ -27,13 +27,39 @@ var (
 	compoundHeading       = regexp.MustCompile(`^(?:==+[^=].*|--+[^-].*--+|#{1,3} \S.*)$`)
 )
 
+// A bounded category identifies the actual reason a compound result stayed
+// raw. No command, path, output or secret enters receipt accounting.
+func compoundBlockReason(command string, raw []byte) string {
+	switch {
+	case strings.HasSuffix(strings.ToLower(strings.TrimSpace(command)), "# raw"):
+		return "raw_optout"
+	case everydayPrivate.MatchString(command) || hasSecret([]byte(command)):
+		return "private_command"
+	case ownCommand.MatchString(command):
+		return "compound_recovery"
+	case compoundMachineIntent.MatchString(command):
+		return "compound_machine"
+	case privateCommand.MatchString(command):
+		return "private_command"
+	case compoundSource.MatchString(command):
+		return "compound_source"
+	case len(raw) < everydayMinimum:
+		return "compound_small"
+	case !everydayEligible(command, raw):
+		return "compound_ineligible"
+	case structuredOutput(raw):
+		return "compound_machine"
+	case compoundDiff.Match(raw):
+		return "compound_source"
+	case hasFoldMarkers(raw):
+		return "compound_already_viewed"
+	default:
+		return ""
+	}
+}
+
 func claudeCompoundEligible(command string, raw []byte) bool {
-	return !strings.HasSuffix(strings.ToLower(strings.TrimSpace(command)), "# raw") &&
-		!privateCommand.MatchString(command) && !everydayPrivate.MatchString(command) &&
-		!ownCommand.MatchString(command) && !compoundMachineIntent.MatchString(command) &&
-		!hasSecret([]byte(command)) && len(raw) >= everydayMinimum &&
-		everydayEligible(command, raw) && !structuredOutput(raw) &&
-		!hasFoldMarkers(raw) && !compoundDiff.Match(raw) && !compoundSource.MatchString(command)
+	return compoundBlockReason(command, raw) == ""
 }
 
 const compoundExcerptMinimum = 6 * 1024
@@ -86,17 +112,32 @@ func compoundExcerpt(raw []byte) []byte {
 }
 
 func claudeCompoundView(session, key, command string, raw []byte) []byte {
-	if !claudeCompoundEligible(command, raw) || deliveredBefore() {
-		return raw
+	view, _ := compoundViewReason(session, key, command, raw)
+	return view
+}
+
+func compoundViewReason(session, key, command string, raw []byte) ([]byte, string) {
+	if reason := compoundBlockReason(command, raw); reason != "" {
+		return raw, reason
+	}
+	if deliveredBefore() {
+		return raw, "compound_already_viewed"
 	}
 	if view := everyday(session, key, command, raw); !bytes.Equal(view, raw) {
-		return view
+		return view, ""
 	}
 	if !compoundInspection.MatchString(command) {
-		return raw
+		return raw, "compound_unclassified"
+	}
+	// Prefer repetition/framing reduction that keeps the facts before choosing
+	// an excerpt. The compound inspection and all existing exclusions still apply.
+	if view := compactLive(raw, 0); !bytes.Equal(view, raw) {
+		return view, ""
 	}
 	if excerpt := compoundExcerpt(raw); excerpt != nil {
-		return publishIfUseful(raw, 0, excerpt)
+		if view := publishIfUseful(raw, 0, excerpt); !bytes.Equal(view, raw) {
+			return view, ""
+		}
 	}
-	return raw
+	return raw, "compound_no_profitable_view"
 }

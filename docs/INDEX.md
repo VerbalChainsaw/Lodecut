@@ -66,3 +66,5 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Development roadmap: measurable superiority and visual efficiency](ROADMAP-SUPERIORITY-20261227.md)
 
 - [Dev.2 focus and matched local model accuracy](evidence/focus-accuracy-dev2.md)
+
+- [1.6.3-dev.3 candidate notes](RELEASE-1.6.3-dev.3.md) and [storage/compound qualification](evidence/storage-compound-dev3.md).

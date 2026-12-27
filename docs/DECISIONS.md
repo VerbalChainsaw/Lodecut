@@ -19,3 +19,7 @@ Choose native pre-execution eligibility and verified path-grouped output for lit
 ## After 1.2.1
 
 What was tried and dropped, with the reason, is in [changes since 1.2.1](CHANGES-SINCE-1.2.1.md#tried-and-dropped).
+
+## Dev.3 storage and interleaved views
+
+Prefer verified immutable object reuse plus existing locks over SQLite migration/global index: earlier handles survive, no daemon or provider dependency. Prefer exact order-preserving repeated-line dictionary over lossy summary or long quotation references. Keep raw escape and exact originals. The initial longer reference failed one local-model extraction; compact references plus unambiguous same-field question improved measured accuracy in the final matched fixture. See [evidence](evidence/storage-compound-dev3.md).

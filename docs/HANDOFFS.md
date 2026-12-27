@@ -69,3 +69,7 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 ## Dev.2 focus checkpoint
 
 [Candidate notes](RELEASE-1.6.3-dev.2.md), [actual local-model and native proof](evidence/focus-accuracy-dev2.md). Compound historical unchanged bytes are investigation targets, not automatically compressible. Preserve stable native adapters; explicit Focus uses the existing exact store. Next native host qualification and matched competitor task study remain.
+
+## Dev.3 checkpoint
+
+[Candidate](RELEASE-1.6.3-dev.3.md) and [qualification](evidence/storage-compound-dev3.md). Reuse dev.1/2 unchanged evidence. Broad native Windows and WSL checks, data-path scenarios, real local-model repeat test; do not infer live provider or billing results. Next qualify macOS/Linux ARM natively and actual additional harnesses, then matched independent competitor workloads. Do not overwrite stable hooks without explicit release promotion.

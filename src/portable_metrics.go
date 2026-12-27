@@ -115,6 +115,10 @@ func observedReason(command string, shortened bool) string {
 // the host adapter (nil = raw). A previously wrapped command isn't a second
 // producer; its native accounting already exists.
 func observeAgentView(app, session, toolUse, folder, command string, raw, view []byte, code int, known bool, hostFailure ...bool) {
+	observeAgentViewPolicy(app, session, toolUse, folder, command, raw, view, code, known, "", hostFailure...)
+}
+
+func observeAgentViewPolicy(app, session, toolUse, folder, command string, raw, view []byte, code int, known bool, reason string, hostFailure ...bool) {
 	if ownCommand.MatchString(command) {
 		return
 	}
@@ -123,7 +127,7 @@ func observeAgentView(app, session, toolUse, folder, command string, raw, view [
 	if view == nil || len(view) == 0 {
 		shown = original
 	}
-	observePortableResult(app, session, toolUse, folder, command, "host", original, shown, true, code, known, hostFailure...)
+	observePortableResultPolicy(app, session, toolUse, folder, command, "host", original, shown, true, code, known, reason, hostFailure...)
 }
 
 // The pipe route counts bytes from the actual stream, not the host's later
@@ -139,11 +143,18 @@ func observePipeOutcome(event claudeEventInput, run string, code int) {
 	_ = appendPortable(now, portableObservation{Kind: "outcome", ID: portableIdentity("claude", sessionHash(event.Session), run), At: now.Format(time.RFC3339Nano), App: "claude", Project: projectIdentity(event.Cwd), Known: true, Status: code, Reason: "pipe_exit"})
 }
 func observePortableResult(app, session, toolUse, folder, command, source string, raw, view int64, complete bool, code int, known bool, hostFailure ...bool) {
+	observePortableResultPolicy(app, session, toolUse, folder, command, source, raw, view, complete, code, known, "", hostFailure...)
+}
+
+func observePortableResultPolicy(app, session, toolUse, folder, command, source string, raw, view int64, complete bool, code int, known bool, policy string, hostFailure ...bool) {
 	if hookObservationDisabled() || raw < 0 || view < 0 {
 		return
 	}
 	now := time.Now().UTC()
 	reason := observedReason(command, view < raw)
+	if view == raw && policy != "" {
+		reason = policy
+	}
 	if len(hostFailure) > 0 && hostFailure[0] {
 		reason = "host_failure"
 	} else if !complete {
@@ -330,7 +341,9 @@ type opportunityTotals struct {
 func recordOpportunity(t *metricTotals, reason string, raw, view int64, complete bool) {
 	switch reason {
 	case "raw_or_not_profitable", "private_command", "raw_optout", "compound", "missing_scope", "unsupported",
-		"producer_failed", "host_failure", "incomplete", "rewritten", "conflicting_receipts", "unmatched_native", "orphan_outcome", "shortened":
+		"producer_failed", "host_failure", "incomplete", "rewritten", "conflicting_receipts", "unmatched_native", "orphan_outcome", "shortened",
+		"compound_recovery", "compound_machine", "compound_source", "compound_already_viewed", "compound_small", "compound_ineligible",
+		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit":
 	default:
 		reason = "other"
 	}

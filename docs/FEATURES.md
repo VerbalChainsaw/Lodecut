@@ -160,3 +160,7 @@ Pi 1.10 native interactive footer shows the last finalized shell result's gross 
 ## Dev.2 focus and opportunity map (candidate)
 
 `run --focus --find TEXT [--find TEXT | --grep REGEX ...] [--context N] -- EXE ARGS...` explicitly selects original matching stdout lines and bounded neighbors from a complete successful producer; complete original is exactly retained before the smaller view can appear. Multiple selectors OR; unprofitable/structured/failure/private/incomplete cases stay raw. Preserve the native producer exit, stdin and separate stderr. Direct narrow source queries can be cheaper for known facts. `savings --opportunities` derives measured unchanged/unknown reason buckets from existing accepted receipts with no additional storage. [Actual native and local model proof](evidence/focus-accuracy-dev2.md).
+
+## Dev.3 interleaved exact evidence and storage visibility
+
+A repeated long line is defined once in a verified stdout view. Bare @L references stand for one occurrence of that full line at the corresponding original position. All unique original lines remain visible. Run `storage` or `storage --verify` for per-store counts, expiry, unsafe entries and native hash verification; `savings --opportunities` separates actual compound raw reasons. No automatic raw suppression for failed or protected material.
