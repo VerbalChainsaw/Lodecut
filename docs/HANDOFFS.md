@@ -81,3 +81,5 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 ## Frozen corpus and native usage checkpoint
 
 [Evidence](evidence/frozen-native-benchmark.md). Reuse the previously completed native request; no second paid call. Numeric usage audit is available for exact prior turn. Fresh matched native sessions remain the next provider-level proof.
+
+Actual attached-computer image boundary [file-first receipt](evidence/file-first-vision-host.md): one native original versus budget overview + exact detail, true repeat crop and identical-file suppression. Preserve current-reference availability guard; no claim of provider billing or fresh-session cognition.
