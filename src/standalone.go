@@ -31,14 +31,16 @@ func runStandalone(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 				presentation, args = "search", args[1:]
 			case "--pages":
 				presentation, args = "pages", args[1:]
+			case "--pages-preview":
+				presentation, args = "pages_preview", args[1:]
 			}
 		}
 		if len(args) > 0 && args[0] == "--" {
 			args = args[1:]
 		}
 	}
-	if len(args) == 0 || args[0] == "--raw" || args[0] == "--focus" || args[0] == "--search" || args[0] == "--pages" {
-		fmt.Fprintln(stderr, "usage: lodecut run [--raw|--search|--pages] [--] EXECUTABLE [ARGS...] or lodecut run --focus --find TEXT [--grep REGEX] [--context N] -- EXECUTABLE [ARGS...]")
+	if len(args) == 0 || args[0] == "--raw" || args[0] == "--focus" || args[0] == "--search" || args[0] == "--pages" || args[0] == "--pages-preview" {
+		fmt.Fprintln(stderr, "usage: lodecut run [--raw|--search|--pages|--pages-preview] [--] EXECUTABLE [ARGS...] or lodecut run --focus --find TEXT [--grep REGEX] [--context N] -- EXECUTABLE [ARGS...]")
 		return 2
 	}
 	command := typedCommand(args)

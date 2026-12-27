@@ -46,6 +46,10 @@ for t,arm in modes.items():
             for k in keys: total[k]+=usage[k]
         else:unknown=True
         n,den,wrong=score(parse(q.get("answer")),(holdout if t.startswith(("F","G")) else expected)[q["label"]])
-        data.append(dict(label=q["label"],reason=q.get("reason"),answers_correct=n,answers_total=den,mismatch=wrong,tool_calls=len(q.get("calls",[])),assistant_messages=q.get("assistantMessages"),usage=usage if valid else None))
-    trials.append(dict(trial=t,arm=arm,mode=r.get("mode","autonomous-native"),turns=len(data),scored_correct=sum(q["answers_correct"] for q in data),scored_total=sum(q["answers_total"] for q in data),usage=None if unknown else total,estimated_usd_offpeak=None if unknown or total["cacheWriteTokens"] else (total["inputTokens"]*.15+total["cacheReadTokens"]*.003+total["outputTokens"]*.60)/1e6,details=data))
+        # The controlled development selective prompt gives both IDs explicitly.
+        # Keep historical full scores, but separately score the non-anchor fields.
+        anchors={k:sel[k] for k in ("row96_id","row114_id")} if t.startswith(("D","E")) and q["label"]=="selective" else {}
+        anchor_right,anchor_total,_=score(parse(q.get("answer")),anchors)
+        data.append(dict(lookup_anchor_correct=anchor_right,lookup_anchor_total=anchor_total,non_anchor_correct=n-anchor_right,non_anchor_total=den-anchor_total,label=q["label"],reason=q.get("reason"),answers_correct=n,answers_total=den,mismatch=wrong,tool_calls=len(q.get("calls",[])),assistant_messages=q.get("assistantMessages"),usage=usage if valid else None))
+    trials.append(dict(trial=t,arm=arm,mode=r.get("mode","autonomous-native"),turns=len(data),scored_correct=sum(q["answers_correct"] for q in data),scored_total=sum(q["answers_total"] for q in data),lookup_anchor_correct=sum(q["lookup_anchor_correct"] for q in data),lookup_anchor_total=sum(q["lookup_anchor_total"] for q in data),non_anchor_correct=sum(q["non_anchor_correct"] for q in data),non_anchor_total=sum(q["non_anchor_total"] for q in data),usage=None if unknown else total,estimated_usd_offpeak=None if unknown or total["cacheWriteTokens"] else (total["inputTokens"]*.15+total["cacheReadTokens"]*.003+total["outputTokens"]*.60)/1e6,details=data))
 print(json.dumps({"trials":trials},indent=2))

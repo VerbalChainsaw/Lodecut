@@ -215,7 +215,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("Lodecut 1.6.3-dev.4")
+		fmt.Println("Lodecut 1.6.3-dev.5")
 		return 0
 	case "adopt":
 		// The Codex installer asks for this after it replaced RTK-Codex.
@@ -258,7 +258,7 @@ func run(args []string) int {
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use setup [hosts|plan|install|remove|dsh prepare], doctor [--host HOST], savings [--app NAME] [--project] [--opportunities], storage [--verify], display on|all|off|status, vision info|preview|budget|crop|diff, filter, run [--raw|--search|--pages|--focus SELECTORS] [--] <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use setup [hosts|plan|install|remove|dsh prepare], doctor [--host HOST], savings [--app NAME] [--project] [--opportunities], storage [--verify], display on|all|off|status, vision info|preview|budget|crop|diff, filter, run [--raw|--search|--pages|--pages-preview|--focus SELECTORS] [--] <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {

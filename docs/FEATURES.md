@@ -168,3 +168,6 @@ A repeated long line is defined once in a verified stdout view. Bare @L referenc
 ## Dev.4 portable exact human views
 
 Run --search for complete human search rows; run --pages for successful JSON array/NDJSON inspection. These are explicit human-facing views, not machine data replacements. Follow printed continuation/exact recall; unsupported and failed results remain raw. Opportunity map distinguishes explicit search/pages raw/reduced results.
+## Dev.5 selective structured preview
+
+`run --pages-preview -- EXECUTABLE ARGS...` is an explicit first-page view for sparse human inspection, retaining exact original and subsequent pages. Ordinary --pages preserves its exhaustive cost gate; default machine and failed outputs remain raw. The savings map separates this presentation. [Evidence](evidence/retrieval-curve-dev5.md).

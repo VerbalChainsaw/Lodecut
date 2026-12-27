@@ -96,7 +96,7 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 			// An explicit command can produce data for any client. Keep structured,
 			// failed and incomplete outputs raw; only compact completed human text.
 			initial, interval := firstPreview, nextPreview
-			if presentation == "pages" {
+			if presentation == "pages" || presentation == "pages_preview" {
 				initial, interval = 0, 0
 			}
 			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
@@ -111,6 +111,8 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 					return compactSearch(raw, n)
 				case "pages":
 					return compactPagedTable(raw, n)
+				case "pages_preview":
+					return compactSelectiveTable(raw, n)
 				default:
 					return compactLive(raw, n)
 				}
@@ -200,7 +202,7 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		// Measure only the two actual streams Lodecut offers, never credit a
 		// later host view. Stderr is copied without any transformation.
 		policy := ""
-		if presentation == "search" || presentation == "pages" {
+		if presentation == "search" || presentation == "pages" || presentation == "pages_preview" {
 			policy = "explicit_" + presentation
 		}
 		observePortableResultPolicy(metricsAppOf(appDir()), "", "", cwd, typedCommand(argv), "pipe", rawOut.bytes()+rawErr.bytes(), viewOut.bytes()+viewErr.bytes(), complete, code, err == nil || exited, policy)

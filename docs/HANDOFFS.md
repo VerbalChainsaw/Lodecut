@@ -91,3 +91,6 @@ Actual attached-computer image boundary [file-first receipt](evidence/file-first
 ## Dev.4 repeated native workload follow-through
 
 [Read the native test evidence](evidence/native-paired-deepseek-20261227.md) before more paid trials. The tool-heavy Full profile registered 222 tools even on fresh sessions; separate codec exactness, controlled model accuracy and autonomous tool admission. Prior measured moderate input lift and varied price estimates do not prove universal billing savings. Raw autonomous tool-admission failure remains a separate issue.
+## Dev.5 checkpoint
+
+Read [retrieval curve and actual native request headers](evidence/retrieval-curve-dev5.md). New explicit sparse page option preserves existing machine and exhaustive paths. Native Windows/WSL proof only for Dev.5. Keep stable 1.6.2 hooks untouched. A reduced Full-derived disposable profile must be validated with one real harmless tool call in each arm before any further paid A/B. Do not silently change active user tools or use naked API.

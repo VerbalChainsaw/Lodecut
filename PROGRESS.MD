@@ -89,4 +89,10 @@ See [the exact native candidate receipts](docs/evidence/native-candidate-platfor
 
 ## Dev.4 repeated native accuracy and cost qualification
 
-[Exact repeated workload and matched native evidence](docs/evidence/native-paired-deepseek-20261227.md). Four controlled pairs: 9.03% cumulative native input savings, 267/268 compact vs 266/268 raw scoring; all held-out facts and absent controls correct. Autonomous compact two passes; three raw starts returned no tool calls, so independent autonomous A/B remains unproved. No production release or live profile change.
+[Exact repeated workload and matched native evidence](docs/evidence/native-paired-deepseek-20261227.md). Four controlled pairs: 9.03% cumulative native input savings, 267/268 compact vs 266/268 raw scoring (includes four supplied lookup-anchor fields per arm; non-anchor 263/264 vs 262/264); all held-out facts and absent controls correct. Autonomous compact two passes; three raw starts returned no tool calls, so independent autonomous A/B remains unproved. No production release or live profile change.
+
+## Dev.5 selective preview and retrieval cost
+
+[Third independent public corpus and measured cost curves](docs/evidence/retrieval-curve-dev5.md): 260 real ripgrep history records, 40 Rust source files, native Windows/Linux checks, new explicit sparse structured preview and exact batched retrieval. Actual native Full request headers: 222 tool declarations / 251,655 serialized bytes. No additional provider spend or stable promotion.
+
+Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a2939165585e668d075801ca4730dc037484c (stripped adapter SHA 0013be25c62a72f6cb525dad6b80111b412bff50601b335d1f6824e9ca9c84d8); extracted normal disposable Codex install, real Node success/failure, raw bypass, exact recall, native Git and uninstall, plus actual 130/260-record selective preview and exact original. Linux Core SHA 89147e572d43fb25ec1d4266049eb7d7eb47bd38f8cd0fc495f65d4a46c4e4ff; extracted Linux native version, actual 260-record preview, exact bytes and new docs. Go vet passed. Artifacts are local candidates, not public release downloads.
