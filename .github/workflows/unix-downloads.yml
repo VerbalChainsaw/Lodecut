@@ -9,9 +9,9 @@ on:
         description: Published version, or exact dev version to build from selected ref
         default: 1.6.1
       target:
-        description: Qualify all hosts, only Unix, Windows ARM, or only its managed package
+        description: Select all hosts or the named focused retest
         type: choice
-        options: [all, unix, windows-arm, windows-arm-managed]
+        options: [all, unix, windows-arm, windows-arm-managed, mac-intel-frozen]
         default: all
   push:
     branches: [check/unix-downloads]
@@ -26,10 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Mac ARM, runner: macos-15, asset: macos-arm64, machine: arm64, goos: darwin, goarch: arm64, platform: macos, arch: arm64 }
-          - { name: Mac Intel, runner: macos-15-intel, asset: macos-x64, machine: x86_64, goos: darwin, goarch: amd64, platform: macos, arch: x64 }
-          - { name: Linux ARM, runner: ubuntu-24.04-arm, asset: linux-arm64, machine: aarch64, goos: linux, goarch: arm64, platform: linux, arch: arm64 }
+        include: ${{ inputs.target == 'mac-intel-frozen' && fromJSON('[{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"}]') || fromJSON('[{"name":"Mac ARM","runner":"macos-15","asset":"macos-arm64","machine":"arm64","goos":"darwin","goarch":"arm64","platform":"macos","arch":"arm64"},{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"},{"name":"Linux ARM","runner":"ubuntu-24.04-arm","asset":"linux-arm64","machine":"aarch64","goos":"linux","goarch":"arm64","platform":"linux","arch":"arm64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -74,20 +71,35 @@ jobs:
           python3 scripts/package-linux.py new/lodecut "$sha" --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --output new
           cd new && shasum -a 256 -c ./*.sha256
       - name: Check archive and managed lifecycle
+        if: ${{ inputs.target != 'mac-intel-frozen' }}
         run: python3 tests/unix-package-check.py "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION" --old old/lodecut
       - name: Frozen search, pages and exact retrieval on extracted candidate
         if: ${{ contains(inputs.version, '-dev.') }}
         run: |
           if ! command -v rg >/dev/null; then
-            if [ "$(uname -s)" = Darwin ]; then brew install ripgrep; else sudo apt-get update && sudo apt-get install -y ripgrep; fi
+            # Direct, small upstream archive rather than updating a package
+            # manager on a fresh runner. Digests are upstream asset digests.
+            case "${{ matrix.asset }}" in
+              macos-x64) target=x86_64-apple-darwin; sha=aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa ;;
+              macos-arm64) target=aarch64-apple-darwin; sha=5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1 ;;
+              linux-arm64) target=aarch64-unknown-linux-gnu; sha=0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740 ;;
+              *) exit 2 ;;
+            esac
+            archive="ripgrep-16.0.0-$target.tar.gz"
+            curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 -o "$archive" "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/$archive"
+            printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c -
+            mkdir rg-tool
+            tar -xzf "$archive" -C rg-tool --strip-components 1
+            export PATH="$PWD/rg-tool:$PATH"
           fi
+          rg --version
           mkdir -p extracted
           tar -xzf "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" -C extracted
           cmp new/lodecut extracted/lodecut
           python3 tests/standalone-targets.py extracted/lodecut
   windows-arm-standalone:
     name: Windows ARM native Core
-    if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') && inputs.target != 'unix' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') && inputs.target != 'unix' && inputs.target != 'mac-intel-frozen' }}
     runs-on: windows-11-arm
     timeout-minutes: 15
     steps:
