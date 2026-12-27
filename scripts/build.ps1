@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([string]$ExpectedVersion = "1.6.3-dev.5")
+param([string]$ExpectedVersion = ((Get-Content -Raw (Join-Path (Split-Path $PSScriptRoot) "src/version.txt")).Trim()))
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/windows-architecture.ps1"
 Push-Location (Split-Path $PSScriptRoot)

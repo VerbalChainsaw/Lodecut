@@ -1,12 +1,13 @@
 # Lodecut documentation
 
-Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2); [1.6.1 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1); [1.6.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0).
+Current Core: [1.6.3 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.3); [1.6.2 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2); [1.6.1 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1); [1.6.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0).
 
 [Product and use cases](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Quick guide](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/guide.html) · [Evidence and limits](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/evidence.html)
 
 ## Start here
 
-- [1.6.2 release notes and standalone CLI](RELEASE-1.6.2.md)
+- [1.6.3 release notes](RELEASE-1.6.3.md)
+- [1.6.2 historical release notes and standalone CLI](RELEASE-1.6.2.md)
 
 - [Install, upgrade and uninstall](INSTALLATION.md) — Codex, Claude Code and optional hosts.
 - [Command reference and host limits](FEATURES.md) — automatic behavior, explicit views, repeated runs and recovery.

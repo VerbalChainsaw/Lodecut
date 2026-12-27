@@ -8,6 +8,10 @@ on:
       version:
         description: Published version, or exact dev version to build from selected ref
         default: 1.6.1
+      candidate_build:
+        description: Build the exact selected ref before publication (including stable version)
+        type: boolean
+        default: false
       target:
         description: Select all hosts or the named focused retest
         type: choice
@@ -21,12 +25,12 @@ env:
   VERSION: ${{ inputs.version || '1.6.1' }}
 jobs:
   check:
-    if: ${{ !contains(inputs.version, '-dev.') || !startsWith(inputs.target, 'windows-arm') }}
+    if: ${{ !(contains(inputs.version, '-dev.') || inputs.candidate_build) || !startsWith(inputs.target, 'windows-arm') }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ contains(inputs.version, '-dev.') && inputs.target == 'mac-intel-frozen' && fromJSON('[{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"}]') || fromJSON('[{"name":"Mac ARM","runner":"macos-15","asset":"macos-arm64","machine":"arm64","goos":"darwin","goarch":"arm64","platform":"macos","arch":"arm64"},{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"},{"name":"Linux ARM","runner":"ubuntu-24.04-arm","asset":"linux-arm64","machine":"aarch64","goos":"linux","goarch":"arm64","platform":"linux","arch":"arm64"}]') }}
+        include: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) && inputs.target == 'mac-intel-frozen' && fromJSON('[{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"}]') || fromJSON('[{"name":"Mac ARM","runner":"macos-15","asset":"macos-arm64","machine":"arm64","goos":"darwin","goarch":"arm64","platform":"macos","arch":"arm64"},{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"},{"name":"Linux ARM","runner":"ubuntu-24.04-arm","asset":"linux-arm64","machine":"aarch64","goos":"linux","goarch":"arm64","platform":"linux","arch":"arm64"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -42,19 +46,19 @@ jobs:
           curl -fsSL --retry 3 -o old/previous.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.0/Lodecut-v1.6.0-core-${{ matrix.asset }}.tar.gz"
           tar -xzf old/previous.tar.gz -C old lodecut
       - name: Download from the public release pages
-        if: ${{ !contains(inputs.version, '-dev.') }}
+        if: ${{ !(contains(inputs.version, '-dev.') || inputs.candidate_build) }}
         run: |
           get() { curl -fsSL --retry 3 -o "$1/$2" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$3/$2"; }
           get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION"
           get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz.sha256" "$VERSION"
           cd new && shasum -a 256 -c ./*.sha256
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
-        if: ${{ contains(inputs.version, '-dev.') }}
+        if: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) }}
         with:
           go-version-file: go.mod
           cache: false
       - name: Build and package the exact candidate, not a published download
-        if: ${{ contains(inputs.version, '-dev.') }}
+        if: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) }}
         env:
           CGO_ENABLED: '0'
         run: |
@@ -71,10 +75,10 @@ jobs:
           python3 scripts/package-linux.py new/lodecut "$sha" --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --output new
           cd new && shasum -a 256 -c ./*.sha256
       - name: Check archive and managed lifecycle
-        if: ${{ !contains(inputs.version, '-dev.') || inputs.target != 'mac-intel-frozen' }}
+        if: ${{ !(contains(inputs.version, '-dev.') || inputs.candidate_build) || inputs.target != 'mac-intel-frozen' }}
         run: python3 tests/unix-package-check.py "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION" --old old/lodecut
       - name: Frozen search, pages and exact retrieval on extracted candidate
-        if: ${{ contains(inputs.version, '-dev.') }}
+        if: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) }}
         run: |
           if ! command -v rg >/dev/null; then
             # Direct, small upstream archive rather than updating a package
@@ -99,7 +103,7 @@ jobs:
           python3 tests/standalone-targets.py extracted/lodecut
   windows-arm-standalone:
     name: Windows ARM native Core
-    if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') && inputs.target != 'unix' && inputs.target != 'mac-intel-frozen' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (contains(inputs.version, '-dev.') || inputs.candidate_build) && inputs.target != 'unix' && inputs.target != 'mac-intel-frozen' }}
     runs-on: windows-11-arm
     timeout-minutes: 15
     steps:

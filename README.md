@@ -4,7 +4,7 @@
 
 Lodecut is a local terminal-output adapter for coding agents. It reduces repetitive command output, preserves meaningful results, and gives the agent a way to retrieve the original eligible output when it needs more detail. The command still runs every time.
 
-[Download Lodecut Core 1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
+[Download Lodecut Core 1.6.3](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.3) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
 
 ## What’s new in 1.6.1
 
@@ -36,7 +36,7 @@ Lodecut processes terminal text locally. Core needs no extra AI model, service, 
 
 ## Install
 
-Windows x64: download the Core ZIP and SHA-256 from the [1.6.2 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
+Windows x64: download the Core ZIP and SHA-256 from the [1.6.3 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.3), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
 
 ```powershell
 .\src\lodecut.exe setup

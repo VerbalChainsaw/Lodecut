@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +11,9 @@ import (
 	"runtime"
 	"strings"
 )
+
+//go:embed version.txt
+var releaseVersionText string
 
 func appDir() string {
 	exe, err := os.Executable()
@@ -215,7 +219,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("Lodecut 1.6.3-dev.5")
+		fmt.Println("Lodecut " + strings.TrimSpace(releaseVersionText))
 		return 0
 	case "adopt":
 		// The Codex installer asks for this after it replaced RTK-Codex.
