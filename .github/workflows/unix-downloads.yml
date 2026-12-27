@@ -9,9 +9,9 @@ on:
         description: Published version, or exact dev version to build from selected ref
         default: 1.6.1
       target:
-        description: Qualify all hosts, only Unix, or only Windows ARM standalone
+        description: Qualify all hosts, only Unix, Windows ARM, or only its managed package
         type: choice
-        options: [all, unix, windows-arm]
+        options: [all, unix, windows-arm, windows-arm-managed]
         default: all
   push:
     branches: [check/unix-downloads]
@@ -21,7 +21,7 @@ env:
   VERSION: ${{ inputs.version || '1.6.1' }}
 jobs:
   check:
-    if: ${{ inputs.target != 'windows-arm' }}
+    if: ${{ !startsWith(inputs.target, 'windows-arm') }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -86,7 +86,7 @@ jobs:
           cmp new/lodecut extracted/lodecut
           python3 tests/standalone-targets.py extracted/lodecut
   windows-arm-standalone:
-    name: Windows ARM native standalone (not managed installer)
+    name: Windows ARM native Core
     if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') && inputs.target != 'unix' }}
     runs-on: windows-11-arm
     timeout-minutes: 15
@@ -111,15 +111,16 @@ jobs:
           if ($os -ne 'Arm64' -or (go env GOOS) -ne 'windows' -or (go env GOHOSTARCH) -ne 'arm64' -or (go env GOARCH) -ne 'arm64') { throw 'Not native Windows ARM64 Go target' }
           go version
           $env:CGO_ENABLED = '0'
-          go build -trimpath -buildvcs=false -ldflags="-s -w" -o lodecut-arm64.exe ./src
+          & ./scripts/build.ps1 -ExpectedVersion $env:VERSION
           if ($LASTEXITCODE) { throw 'Candidate build failed' }
-          $bytes = [IO.File]::ReadAllBytes((Resolve-Path 'lodecut-arm64.exe'))
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path 'src/lodecut.exe'))
           $pe = [BitConverter]::ToInt32($bytes, 60)
           if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 0xaa64) { throw 'Candidate PE machine is not ARM64' }
           Write-Host 'PE machine 0xaa64 (ARM64)'
-          Get-FileHash lodecut-arm64.exe -Algorithm SHA256
-          if ((& ./lodecut-arm64.exe version) -cne "Lodecut $env:VERSION") { throw 'Wrong version' }
+          Get-FileHash src/lodecut.exe -Algorithm SHA256
+          if ((& ./src/lodecut.exe version) -cne "Lodecut $env:VERSION") { throw 'Wrong version' }
       - name: Native standalone exact retention and changed presentation paths
+        if: ${{ inputs.target != 'windows-arm-managed' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -140,7 +141,17 @@ jobs:
             $env:PATH = "$($rgExe.DirectoryName);$env:PATH"
           }
           rg --version
-          python tests/dev3-scenarios.py lodecut-arm64.exe
+          python tests/dev3-scenarios.py src/lodecut.exe
           if ($LASTEXITCODE) { throw 'Native scenarios failed' }
-          python tests/standalone-targets.py lodecut-arm64.exe
+          python tests/standalone-targets.py src/lodecut.exe
           if ($LASTEXITCODE) { throw 'Frozen native targets failed' }
+      - name: Native Windows ARM managed Core package and lifecycle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hash = (Get-FileHash src/lodecut.exe).Hash
+          & ./scripts/package.ps1 -ExpectedBinarySha256 $hash -OutputDir new
+          $zip = "new/Lodecut-v$env:VERSION-core-win-arm64.zip"
+          & ./tests/windows-architecture.ps1 -Zip $zip
+          & pwsh -NoProfile -File ./scripts/smoke-core.ps1 -Zip $zip
+          if ($LASTEXITCODE) { throw 'Native Core smoke failed' }

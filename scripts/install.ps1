@@ -293,12 +293,15 @@ if ($Uninstall) {
     }
 }
 else {
-    if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'This adapter requires Windows x64.' }
+    . "$PSScriptRoot/windows-architecture.ps1"
+    $arch = Get-LodecutWindowsArchitecture
+    if ($hasEngine -and $arch -ne 'amd64') { throw 'The optional legacy engine is Windows x64 only. Install Core on ARM64.' }
     foreach ($name in $payload) {
         if (!(Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) {
             throw "Release payload is incomplete. Missing $name in $source"
         }
     }
+    if ((Get-LodecutPEArchitecture (Join-Path $source 'lodecut.exe')) -ne $arch) { throw 'Release executable is not native to this Windows architecture.' }
     if ($lodecutHooks.Count -eq 0) {
         $groups += [ordered]@{ matcher='^Bash$'; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=3}) }
         $hookConfig.hooks.PreToolUse = $groups

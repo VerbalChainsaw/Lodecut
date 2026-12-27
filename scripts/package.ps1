@@ -1,11 +1,16 @@
 #requires -Version 7.2
 param([switch]$IncludeEngine,[Parameter(Mandatory)][ValidatePattern("^[a-fA-F0-9]{64}$")][string]$ExpectedBinarySha256,[string]$OutputDir)
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/windows-architecture.ps1"
 $root=Split-Path $PSScriptRoot
+$arch=Get-LodecutWindowsArchitecture
+if ((Get-LodecutPEArchitecture "$root/src/lodecut.exe") -ne $arch) { throw 'Package executable architecture does not match this native Windows host.' }
+if ($IncludeEngine -and $arch -ne 'amd64') { throw 'Full edition and its pinned legacy engine require Windows x64; package Core on ARM64.' }
+$assetArch=if ($arch -eq 'amd64') {'x64'} else {'arm64'}
 $out=if($OutputDir){[IO.Path]::GetFullPath($OutputDir)}else{Join-Path $root outputs/builds}
 [void](New-Item -ItemType Directory -Force $out)
 $edition = if ($IncludeEngine) {'full'} else {'core'}
-$zip=Join-Path $out "Lodecut-v1.6.3-dev.4-$edition-win-x64.zip"
+$zip=Join-Path $out "Lodecut-v1.6.3-dev.4-$edition-win-$assetArch.zip"
 if ($IncludeEngine) {
     # Locally-built Full follows the source tree so new native and accounting
     # modules are never omitted. Public downloads use the independent Core.
@@ -15,7 +20,7 @@ if ($IncludeEngine) {
 } else {
     $names = @('LICENSE','README.md','THIRD_PARTY.md','docs/INDEX.md','docs/RUNBOOK.md','docs/FEATURES.md',
         'docs/RELEASE-1.6.3-dev.4.md','docs/evidence/standalone-targets-dev4.md','docs/RELEASE-1.6.3-dev.3.md','docs/evidence/storage-compound-dev3.md','docs/RELEASE-1.6.3-dev.2.md','docs/evidence/focus-accuracy-dev2.md','docs/RELEASE-1.6.3-dev.1.md','docs/ROADMAP-SUPERIORITY-20261227.md','docs/evidence/vision-retrieval-dev1.md','docs/RELEASE-1.6.2.md','docs/RELEASE-1.6.1.md','docs/RELEASE-1.6.0.md','docs/COMPLETION-20261227.md','docs/INSTALLATION.md','docs/EVIDENCE.md','docs/RESEARCH.md','docs/DECISIONS-EVERYWHERE.md','docs/evidence/everywhere-apps.md','docs/evidence/portable-metrics.md','docs/evidence/everywhere-final-hardening.md',
-        'notices/GO-LICENSE','notices/GO-PATENTS','scripts/install.ps1','skills/lodecut-vision/SKILL.md','skills/lodecut-focus/SKILL.md','src/SKILL.md','src/lodecut.exe',
+        'notices/GO-LICENSE','notices/GO-PATENTS','scripts/install.ps1','scripts/windows-architecture.ps1','skills/lodecut-vision/SKILL.md','skills/lodecut-focus/SKILL.md','src/SKILL.md','src/lodecut.exe',
         'src/pre.cjs','src/lodecut.cjs','src/pipeline.toml','src/auto.ps1','src/view.ps1','src/opencode.js',
         'scripts/usage-monitor/README.md','scripts/workload-audit/search-activation.py',
         'scripts/usage-monitor/install.ps1','scripts/usage-monitor/collect.py','scripts/usage-monitor/scan.py',
