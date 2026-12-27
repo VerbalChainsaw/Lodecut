@@ -103,3 +103,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Dev.5 offline query-first control
 
 [Measured same-task stock baseline](docs/evidence/native-model-comparison-20261227.md#offline-one-shot-known-selector-control-dec-27-2026): 18/18 exact on Windows and WSL; direct stock, wrapped query, and private capture/recovery all emit identical 860 bytes (286 estimated o200k tokens versus 4,359 raw). Known selectors should use direct producer filtering first. No model spend or runtime changes.
+
+## Root CLI identity and DSH/focus coverage
+
+[Root repair and native proof](docs/evidence/root-repair-20261227.md): canonical Windows stable CLI reconciled; unfiltered doctor detects drift, DSH no-final-LF controlled native proof 11,949 to 8,037 B with exact recovery, focus selector absence/overlap exact. Candidate native Windows/WSL; stable managed native hooks unchanged.

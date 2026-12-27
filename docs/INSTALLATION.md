@@ -39,6 +39,19 @@ Set-Location .\lodecut-1.6.2
 .\src\lodecut.exe version
 ```
 
+### Windows canonical command (avoid stale inherited PATH)
+
+After verifying and extracting a Windows release, use its included CLI installer once. It updates a single stable program location and normalizes only owned Lodecut entries in User PATH; host-specific setup remains separate. Run this from the extracted package (requires PowerShell 7.2):
+
+~~~powershell
+$sha=(Get-FileHash .\src\lodecut.exe -Algorithm SHA256).Hash
+.\scripts\install-cli.ps1 -PackageRoot (Get-Location).Path -ExpectedBinarySha256 $sha
+lodecut version
+lodecut doctor
+~~~
+
+Verify the archive first; hashing an unverified download alone proves nothing. For the one-time adoption of a legacy Lodecut program directory, inspect its actual previous binary and other files, then supply its exact accepted SHA-256 with -ExpectedLegacyBinarySha256. Following upgrades verify the ownership receipt automatically. The canonical program folder is not a versioned extraction, so long-lived shells that already resolve that location no longer retain a stale executable across upgrades. Old processes that inherited other versioned entries may need a fresh shell; do not restart a user agent automatically. This operation preserves optional RTK executable, all state, and unrelated PATH entries, and rolls back owned changes on failure. An unfiltered doctor reports any mismatch between PATH and verified managed host bytes. A native WSL login shell uses its own Linux executable; a non-login Windows-to-WSL command must explicitly use the native user bin path or start a login shell.
+
 ## Native Linux, including WSL, and macOS
 
 Download the archive and matching SHA-256 sidecar from the [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2). For Linux x64, run:

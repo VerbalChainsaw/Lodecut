@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -163,6 +164,41 @@ func doctorConfiguration(t doctorTarget, data []byte) bool {
 	return true
 }
 
+// Check the executable ordinary users actually resolve, not just isolated
+// profile receipts. A versioned package can be invoked directly without
+// becoming the user CLI. Compare PATH to registered (unmodified) host bytes.
+func doctorCLIPath(out io.Writer) bool {
+	targets := doctorTargets()
+	expected := map[string]bool{}
+	for _, t := range targets {
+		digest, registered := doctorReceipt(t)
+		if registered && digest != "" && doctorBinaryReceipt(t, digest) {
+			expected[strings.ToLower(digest)] = true
+		}
+	}
+	if len(expected) == 0 {
+		fmt.Fprintln(out, "CLI PATH: no verified managed host to compare against.")
+		return true
+	}
+	if len(expected) != 1 {
+		fmt.Fprintln(out, "CLI PATH: managed host executables differ; reconcile installed versions before upgrading.")
+		return false
+	}
+	resolved, err := exec.LookPath(programName())
+	if err != nil {
+		fmt.Fprintln(out, "CLI PATH: program absent or not a supported absolute executable; install the canonical CLI.")
+		return false
+	}
+	for digest := range expected {
+		if !doctorBinaryReceipt(doctorTarget{binary: resolved}, digest) {
+			fmt.Fprintln(out, "CLI PATH: executable differs from managed host payload; reconcile the canonical CLI, then refresh inherited shell sessions.")
+			return false
+		}
+	}
+	fmt.Fprintln(out, "CLI PATH: resolved executable matches verified managed host payload.")
+	return true
+}
+
 // Read-only and intentionally does not echo paths, settings, credentials,
 // hook commands, recall entries or observed output.
 func runDoctor(args []string, out, errOut io.Writer) int {
@@ -179,6 +215,9 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 	}
 	fmt.Fprintf(out, "Lodecut doctor: %s/%s; local only, no agent calls\n", runtime.GOOS, runtime.GOARCH)
 	issues := 0
+	if selected == "" && !doctorCLIPath(out) {
+		issues++
+	}
 	if hookObservationDisabled() {
 		fmt.Fprintln(out, "Observations: disabled by environment. Unset LODECUT_OBSERVE_DISABLE/LODECUT_DISABLE only if you intend to enable.")
 		issues++

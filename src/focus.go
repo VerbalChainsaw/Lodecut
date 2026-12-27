@@ -75,17 +75,21 @@ func (q *focusQuery) view(raw []byte, previewed int) []byte {
 	}
 	prefixLines := bytes.Count(raw[:previewed], []byte("\n"))
 	matchCount := 0
+	selectorCounts := make([]int, len(q.selectors))
 	selected := make([]bool, len(lines))
 	for i, line := range lines {
-		for _, match := range q.selectors {
-			if !match(line) {
-				continue
+		matched := false
+		for j, match := range q.selectors {
+			if match(line) {
+				selectorCounts[j]++
+				matched = true
 			}
+		}
+		if matched {
 			matchCount++
 			for j := max(0, i-q.context); j <= min(len(lines)-1, i+q.context); j++ {
 				selected[j] = true
 			}
-			break
 		}
 	}
 	trailing := 0
@@ -102,6 +106,15 @@ func (q *focusQuery) view(raw []byte, previewed int) []byte {
 	var out bytes.Buffer
 	out.Write(raw[:previewed])
 	fmt.Fprintf(&out, "\n[Focused stdout: %d matching lines of %d, context %d, %d prior lines already shown, %d selected lines below; %d unselected lines omitted. Complete original retained.]\n", matchCount, len(lines), q.context, prefixLines, trailing, omitted)
+	// Give each requested selector an exact result, including absent selectors.
+	// Ordinals avoid repeating user patterns and make overlap explicit.
+	if len(selectorCounts) > 1 {
+		out.WriteString("[Matches per selector (request order, overlaps counted):")
+		for i, n := range selectorCounts {
+			fmt.Fprintf(&out, " %d=%d", i+1, n)
+		}
+		out.WriteString("]\n")
+	}
 	if matchCount == 0 {
 		out.WriteString("[No lines matched any requested selector.]\n")
 	}

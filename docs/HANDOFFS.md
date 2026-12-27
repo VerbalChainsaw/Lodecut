@@ -101,3 +101,7 @@ Read [retrieval curve and actual native request headers](evidence/retrieval-curv
 ## Known-selector follow-up
 
 Read the [offline stock baseline](evidence/native-model-comparison-20261227.md#offline-one-shot-known-selector-control-dec-27-2026) before changing preview presentation or buying another experiment. A one-shot bounded direct query is exact, smaller than a preview and locally faster than wrapping or capture/recovery on this fixed task. Preserve separate later-unknown workloads and all previous native receipts. No promotion or active-profile change.
+
+## Root repair follow-up
+
+[Evidence and adoption](evidence/root-repair-20261227.md). Use canonical CLI install for future verified Windows package upgrades and actual PATH/host byte comparison; preserve stable hooks and native sessions until explicit candidate promotion. Local private numeric diagnosis in ignored root-repair report; no private data in Git. Focus on meaningful fixed-context reduction and new later-unknown workloads, not forced compound execution or inflated savings.
