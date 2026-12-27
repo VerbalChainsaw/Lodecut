@@ -231,6 +231,58 @@ func keepNative(raw []byte, id string) error {
 // A snapshot already owns this directory's recall lock across both streams
 // and the index commit. Reacquiring it works on Windows but stalls Unix flock.
 func keepNativeIn(dir string, raw []byte, id string, locked bool) error {
+	if len(raw) > filterLimit || nativeID(raw) != id {
+		return errors.New("invalid native recall publication")
+	}
+	path := filepath.Join(dir, id+".gz")
+	// Content address is immutable. Reuse an exact verified object rather than
+	// recompressing, rewriting or evicting unrelated entries on every repeat.
+	// Acquire the same lock as retention; snapshot callers already own it.
+	var reused bool
+	reuse := func() error {
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return errors.New("native recall entry is not a regular file")
+		}
+		got, err := readNative(path, id)
+		if err != nil {
+			return nil // repair corrupt regular object by verified replacement
+		}
+		if !bytes.Equal(got, raw) {
+			return errors.New("native recall content address collision")
+		}
+		// Honor a newly lowered retention limit even when the object already exists.
+		if err := makeRoom(dir, filepath.Base(path), info.Size(), 1); err != nil {
+			return err
+		}
+		now := time.Now()
+		if err := os.Chtimes(path, now, now); err != nil {
+			return err
+		}
+		labelSaved(dir, id, raw)
+		reused = true
+		return nil
+	}
+	if locked {
+		if err := reuse(); err != nil {
+			return err
+		}
+	} else if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		// New objects do not need a preliminary lock. The locked commit
+		// still rechecks the destination in case another writer won.
+		if err := withRecallLock(dir, reuse); err != nil {
+			return err
+		}
+	}
+	if reused {
+		return nil
+	}
 	pending, err := os.MkdirTemp(dir, "pending-")
 	if err != nil {
 		return err
@@ -248,12 +300,16 @@ func keepNativeIn(dir string, raw []byte, id string, locked bool) error {
 	}
 	_, werr := z.Write(raw)
 	zerr := z.Close()
+	serr := f.Sync()
 	cerr := f.Close()
 	if werr != nil {
 		return werr
 	}
 	if zerr != nil {
 		return zerr
+	}
+	if serr != nil {
+		return serr
 	}
 	if cerr != nil {
 		return cerr
@@ -271,6 +327,10 @@ func keepNativeIn(dir string, raw []byte, id string, locked bool) error {
 	}
 	name := id + ".gz"
 	commit := func() error {
+		// Another process may have published the same object while we encoded.
+		if err := reuse(); err != nil || reused {
+			return err
+		}
 		if err := makeRoom(dir, name, info.Size(), 1); err != nil {
 			return err
 		}
@@ -287,11 +347,22 @@ func keepNativeIn(dir string, raw []byte, id string, locked bool) error {
 }
 
 func readNative(path, id string) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("native recall entry is not a regular file")
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) || !opened.Mode().IsRegular() {
+		return nil, errors.New("native recall entry changed during open")
+	}
 	z, err := gzip.NewReader(f)
 	if err != nil {
 		return nil, err

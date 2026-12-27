@@ -1,13 +1,22 @@
-# Checks the published Linux and macOS downloads on GitHub's standard hosted
-# machines, which are free for a public repository. It runs when someone starts
-# it by hand, or pushes to the branch check/unix-downloads. Nothing else starts it.
+# The normal path checks published downloads. A manually selected dev version
+# instead builds the exact selected ref on free standard hosted machines.
+# No release, tag, artifact upload, paid runner or provider call occurs here.
 name: Check the Linux and macOS downloads
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Published version
+        description: Published version, or exact dev version to build from selected ref
         default: 1.6.1
+      candidate_build:
+        description: Build the exact selected ref before publication (including stable version)
+        type: boolean
+        default: false
+      target:
+        description: Select all hosts or the named focused retest
+        type: choice
+        options: [all, unix, windows-arm, windows-arm-managed, mac-intel-frozen]
+        default: all
   push:
     branches: [check/unix-downloads]
 permissions:
@@ -16,28 +25,149 @@ env:
   VERSION: ${{ inputs.version || '1.6.1' }}
 jobs:
   check:
+    if: ${{ !(contains(inputs.version, '-dev.') || inputs.candidate_build) || !startsWith(inputs.target, 'windows-arm') }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Mac ARM, runner: macos-15, asset: macos-arm64, machine: arm64 }
-          - { name: Mac Intel, runner: macos-15-intel, asset: macos-x64, machine: x86_64 }
-          - { name: Linux ARM, runner: ubuntu-24.04-arm, asset: linux-arm64, machine: aarch64 }
+        include: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) && inputs.target == 'mac-intel-frozen' && fromJSON('[{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"}]') || fromJSON('[{"name":"Mac ARM","runner":"macos-15","asset":"macos-arm64","machine":"arm64","goos":"darwin","goarch":"arm64","platform":"macos","arch":"arm64"},{"name":"Mac Intel","runner":"macos-15-intel","asset":"macos-x64","machine":"x86_64","goos":"darwin","goarch":"amd64","platform":"macos","arch":"x64"},{"name":"Linux ARM","runner":"ubuntu-24.04-arm","asset":"linux-arm64","machine":"aarch64","goos":"linux","goarch":"arm64","platform":"linux","arch":"arm64"}]') }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Download from the public release pages
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Native host and prior public release
         run: |
           test "$(uname -m)" = "${{ matrix.machine }}"
           node --version; npm --version; python3 --version
           mkdir new old
+          curl -fsSL --retry 3 -o old/previous.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.0/Lodecut-v1.6.0-core-${{ matrix.asset }}.tar.gz"
+          tar -xzf old/previous.tar.gz -C old lodecut
+      - name: Download from the public release pages
+        if: ${{ !(contains(inputs.version, '-dev.') || inputs.candidate_build) }}
+        run: |
           get() { curl -fsSL --retry 3 -o "$1/$2" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$3/$2"; }
           get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION"
           get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz.sha256" "$VERSION"
-          get old "Lodecut-v1.6.0-core-${{ matrix.asset }}.tar.gz" 1.6.0
-          tar -xzf old/*.tar.gz -C old lodecut
           cd new && shasum -a 256 -c ./*.sha256
-      - name: Check
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) }}
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build and package the exact candidate, not a published download
+        if: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) }}
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(go env GOOS)" = "${{ matrix.goos }}"
+          test "$(go env GOHOSTARCH)" = "${{ matrix.goarch }}"
+          test "$(go env GOARCH)" = "${{ matrix.goarch }}"
+          go version
+          go build -trimpath -buildvcs=false -ldflags="-s -w" -o new/lodecut ./src
+          file new/lodecut
+          test "$(new/lodecut version)" = "Lodecut $VERSION"
+          sha="$(shasum -a 256 new/lodecut | awk '{print $1}')"
+          printf 'Candidate executable SHA-256: %s\n' "$sha"
+          python3 scripts/package-linux.py new/lodecut "$sha" --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --output new
+          cd new && shasum -a 256 -c ./*.sha256
+      - name: Check archive and managed lifecycle
+        if: ${{ !(contains(inputs.version, '-dev.') || inputs.candidate_build) || inputs.target != 'mac-intel-frozen' }}
         run: python3 tests/unix-package-check.py "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION" --old old/lodecut
+      - name: Frozen search, pages and exact retrieval on extracted candidate
+        if: ${{ (contains(inputs.version, '-dev.') || inputs.candidate_build) }}
+        run: |
+          if ! command -v rg >/dev/null; then
+            # Direct, small upstream archive rather than updating a package
+            # manager on a fresh runner. Digests are upstream asset digests.
+            case "${{ matrix.asset }}" in
+              macos-x64) target=x86_64-apple-darwin; sha=aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa ;;
+              macos-arm64) target=aarch64-apple-darwin; sha=5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1 ;;
+              linux-arm64) target=aarch64-unknown-linux-gnu; sha=0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740 ;;
+              *) exit 2 ;;
+            esac
+            archive="ripgrep-16.0.0-$target.tar.gz"
+            curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 -o "$archive" "https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/$archive"
+            printf '%s  %s\n' "$sha" "$archive" | shasum -a 256 -c -
+            mkdir rg-tool
+            tar -xzf "$archive" -C rg-tool --strip-components 1
+            export PATH="$PWD/rg-tool:$PATH"
+          fi
+          rg --version
+          mkdir -p extracted
+          tar -xzf "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" -C extracted
+          cmp new/lodecut extracted/lodecut
+          python3 tests/standalone-targets.py extracted/lodecut
+  windows-arm-standalone:
+    name: Windows ARM native Core
+    if: ${{ github.event_name == 'workflow_dispatch' && (contains(inputs.version, '-dev.') || inputs.candidate_build) && inputs.target != 'unix' && inputs.target != 'mac-intel-frozen' }}
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          architecture: arm64
+          cache: false
+      - name: Verify native target, build and inspect PE architecture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong source' }
+          $os = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+          $process = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture
+          Write-Host "OS: $os; shell: $process"
+          if ($os -ne 'Arm64' -or (go env GOOS) -ne 'windows' -or (go env GOHOSTARCH) -ne 'arm64' -or (go env GOARCH) -ne 'arm64') { throw 'Not native Windows ARM64 Go target' }
+          go version
+          $env:CGO_ENABLED = '0'
+          & ./scripts/build.ps1 -ExpectedVersion $env:VERSION
+          if ($LASTEXITCODE) { throw 'Candidate build failed' }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path 'src/lodecut.exe'))
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 0xaa64) { throw 'Candidate PE machine is not ARM64' }
+          Write-Host 'PE machine 0xaa64 (ARM64)'
+          Get-FileHash src/lodecut.exe -Algorithm SHA256
+          if ((& ./src/lodecut.exe version) -cne "Lodecut $env:VERSION") { throw 'Wrong version' }
+      - name: Native standalone exact retention and changed presentation paths
+        if: ${{ inputs.target != 'windows-arm-managed' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!(Get-Command rg -ErrorAction SilentlyContinue)) {
+            $rg = 'ripgrep-16.0.0-aarch64-pc-windows-msvc.zip'
+            $dir = Join-Path $env:RUNNER_TEMP 'rg-arm'
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            $base = 'https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/'
+            curl.exe -fsSL -o "$dir/$rg" "$base$rg"
+            if ($LASTEXITCODE) { throw 'ripgrep download failed' }
+            # Pinned digest agrees with GitHub's asset metadata and the upstream
+            # Windows CertUtil-formatted checksum file (not a GNU sidecar).
+            $expected = '3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a'
+            if ((Get-FileHash "$dir/$rg").Hash -ne $expected) { throw 'ripgrep hash mismatch' }
+            Expand-Archive "$dir/$rg" -DestinationPath $dir
+            $rgExe = Get-ChildItem $dir -Filter rg.exe -Recurse | Select-Object -First 1
+            if (!$rgExe) { throw 'No ripgrep executable' }
+            $env:PATH = "$($rgExe.DirectoryName);$env:PATH"
+          }
+          rg --version
+          python tests/dev3-scenarios.py src/lodecut.exe
+          if ($LASTEXITCODE) { throw 'Native scenarios failed' }
+          python tests/standalone-targets.py src/lodecut.exe
+          if ($LASTEXITCODE) { throw 'Frozen native targets failed' }
+      - name: Native Windows ARM managed Core package and lifecycle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hash = (Get-FileHash src/lodecut.exe).Hash
+          & ./scripts/package.ps1 -ExpectedBinarySha256 $hash -OutputDir new
+          $zip = "new/Lodecut-v$env:VERSION-core-win-arm64.zip"
+          & ./tests/windows-architecture.ps1 -Zip $zip
+          & pwsh -NoProfile -File ./scripts/smoke-core.ps1 -Zip $zip
+          if ($LASTEXITCODE) { throw 'Native Core smoke failed' }

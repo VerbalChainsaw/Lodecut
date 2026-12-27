@@ -192,12 +192,13 @@ func claudeEveryday(event claudeEventInput, response map[string]json.RawMessage,
 	recallProgram = claudeRecallProgram(event.Tool)
 	producing = labelFor(event.Session, event.Tool, event.Cwd, command)
 	var view []byte
+	reason := ""
 	if claudeCompound(command) {
-		view = claudeCompoundView(session, key, command, raw)
+		view, reason = compoundViewReason(session, key, command, raw)
 	} else {
 		view = everyday(session, key, command, raw)
 	}
-	observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, command, raw, view, 0, true)
+	observeAgentViewPolicy("claude", event.Session, event.ToolUse, event.Cwd, command, raw, view, 0, true, reason)
 	if !bytes.Equal(view, raw) {
 		response["stdout"], _ = json.Marshal(string(view))
 		claudeDisplayAnswer(out, map[string]any{"hookEventName": "PostToolUse", "updatedToolOutput": response}, int64(len(raw)), int64(len(view)), true)
@@ -255,7 +256,20 @@ func claudeFinished(event claudeEventInput, out io.Writer) {
 		return
 	}
 	if stderr != "" || !filepath.IsAbs(event.Cwd) || strings.HasSuffix(strings.ToLower(strings.TrimSpace(event.command())), "# raw") || (claudeCompound(event.command()) && (set("gitOperation") || set("bashEditDiff"))) {
-		observeAgentView("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(stdout+stderr), nil, 0, true)
+		reason := ""
+		if claudeCompound(event.command()) {
+			switch {
+			case stderr != "":
+				reason = "compound_stderr"
+			case !filepath.IsAbs(event.Cwd):
+				reason = "missing_scope"
+			case strings.HasSuffix(strings.ToLower(strings.TrimSpace(event.command())), "# raw"):
+				reason = "raw_optout"
+			default:
+				reason = "compound_host_edit"
+			}
+		}
+		observeAgentViewPolicy("claude", event.Session, event.ToolUse, event.Cwd, event.command(), []byte(stdout+stderr), nil, 0, true, reason)
 		if !ownCommand.MatchString(event.command()) {
 			claudeDisplayAnswer(out, nil, int64(len(stdout)+len(stderr)), int64(len(stdout)+len(stderr)), true)
 		}

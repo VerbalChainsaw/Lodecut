@@ -66,3 +66,44 @@ See [current plan](docs/COMPLETION-20261227.md) and [actual standalone and setup
 ## 1.6.2 delivered
 
 Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) exact merge and all ten downloads verified; Windows and native WSL local installed targets updated; native Mac Intel, Mac ARM and Linux ARM hosted checks passed. [Delivery receipt and remaining real host limits](docs/evidence/1.6.2-delivery.md).
+
+## 1.6.3-dev.1 candidate
+
+[Roadmap and evidence](docs/ROADMAP-SUPERIORITY-20261227.md): budgeted vision, exact duplicate/delta crop/atlas, match-centered recovery and explicit incomplete-query coverage. Actual Windows and native WSL validation; stable 1.6.2 retained.
+
+## Dev.2 measured accuracy and opportunities
+
+8/8 exact facts in two matched local-model tasks, 23,281 -> 1,493 evaluated input tokens; raw 7/8. Explicit focus and selective recovery verified Windows/native WSL; actual compound PowerShell output 8,978 -> 154 proxy tokens. Opportunity map uses existing accepted receipt totals. [Evidence](docs/evidence/focus-accuracy-dev2.md).
+
+## Dev.3 exact interleaved data and native storage
+
+[Candidate and evidence](docs/evidence/storage-compound-dev3.md), [release notes](docs/RELEASE-1.6.3-dev.3.md). Dev.2 4,865 -> dev.3 1,317 proxy evidence tokens; local Qwen two-turn 10,271 -> 3,281 input tokens, exact extracted facts 5/6 -> 6/6. Exact recovery, native publication reuse and corruption detection, compound decision categories, storage inventory. Stable hooks unchanged.
+
+## Dev.4 portable search and data pages
+
+[Measured real-world targets and native DeepSeek receipt](docs/evidence/standalone-targets-dev4.md): 36 actual source rows, 114 actual Git records, first view 1,304→561 and 4,052→1,027 proxy tokens, every original field/line exact. Native DeepSeek Full 5 successful shell calls, both facts verified; native Windows and WSL CLI proof.
+
+## 1.6.3-dev.4 native platform qualification
+
+See [the exact native candidate receipts](docs/evidence/native-candidate-platforms-dev4.md): Linux ARM64 and both Mac architectures verified, Windows ARM64 standalone and managed Core verified; local x64 architecture checks and Full installer regression passed. Stable publication remains separate.
+
+## Dev.4 repeated native accuracy and cost qualification
+
+[Exact repeated workload and matched native evidence](docs/evidence/native-paired-deepseek-20261227.md). Four controlled pairs: 9.03% cumulative native input savings, 267/268 compact vs 266/268 raw scoring (includes four supplied lookup-anchor fields per arm; non-anchor 263/264 vs 262/264); all held-out facts and absent controls correct. Autonomous compact two passes; three raw starts returned no tool calls, so independent autonomous A/B remains unproved. No production release or live profile change.
+
+## Dev.5 selective preview and retrieval cost
+
+[Third independent public corpus and measured cost curves](docs/evidence/retrieval-curve-dev5.md): 260 real ripgrep history records, 40 Rust source files, native Windows/Linux checks, new explicit sparse structured preview and exact batched retrieval. Actual native Full request headers: 222 tool declarations / 251,655 serialized bytes. No additional provider spend or stable promotion.
+
+Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a2939165585e668d075801ca4730dc037484c (stripped adapter SHA 0013be25c62a72f6cb525dad6b80111b412bff50601b335d1f6824e9ca9c84d8); extracted normal disposable Codex install, real Node success/failure, raw bypass, exact recall, native Git and uninstall, plus actual 130/260-record selective preview and exact original. Linux Core SHA 89147e572d43fb25ec1d4266049eb7d7eb47bd38f8cd0fc495f65d4a46c4e4ff; extracted Linux native version, actual 260-record preview, exact bytes and new docs. Go vet passed. Artifacts are local candidates, not public release downloads.
+## Native model comparison (Dev.5)
+
+[Matched autonomous native model evidence](docs/evidence/native-model-comparison-20261227.md): exact Sol 6.2, Terra 6.1 and Luna 6 High, native DeepSeek Flash Max. 20/20 each arm. Native Codex input fell 8.06–8.96%; Flash input rose 47.87% because compact required one extra native model/tool step. Cache and output costs differ. Actual producer/tool SHA match. No active config or stable change.
+
+## Dev.5 offline query-first control
+
+[Measured same-task stock baseline](docs/evidence/native-model-comparison-20261227.md#offline-one-shot-known-selector-control-dec-27-2026): 18/18 exact on Windows and WSL; direct stock, wrapped query, and private capture/recovery all emit identical 860 bytes (286 estimated o200k tokens versus 4,359 raw). Known selectors should use direct producer filtering first. No model spend or runtime changes.
+
+## Root CLI identity and DSH/focus coverage
+
+[Root repair and native proof](docs/evidence/root-repair-20261227.md): canonical Windows stable CLI reconciled; unfiltered doctor detects drift, DSH no-final-LF controlled native proof 11,949 to 8,037 B with exact recovery, focus selector absence/overlap exact. Candidate native Windows/WSL; stable managed native hooks unchanged.

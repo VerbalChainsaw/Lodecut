@@ -12,20 +12,40 @@ import (
 // original exit. Raw mode directly inherits all terminal descriptors.
 func runStandalone(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	raw := false
-	if len(args) > 0 && args[0] == "--raw" {
-		raw = true
-		args = args[1:]
+	presentation := ""
+	var focus *focusQuery
+	if len(args) > 0 && args[0] == "--focus" {
+		var err error
+		focus, args, err = parseFocus(args[1:])
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
 	}
-	if len(args) > 0 && args[0] == "--" {
-		args = args[1:]
+	if focus == nil {
+		if len(args) > 0 {
+			switch args[0] {
+			case "--raw":
+				raw, args = true, args[1:]
+			case "--search":
+				presentation, args = "search", args[1:]
+			case "--pages":
+				presentation, args = "pages", args[1:]
+			case "--pages-preview":
+				presentation, args = "pages_preview", args[1:]
+			}
+		}
+		if len(args) > 0 && args[0] == "--" {
+			args = args[1:]
+		}
 	}
-	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: lodecut run [--raw] [--] EXECUTABLE [ARGS...]")
+	if len(args) == 0 || args[0] == "--raw" || args[0] == "--focus" || args[0] == "--search" || args[0] == "--pages" || args[0] == "--pages-preview" {
+		fmt.Fprintln(stderr, "usage: lodecut run [--raw|--search|--pages|--pages-preview] [--] EXECUTABLE [ARGS...] or lodecut run --focus --find TEXT [--grep REGEX] [--context N] -- EXECUTABLE [ARGS...]")
 		return 2
 	}
 	command := typedCommand(args)
-	if raw || os.Getenv("LODECUT_DISABLE") == "1" || recallDisabled() ||
-		hasSecret([]byte(command)) || hookObservationFamily(command) == "private" || ownCommand.MatchString(command) {
+	if raw || focus != nil && focus.private || os.Getenv("LODECUT_DISABLE") == "1" || recallDisabled() ||
+		hasSecret([]byte(command)) || hookObservationFamily(command) == "private" || everydayPrivate.MatchString(command) || ownCommand.MatchString(command) {
 		c := exec.Command(args[0], args[1:]...)
 		c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
 		if err := c.Run(); err != nil {
@@ -38,5 +58,5 @@ func runStandalone(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 		return 0
 	}
 	producing = labelFor("", "Standalone", "", command)
-	return runTerminalStreams("Run", args, stdin, stdout, stderr)
+	return runTerminalTapped("Run", "Run", "", args, stdin, stdout, stderr, nil, focus, presentation)
 }

@@ -2,7 +2,7 @@
 
 ## Unified setup
 
-Start with the unified setup host discovery and preview. It reads local profiles and executable discovery without writing or invoking a model. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native WSL Linux x64 have current standalone proof; the 1.6.1 Linux arm64 and macOS x64/arm64 downloads passed [checks on GitHub's hosted machines](https://github.com/VerbalChainsaw/Lodecut/actions/runs/51750210920), without a live Claude Code or Codex session. See [current release notes](RELEASE-1.6.2.md).
+Start with the unified setup host discovery and preview. It reads local profiles and executable discovery without writing or invoking a model. In a complete extracted Windows Core package use `.\src\lodecut.exe`; on native Linux/macOS use `./lodecut`. Windows x64 and native WSL Linux x64 have current standalone proof; the 1.6.1 Linux arm64 and macOS x64/arm64 downloads passed [checks on GitHub's hosted machines](https://github.com/VerbalChainsaw/Lodecut/actions/runs/51750210920), without a live Claude Code or Codex session. See [current release notes](RELEASE-1.6.3.md).
 
 ```text
 lodecut setup hosts
@@ -25,7 +25,7 @@ Windows needs PowerShell 7.2+ and the complete package; a binary copied out of t
 
 ## Select the correct package
 
-The [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) contains Windows x64, Linux x64 and arm64, and macOS x64 and arm64 packages. Always choose the matching platform and architecture; verify each SHA-256 sidecar. The Windows package contains a Go executable and PowerShell installer. Normal use needs
+The [1.6.3 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.3) contains Windows x64, Linux x64 and arm64, and macOS x64 and arm64 packages. Always choose the matching platform and architecture; verify each SHA-256 sidecar. The Windows package contains a Go executable and PowerShell installer. Normal use needs
 PowerShell 7.2+ for the Codex adapter, the relevant host agent, and no separate
 Go, Node or legacy RTK installation. Verify the exact
 archive against the SHA-256 sidecar and extract the whole ZIP into a durable
@@ -33,19 +33,32 @@ folder. Do not mix files between versions. Only the separate Full build carries
 the upstream legacy engine; see [third-party terms](../THIRD_PARTY.md).
 
 ```powershell
-Get-FileHash -LiteralPath .\Lodecut-v1.6.2-core-win-x64.zip -Algorithm SHA256
-Expand-Archive -LiteralPath .\Lodecut-v1.6.2-core-win-x64.zip -DestinationPath .\lodecut-1.6.2
-Set-Location .\lodecut-1.6.2
+Get-FileHash -LiteralPath .\Lodecut-v1.6.3-core-win-x64.zip -Algorithm SHA256
+Expand-Archive -LiteralPath .\Lodecut-v1.6.3-core-win-x64.zip -DestinationPath .\lodecut-1.6.3
+Set-Location .\lodecut-1.6.3
 .\src\lodecut.exe version
 ```
 
+### Windows canonical command (avoid stale inherited PATH)
+
+After verifying and extracting a Windows release, use its included CLI installer once. It updates a single stable program location and normalizes only owned Lodecut entries in User PATH; host-specific setup remains separate. Run this from the extracted package (requires PowerShell 7.2):
+
+~~~powershell
+$sha=(Get-FileHash .\src\lodecut.exe -Algorithm SHA256).Hash
+.\scripts\install-cli.ps1 -PackageRoot (Get-Location).Path -ExpectedBinarySha256 $sha
+lodecut version
+lodecut doctor
+~~~
+
+Verify the archive first; hashing an unverified download alone proves nothing. For the one-time adoption of a legacy Lodecut program directory, inspect its actual previous binary and other files, then supply its exact accepted SHA-256 with -ExpectedLegacyBinarySha256. Following upgrades verify the ownership receipt automatically. The canonical program folder is not a versioned extraction, so long-lived shells that already resolve that location no longer retain a stale executable across upgrades. Old processes that inherited other versioned entries may need a fresh shell; do not restart a user agent automatically. This operation preserves optional RTK executable, all state, and unrelated PATH entries, and rolls back owned changes on failure. An unfiltered doctor reports any mismatch between PATH and verified managed host bytes. A native WSL login shell uses its own Linux executable; a non-login Windows-to-WSL command must explicitly use the native user bin path or start a login shell.
+
 ## Native Linux, including WSL, and macOS
 
-Download the archive and matching SHA-256 sidecar from the [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2). For Linux x64, run:
+Download the archive and matching SHA-256 sidecar from the [1.6.3 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.3). For Linux x64, run:
 
 ```bash
-sha256sum -c Lodecut-v1.6.2-core-linux-x64.tar.gz.sha256
-tar -xzf Lodecut-v1.6.2-core-linux-x64.tar.gz
+sha256sum -c Lodecut-v1.6.3-core-linux-x64.tar.gz.sha256
+tar -xzf Lodecut-v1.6.3-core-linux-x64.tar.gz
 ./lodecut version
 ./lodecut setup
 ./lodecut setup install codex

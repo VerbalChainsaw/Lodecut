@@ -118,6 +118,10 @@ func renderTablePage(t *schemaRows, id string, start, end int, dictionary bool) 
 // Dictionary selection may change at different page lengths; a feasible page
 // is retained regardless of whether the selected length is globally optimal.
 func boundedTablePage(t *schemaRows, id string, start int, dictionary bool) ([]byte, int, error) {
+	return boundedTablePageLimit(t, id, start, dictionary, tablePageBytes)
+}
+
+func boundedTablePageLimit(t *schemaRows, id string, start int, dictionary bool, limit int) ([]byte, int, error) {
 	if start < 0 || start >= len(t.cells) {
 		return nil, start, fmt.Errorf("table page row out of range")
 	}
@@ -127,7 +131,7 @@ func boundedTablePage(t *schemaRows, id string, start int, dictionary bool) ([]b
 	for lo <= hi {
 		mid := (lo + hi) / 2
 		p := renderTablePage(t, id, start, mid, dictionary)
-		if len(p) <= tablePageBytes {
+		if len(p) <= limit {
 			best, end = p, mid
 			lo = mid + 1
 		} else {
@@ -202,14 +206,20 @@ func nativeTableCost(t *schemaRows) int {
 	return cost + len(t.raw) - 1
 }
 
-func selectTablePlan(raw []byte, t *schemaRows, id string) tablePagePlan {
-	// Every record must remain independently retrievable even if the selected
-	// dictionary makes a page smaller. Never emit a next-page promise when a
-	// single line cannot fit under our bound.
+// Every record must fit independently so a continuation never promises an
+// impossible page, even if the first page is profitable.
+func tableRowsFit(t *schemaRows, id string) bool {
 	for i := range t.cells {
 		if len(renderTablePage(t, id, i, i+1, false)) > tablePageBytes {
-			return tablePagePlan{}
+			return false
 		}
+	}
+	return true
+}
+
+func selectTablePlan(raw []byte, t *schemaRows, id string) tablePagePlan {
+	if !tableRowsFit(t, id) {
+		return tablePagePlan{}
 	}
 	base := min(estimatedTokens(raw), nativeTableCost(t))
 	best := planTablePages(t, id, false)
@@ -251,6 +261,50 @@ func compactPagedTable(raw []byte, already int) []byte {
 		return raw
 	}
 	return plan.first
+}
+
+// Explicit selective intent only: an investigator may need a few records,
+// not every continuation. Do not weaken the exhaustive --pages cost gate.
+// The first page is independently decodable, while later pages and exact raw
+// recall reuse the same retained object. There is no claim of net savings if
+// the user subsequently requests everything.
+func compactSelectiveTable(raw []byte, already int) []byte {
+	if already != 0 || len(raw) < 512 || !eligibleNative(raw) {
+		return raw
+	}
+	t := parseRows(raw)
+	if t == nil {
+		return raw
+	}
+	id := nativeID(raw)
+	if !tableRowsFit(t, id) {
+		return raw
+	}
+	const note = "Selective preview only; for a few facts use --grep REGEX, for all records use the continuation or --full. Full-result savings not promised.\n"
+	var best []byte
+	var covered int
+	for _, dict := range []bool{false, true} {
+		page, end, e := boundedTablePageLimit(t, id, 0, dict, tablePageBytes-len(note))
+		if e != nil || end >= len(t.cells) {
+			continue
+		}
+		if best == nil || end > covered || end == covered && estimatedTokens(page) < estimatedTokens(best) {
+			best, covered = page, end
+		}
+	}
+	if best == nil {
+		return raw
+	}
+	best = append(best, []byte(note)...)
+	base := min(estimatedTokens(raw), nativeTableCost(t))
+	cost := estimatedTokens(best) + pageInitialCost()
+	if len(best) >= len(raw) || base-cost < 64 || cost*100 > base*80 {
+		return raw
+	}
+	if publishNative(raw, id) != nil {
+		return raw
+	}
+	return best
 }
 
 func tablePageRecall(raw []byte, id, path string, args []string) ([]byte, error) {

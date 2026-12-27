@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -503,7 +504,11 @@ func TestRerunChild(t *testing.T) {
 		}
 		os.Exit(1)
 	}
-	os.Stderr.Write(jestRun(time.Now().Nanosecond()%900+1, failing))
+	milliseconds := time.Now().Nanosecond()%900 + 1
+	if fixed, err := strconv.Atoi(os.Getenv("RTK_RERUN_TEST_TIMING")); err == nil && fixed > 0 {
+		milliseconds = fixed
+	}
+	os.Stderr.Write(jestRun(milliseconds, failing))
 	os.Exit(code)
 }
 

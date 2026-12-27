@@ -1,15 +1,13 @@
 ---
 name: lodecut-vision
-description: "Reduce visual token use during screenshot, UI or scene QA using local image previews and detail crops; preserve the original."
+description: "Reduce visual-token use during screenshot, UI or scene QA: compare preserved screenshots, use exact delta crops/atlases or a budgeted overview, and retain originals."
 ---
 
-For broad composition, layout or scene checks, inspect a small preview first instead of a full-resolution image. Do not resize a source in place, alter user deliverables or use a preview for exact pixel alignment, OCR, fine texture, click coordinates or final visual acceptance.
+Use the local Lodecut executable for file-backed visual evidence before calling Read or attaching an image. Do not use these commands to alter the user's deliverable. Keep an unchanged source and the previous screenshot as separate files. A host that returns an image inline has already sent it; Lodecut cannot unsend it.
 
-Use the installed Lodecut executable (Windows Claude: `$HOME/.claude/lodecut-output/lodecut.exe`; native Unix: `~/.claude/lodecut-output/lodecut`; other profiles use their existing Lodecut executable).
+- New image/layout: use `vision info IMAGE`, then `vision budget IMAGE NEW.png 512 high` or `... 512 standard` to write a proportional overview under an approximate Claude patch budget. For 1.6.2, use `vision preview IMAGE NEW.png 1280` instead. If the original already fits, read it directly.
+- Repeated screenshot: `vision diff BEFORE AFTER`. If byte-identical and you still have the reference in context, report unchanged rather than sending another image. Decoded equality is weaker when metadata/orientation matters; never infer equality from filenames or similar screenshots.
+- Changed screenshot: `vision diff BEFORE AFTER NEW.png 32` creates an exact crop or, for sparse scattered changes, a smaller exact changed-tile atlas with a source coordinate map. Open only the result if it suffices. For full-screen changes or no profitable crop, use a budgeted overview or original. Atlas coordinates are not click coordinates.
+- Fine text, pixel alignment, OCR, exact comparison, ambiguous changes: `vision crop IMAGE NEW.png X Y WIDTH HEIGHT` or the full original. Do not use a downscaled overview to certify tiny text, exact positions, or final visual acceptance.
 
-- `vision info IMAGE` reports dimensions and an approximate Claude visual-token comparison, without a model call.
-- `vision preview IMAGE NEW.png 1280` writes a proportional overview, with the original unchanged. Skip the preview if the original is already small. Use a unique temporary output path.
-- `vision crop IMAGE NEW.png X Y WIDTH HEIGHT` takes an unscaled crop in source-pixel coordinates. Use it for detail, tiny text or precise visual comparisons; read the full original when the task warrants it.
-- Open only the needed preview/crop using Read. Do not open both out of habit; escalate to the original if detail is ambiguous. Never suppress new or changed visual evidence to save tokens.
-
-PNG/JPEG input, PNG output; no provider calls; approximations are not billing. Other formats or failures use normal Read. When comparing multiple revisions, use matching framing. Preserve the original and the user's visual acceptance criteria.
+New `diff` and `budget` require 1.6.3-dev.1 or successor. Use the explicit approved local helper if installed; stable 1.6.2 still supports info/preview/crop. PNG/JPEG input, new PNG output only; no model/network, no overwrite, no hidden cache or automatic image suppression. Other models and billing may use different estimates.

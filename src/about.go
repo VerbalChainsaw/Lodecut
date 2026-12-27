@@ -59,6 +59,39 @@ func aboutTerms(text string) []string {
 	return terms
 }
 
+// The ranking uses normalized words, but the displayed snippet must contain
+// the original matched evidence rather than an unrelated start of a long line.
+func aboutMatchSpan(line []byte, wanted map[string]bool) (int, int) {
+	text := string(line)
+	start, best, bestLen, bestScore := -1, -1, 0, 0
+	check := func(end int) {
+		if start < 0 {
+			return
+		}
+		matched := map[string]bool{}
+		for _, term := range aboutTerms(text[start:end]) {
+			if wanted[term] {
+				matched[term] = true
+			}
+		}
+		if len(matched) > bestScore {
+			best, bestLen, bestScore = start, end-start, len(matched)
+		}
+		start = -1
+	}
+	for i, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if start < 0 {
+				start = i
+			}
+		} else {
+			check(i)
+		}
+	}
+	check(len(text))
+	return best, bestLen
+}
+
 func aboutLines(raw []byte, words string) []byte {
 	wanted := map[string]bool{}
 	for _, term := range aboutTerms(words) {
@@ -140,11 +173,9 @@ func aboutLines(raw []byte, words string) []byte {
 			out.WriteString("--\n")
 		}
 		last = n
-		text := string(bytes.TrimRight(line, "\r"))
-		if len(text) > aboutLineMax {
-			text = strings.ToValidUTF8(text[:aboutLineMax], "") + "..."
-		}
-		fmt.Fprintf(&out, "%d: %s\n", n+1, text)
+		clean := ansiCode.ReplaceAll(line, nil)
+		at, length := aboutMatchSpan(clean, wanted)
+		fmt.Fprintf(&out, "%d: %s\n", n+1, clipEvidenceLine(clean, aboutLineMax, at, length))
 	}
 	return []byte(out.String())
 }

@@ -1,0 +1,47 @@
+# Roadmap to a demonstrably superior Lodecut
+
+Current stable public release is 1.6.2. This successor development pass starts from cfd09b3; its local candidate is 1.6.3-dev.1. The objective is less total context for the **same completed task and exact accessible evidence**, not the largest headline compression figure.
+
+## Competitive reality
+
+- [RTK's current upstream guide and tracking](https://github.com/rtk-ai/rtk/blob/develop/docs/usage/TRACKING.md) describe specialized output filters, recall and byte-estimated tracking. Its broader pipeline/proxy is described in the [upstream README](https://github.com/rtk-ai/rtk/blob/develop/README.md); it is not an equal-scope shell-only comparison.
+- [Context Mode](https://github.com/mksglu/context-mode) documents persistent SQLite search and indexed chunks, including query-oriented selection. Its gateway and conversation features are distinct from local terminal evidence.
+- [Headroom](https://github.com/headroomlabs-ai/headroom/blob/main/wiki/mcp.md) exposes compression, retrieval and metrics through MCP and an optional traffic proxy. Any comparison must charge additional tools, fetches, inference and caching to the same task.
+- [Anthropic's vision documentation](https://platform.claude.com/docs/en/build-with-claude/vision) specifies models using 28×28 patches and two resolution tiers. Image blocks from prior turns can count again when resent. Lossy JPEG/WebP may reduce transport size, not merely pixel-patch cost. Other providers and native tools have their own limits.
+
+These are upstream descriptions, not independent superiority proof. Do not copy their code or claim their published benchmark numbers share Lodecut's workload. Lodecut's strongest product opportunity is native, recoverable, no-daemon evidence with minimal additional work and auditable net cost.
+
+## Priorities, with observable finish lines
+
+| Priority | Gap and proposed mechanism | Acceptance |
+|---|---|---|
+| P0 Visual duplication and overlarge screenshots | Exact before/after file comparison; local crop or sparse changed-tile atlas with coordinates; model-tier budget preview. Keep original. Choose a capture/read workflow that exposes the file before emitting an image, rather than blindly suppressing host inline messages. | Identical bytes produce no image, localized and disjoint changes recover every changed pixel in the output with exact source mapping, full changes remain explicit, actual PNG dimensions within budget; original SHA and existing output preserved. |
+| P0 Retrieval quality | Search results used to clip long lines from the start even if the matching fact was near the end. Match-centered snippets and honest complete/partial/unavailable search coverage. Use exact line number and original handle. | Same preserved producer, one lookup reveals the actual fact in cross-output about/find/grep and single-output about; no second full-line read required; exact full recall unchanged. |
+| P1 Net task-level evidence | Compare current Lodecut, unfiltered shell, upstream RTK, Context Mode and Headroom on equal tasks and known answers, same host and session policy. Charge initial tool output, repeated tool calls, search/map text, exact retrieval, model usage and task failure. Separate shell-only and proxy/gateway layers, use no model spend without authorization. | Score correct completion and required fact coverage before net cost. Include messy investigations, structured tables, code and error logs; report negative savings and recoveries. Existing historic and selected fixtures remain baseline rather than rerun without reason. |
+| P1 Query-aware presentation | Existing whole-raw supplement can increase bytes when almost every line is unique. Investigate a clearly explicit intent-aware preview using known command/query, preserved exact output and bounded local search; no surprise automatic truncation of machine/failure data. | Actual corpus shows less net context at equal exact evidence; otherwise preserve direct/raw behavior. Match retrieval overhead, especially if caller already knows the exact fact. |
+| P1 Reusable fact retrieval | Current cross-output search scans bounded gzip entries. Improve lexical ranking and cross-output query context with measured latency/coverage; consider a disposable/rebuildable index only if a matched workload demonstrates substantial lift over the existing store. | Identify exact provenance and scope, no false “no match” on partial/unavailable input, deterministic exact excerpts and stable read latency; no competing authority/store. |
+| P2 Host-native and UX | Native host capability matrix remains honest: safe automatic replacement where supported, explicit CLI otherwise. Native file/image interception is a separate contract; no unsupported override, permission bypass or hidden image suppression. Investigate file-backed screenshots, native crop controls, actual tool result schema, per-host setup/receipt and optional concise in-client display. | Actual native tool path and final recipient, exact recall, safe update/uninstall. Preserve active projects and trust. Windows ARM64 and authenticated sessions remain open. |
+| P2 Diagnostics and effectiveness | Distinguish model-visible data, host-clipped streams, repeated calls, exact recovery and unknown coverage; collect no content telemetry by default. Report image estimate only when the tool actually knows an image will be sent; no claimed realized savings merely because a local PNG was generated. | Observable accounting at the supported actual boundary; compare total retrieval, patch estimates and meaningful failures. Never infer cost from file size. |
+
+## CodePlan2 and opposing alternatives: images
+
+1. **Keep existing preview/crop only.** Cheapest and safest but forces the agent to look at changed and unchanged areas again and gives no explicit visual budget. Existing study found rare byte-identical repeats but several same-path changes, so a global duplicate filter is not justified.
+2. **Intercept and drop all native image messages or insert a provider proxy.** Potentially greater coverage, but can remove new evidence or break native permissions, add latency and change authenticated traffic. Reject without independent host-specific proof and user authorization. Resizing at the actual capture source where supported is preferable; not all screenshot tools expose a file or a safe replacement path.
+3. **Extend the existing local vision helper.** Keep the original, compare two explicitly preserved file snapshots, use exact crop/atlas when profitable, otherwise use a budgeted overview or original. No new persistent cache; no automatic deletion from context. Strongest objection: an agent may still need the whole frame or the historical reference may be missing. The helper states that limitation and does not claim a skip is safe without the reference. A future native hook is considered only when it demonstrably supplies the true image recipient.
+
+Choose 3 and extend the already existing skill, retain the stable native adapters. For retrieval, reuse the same store and bounded snippets rather than add a search daemon. A new fact should show in the first response, including its original line identity, while complete bytes remain accessible.
+
+See [candidate evidence](evidence/vision-retrieval-dev1.md) for actual Windows/WSL controls. The next lane is a matched corpus comparison of explicit intent-aware presentation and existing bounded recall, not a paid provider benchmark or speculative automatic proxy.
+## Dev.2 actual result
+
+[Measured Focus and local-model accuracy](evidence/focus-accuracy-dev2.md) advances P1: explicit query-aware stdout plus existing exact recall; 23,281 -> 1,493 actual total evaluated local input tokens over two matched tasks/two turns each, with 8/8 exact facts versus 7/8 raw. Actual controlled compound PowerShell output 8,978 -> 154 output tokens, exact retained original. Added `savings --opportunities` to show the largest unchanged-output buckets without a second ledger. The current local historical opportunity map indicates compound stdout is the largest measured unchanged category, but privacy/failure/structured and unknown coverage must not be mistaken for compressible bytes. Native automatic replacement expansion, repeated matched competitor benchmark and nonterminal capture integration remain separate.
+
+## Dev.3 completed improvements
+
+Exact interleaved repetition, native object identity/reuse/health, finer compound policy reasons, native Windows/WSL matrix and matched Qwen model proof in [dev.3 evidence](evidence/storage-compound-dev3.md). Remaining: real-world corpus qualification per host, independent exact task competitor comparisons, hosted macOS/ARM native proof, and controlled real provider usage when authorized. Historical unchanged bytes are not a savings guarantee.
+
+## Dev.4 observed targets
+
+Portable explicit search and structured pages on genuine source search and Git history, independent DeepSeek real shell test. [Evidence](evidence/standalone-targets-dev4.md). Next: native host accounting for ordinary real compound results, matched competitor tasks and provider billing qualification.
+
+Frozen producer and full-route proxy accounting delivered. [Comparison and Native DeepSeek usage audit](evidence/frozen-native-benchmark.md). This exposes wrapper overhead on tiny calls; keep raw control. Next native paired fresh sessions, not the oversized persistent context.

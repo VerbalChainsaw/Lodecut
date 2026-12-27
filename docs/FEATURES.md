@@ -152,3 +152,22 @@ Each installed adapter has a local display mode: `lodecut display on` prints a s
 `lodecut vision info IMAGE` estimates Claude high-resolution vision tokens from dimensions. `vision preview IMAGE NEW.png [max-edge]` creates an explicitly lossy antialiased overview at 1280 px by default; `vision crop IMAGE NEW.png X Y WIDTH HEIGHT` creates an unscaled detail crop in original coordinates. PNG/JPEG input, PNG output, no overwrite, original unchanged; no provider calls. Neither mode silently modifies a Read/MCP image or claims visual/billing savings. Use the optional [lodecut-vision skill](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/skills/lodecut-vision/SKILL.md) for deliberate preview-first visual QA, expanding to full detail when necessary. Native Windows and native WSL checks cover dimensions, transparent crop pixels, source preservation and overwrite refusal.
 
 Pi 1.10 native interactive footer shows the last finalized shell result's gross output-byte reduction from the text reaching this adapter to the native end event, not the session aggregate or billing. A candidate alone cannot earn savings; if another extension restores the original, savings are zero, and an unmatched final result is unmeasured. Existing display on/all/off controls it and headless sessions emit no user-only footer. [Native final-result chain proof](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/docs/evidence/pi-final-recipient-20261224.md).
+
+
+### Development successor: budgeted images and exact changed regions
+
+`vision budget IMAGE NEW.png TOKENS [standard|high]` fits a requested patch budget, and `vision diff BEFORE AFTER [NEW.png [padding]]` compares separate preserved images locally. It reports byte identity or decoded-pixel equality, exact changed bounds, and optionally creates an exact current-image crop or compact changed-tile atlas with the source coordinate map. No output on identical images or unprofitable whole-screen changes. See [candidate scope and evidence](evidence/vision-retrieval-dev1.md); public 1.6.2 has info, preview and crop only. Do not interpret atlas coordinates as source coordinates, or suppress an image when its visual reference is no longer available. Match-centered retrieval in this candidate exposes the relevant original bytes instead of clipping off a match near the end of a long line; unavailable/partial searches say so.
+## Dev.2 focus and opportunity map (candidate)
+
+`run --focus --find TEXT [--find TEXT | --grep REGEX ...] [--context N] -- EXE ARGS...` explicitly selects original matching stdout lines and bounded neighbors from a complete successful producer; complete original is exactly retained before the smaller view can appear. Multiple selectors OR; unprofitable/structured/failure/private/incomplete cases stay raw. Preserve the native producer exit, stdin and separate stderr. Direct narrow source queries can be cheaper for known facts. `savings --opportunities` derives measured unchanged/unknown reason buckets from existing accepted receipts with no additional storage. [Actual native and local model proof](evidence/focus-accuracy-dev2.md).
+
+## Dev.3 interleaved exact evidence and storage visibility
+
+A repeated long line is defined once in a verified stdout view. Bare @L references stand for one occurrence of that full line at the corresponding original position. All unique original lines remain visible. Run `storage` or `storage --verify` for per-store counts, expiry, unsafe entries and native hash verification; `savings --opportunities` separates actual compound raw reasons. No automatic raw suppression for failed or protected material.
+
+## Dev.4 portable exact human views
+
+Run --search for complete human search rows; run --pages for successful JSON array/NDJSON inspection. These are explicit human-facing views, not machine data replacements. Follow printed continuation/exact recall; unsupported and failed results remain raw. Opportunity map distinguishes explicit search/pages raw/reduced results.
+## Dev.5 selective structured preview
+
+`run --pages-preview -- EXECUTABLE ARGS...` is an explicit first-page view for sparse human inspection, retaining exact original and subsequent pages. Ordinary --pages preserves its exhaustive cost gate; default machine and failed outputs remain raw. The savings map separates this presentation. [Evidence](evidence/retrieval-curve-dev5.md).

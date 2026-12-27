@@ -61,3 +61,47 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 ## 1.6.2 delivered
 
 [Exact delivery receipt](evidence/1.6.2-delivery.md). Resume optional native-host expansion only from this stable release and the actual host contract. User's current release and prior Full/RTK data remain recoverable; do not duplicate the completed installation or retest unchanged packages.
+
+## 1.6.3-dev.1 development checkpoint
+
+[Roadmap](ROADMAP-SUPERIORITY-20261227.md), [evidence](evidence/vision-retrieval-dev1.md). Native Windows/WSL candidate proof. Next: matched unique-output and recovery workload; investigate capture-source image handling only on actual supported host contracts. No automatic suppression, no proxy or paid calls.
+
+## Dev.2 focus checkpoint
+
+[Candidate notes](RELEASE-1.6.3-dev.2.md), [actual local-model and native proof](evidence/focus-accuracy-dev2.md). Compound historical unchanged bytes are investigation targets, not automatically compressible. Preserve stable native adapters; explicit Focus uses the existing exact store. Next native host qualification and matched competitor task study remain.
+
+## Dev.3 checkpoint
+
+[Candidate](RELEASE-1.6.3-dev.3.md) and [qualification](evidence/storage-compound-dev3.md). Reuse dev.1/2 unchanged evidence. Broad native Windows and WSL checks, data-path scenarios, real local-model repeat test; do not infer live provider or billing results. Next qualify macOS/Linux ARM natively and actual additional harnesses, then matched independent competitor workloads. Do not overwrite stable hooks without explicit release promotion.
+
+## Dev.4 checkpoint
+
+[Actual native DeepSeek, public corpus and platform evidence](evidence/standalone-targets-dev4.md). Explicit portable modes share current Run process ownership and preserve stable adapters. Next corpus/competitor comparisons and more production-provider turns if authorized. No stable promotion.
+
+## Frozen corpus and native usage checkpoint
+
+[Evidence](evidence/frozen-native-benchmark.md). Reuse the previously completed native request; no second paid call. Numeric usage audit is available for exact prior turn. Fresh matched native sessions remain the next provider-level proof.
+
+Actual attached-computer image boundary [file-first receipt](evidence/file-first-vision-host.md): one native original versus budget overview + exact detail, true repeat crop and identical-file suppression. Preserve current-reference availability guard; no claim of provider billing or fresh-session cognition.
+
+## Dev.4 native candidate continuation
+
+[Native platform receipts](evidence/native-candidate-platforms-dev4.md) resolve the prior ARM/Mac execution gaps, including Windows ARM Core packaging/managed Codex route. Do not claim Full ARM support or native authenticated model activation. Reuse exact binary evidence and rebuild archive hashes for normal release promotion; no paid CI.
+
+## Dev.4 repeated native workload follow-through
+
+[Read the native test evidence](evidence/native-paired-deepseek-20261227.md) before more paid trials. The tool-heavy Full profile registered 222 tools even on fresh sessions; separate codec exactness, controlled model accuracy and autonomous tool admission. Prior measured moderate input lift and varied price estimates do not prove universal billing savings. Raw autonomous tool-admission failure remains a separate issue.
+## Dev.5 checkpoint
+
+Read [retrieval curve and actual native request headers](evidence/retrieval-curve-dev5.md). New explicit sparse page option preserves existing machine and exhaustive paths. Native Windows/WSL proof only for Dev.5. Keep stable 1.6.2 hooks untouched. A reduced Full-derived disposable profile must be validated with one real harmless tool call in each arm before any further paid A/B. Do not silently change active user tools or use naked API.
+## Native model comparison follow-up
+
+[Autonomous matched model evidence](evidence/native-model-comparison-20261227.md) is now available, including actual user-approved Flash Max and three native Codex High models. All exact answers; additional Flash inference step erased total-input savings, prioritize reducing per-round fixed context and avoiding needless retrieval. No more model spend until the next requested test.
+
+## Known-selector follow-up
+
+Read the [offline stock baseline](evidence/native-model-comparison-20261227.md#offline-one-shot-known-selector-control-dec-27-2026) before changing preview presentation or buying another experiment. A one-shot bounded direct query is exact, smaller than a preview and locally faster than wrapping or capture/recovery on this fixed task. Preserve separate later-unknown workloads and all previous native receipts. No promotion or active-profile change.
+
+## Root repair follow-up
+
+[Evidence and adoption](evidence/root-repair-20261227.md). Use canonical CLI install for future verified Windows package upgrades and actual PATH/host byte comparison; preserve stable hooks and native sessions until explicit candidate promotion. Local private numeric diagnosis in ignored root-repair report; no private data in Git. Focus on meaningful fixed-context reduction and new later-unknown workloads, not forced compound execution or inflated savings.

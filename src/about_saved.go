@@ -27,19 +27,21 @@ func aboutSaved(files []savedFile, words string, now time.Time) []byte {
 	}
 	best := make([]hit, 0, aboutShown)
 	seen := map[string]bool{}
-	searched, failed := 0, 0
+	attempted, completed, partial, failed := 0, 0, 0, 0
 	for _, file := range files {
 		if time.Since(now) > savedSearchTime {
 			break
 		}
-		searched++
+		attempted++
 		var raw []byte
 		if err := withRecallLock(file.dir, func() (err error) { raw, err = readNative(filepath.Join(file.dir, file.id+".gz"), file.id); return err }); err != nil {
 			failed++
 			continue
 		}
+		finished := true
 		for n, line := range bytes.Split(bytes.TrimRight(raw, "\r\n"), []byte("\n")) {
 			if n%128 == 0 && time.Since(now) > savedSearchTime {
+				finished = false
 				break
 			}
 			cleaned := string(ansiCode.ReplaceAll(line, nil))
@@ -58,7 +60,8 @@ func aboutSaved(files []savedFile, words string, now time.Time) []byte {
 				continue
 			}
 			seen[cleaned] = true
-			best = append(best, hit{file.id, n + 1, string(clipLine([]byte(cleaned))), value})
+			at, length := aboutMatchSpan([]byte(cleaned), wanted)
+			best = append(best, hit{file.id, n + 1, string(clipEvidenceLine([]byte(cleaned), savedLineMax, at, length)), value})
 			slices.SortStableFunc(best, func(a, b hit) int {
 				if a.score > b.score {
 					return -1
@@ -72,17 +75,25 @@ func aboutSaved(files []savedFile, words string, now time.Time) []byte {
 				best = best[:aboutShown]
 			}
 		}
+		if finished {
+			completed++
+		} else {
+			partial++
+		}
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "[%d ranked matching lines across %d stored outputs; lexical word matches, not semantic inference]\n", len(best), searched)
+	fmt.Fprintf(&out, "[%d ranked matching lines from %d fully searched stored outputs; lexical word matches, not semantic inference]\n", len(best), completed)
 	for _, h := range best {
 		fmt.Fprintf(&out, "recall %s --from %d --lines 1: %s\n", h.id[:12], h.line, h.text)
 	}
 	if failed > 0 {
 		fmt.Fprintf(&out, "[%d entries were unavailable]\n", failed)
 	}
-	if searched < len(files) {
-		fmt.Fprintf(&out, "[%d older outputs not searched within the time bound]\n", len(files)-searched)
+	if partial > 0 {
+		fmt.Fprintf(&out, "[%d partially searched outputs; results incomplete within the time bound]\n", partial)
+	}
+	if attempted < len(files) {
+		fmt.Fprintf(&out, "[%d older outputs not searched within the time bound]\n", len(files)-attempted)
 	}
 	if len(best) > 0 {
 		out.WriteString("[Use the recall ID and line number for exact context.]\n")

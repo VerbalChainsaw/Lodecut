@@ -94,7 +94,7 @@ export function apply(ctx, config = {}) {
       !nativeShell(exec) || conflict() || exec.signal.aborted) return base;
     const e = event(exec, result);
     if (!e?.complete || textOf(result) !== e.output ||
-      !e.output.endsWith("\n") || Buffer.byteLength(e.output) < 1200 ||
+      Buffer.byteLength(e.output) < 1200 ||
       Buffer.byteLength(e.output) > 256 * 1024) return base;
     const response = await hook({...e,event:"view"}, exec.signal);
     const view = response?.output;

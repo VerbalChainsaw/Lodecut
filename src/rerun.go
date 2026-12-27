@@ -1139,13 +1139,13 @@ func runRerun(scope, receipt string, argv []string, stdin io.Reader, stdout, std
 	key, err := snapshotKey("rerun:"+scope, cmd)
 	passKey, passErr := snapshotKey("rerun-pass:"+scope, cmd)
 	if err != nil || passErr != nil || recallDisabled() || isConsole(stderr) {
-		return runTerminalTapped(mode, "Rerun", receipt, argv, stdin, stdout, stderr, nil)
+		return runTerminalTapped(mode, "Rerun", receipt, argv, stdin, stdout, stderr, nil, nil, "")
 	}
 	base := rerunLoad(key, passKey)
 	// Nothing recorded, or too little to be worth comparing.
 	if !newRerunStream(io.Discard, base.last, base.pass).compare {
 		tap := &rerunTap{}
-		code := runTerminalTapped(mode, "Rerun", receipt, argv, stdin, stdout, stderr, tap)
+		code := runTerminalTapped(mode, "Rerun", receipt, argv, stdin, stdout, stderr, tap, nil, "")
 		rerunRemember(key, passKey, base.found, tap.raw, code, tap.exited && !tap.over)
 		return code
 	}

@@ -243,3 +243,45 @@ func TestCompactPagesCostGateAndPassThrough(t *testing.T) {
 		t.Fatal("transformed without successful retention")
 	}
 }
+
+func TestSelectivePagesPreviewOnly(t *testing.T) {
+	isolatedRecall(t)
+	raw := uniquePagedRows(195, false)
+	if !bytes.Equal(compactPagedTable(raw, 0), raw) {
+		t.Fatal("baseline unexpectedly admitted exhaustive pages")
+	}
+	preview := compactSelectiveTable(raw, 0)
+	if bytes.Equal(preview, raw) || !bytes.Contains(preview, []byte("Selective preview")) {
+		t.Fatal("selective view missing")
+	}
+	first, last, total, shown := decodeTestPage(t, preview)
+	if first != 1 || last >= total || total != 195 || len(shown) != last {
+		t.Fatal("preview coordinates")
+	}
+	id := nativeID(raw)
+	full, err := engine([]string{"recall", id, "--full"}, nil)
+	if err != nil || !bytes.Equal(full, raw) {
+		t.Fatalf("exact original not recovered: %v", err)
+	}
+	next := pageTestNext.FindSubmatch(preview)
+	if next == nil {
+		t.Fatal("continuation missing")
+	}
+	following, err := engine([]string{"recall", id, string(next[2]), string(next[3])}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, _, _, _ := decodeTestPage(t, following)
+	if start != last+1 {
+		t.Fatal("continuation wrong")
+	}
+	for _, in := range [][]byte{raw[:len(raw)-10], []byte(strings.Repeat("{\"api_key\":\"synthetic-example\",\"msg\":\"repeated\"}\n", 60)), []byte(strings.Repeat("{\"msg\":\""+strings.Repeat("x", 5000)+"\"}\n", 4))} {
+		if got := compactSelectiveTable(in, 0); !bytes.Equal(got, in) {
+			t.Fatal("unsafe/malformed/oversize changed")
+		}
+	}
+	t.Setenv("LODECUT_RECALL_DISABLE", "1")
+	if !bytes.Equal(compactSelectiveTable(raw, 0), raw) {
+		t.Fatal("disabled recovery transformed")
+	}
+}

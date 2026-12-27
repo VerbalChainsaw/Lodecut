@@ -40,12 +40,12 @@ func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, std
 }
 
 func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return runTerminalTapped(mode, mode, receipt, argv, stdin, stdout, stderr, nil)
+	return runTerminalTapped(mode, mode, receipt, argv, stdin, stdout, stderr, nil, nil, "")
 }
 
 // A tap copies both streams as the child wrote them. It never changes what is
 // presented, but stderr then passes through a pipe instead of being inherited.
-func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap) int {
+func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap, focus *focusQuery, presentation string) int {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
@@ -95,12 +95,28 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		if mode == "Run" {
 			// An explicit command can produce data for any client. Keep structured,
 			// failed and incomplete outputs raw; only compact completed human text.
+			initial, interval := firstPreview, nextPreview
+			if presentation == "pages" || presentation == "pages_preview" {
+				initial, interval = 0, 0
+			}
 			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
 				if !ok.Load() {
 					return raw
 				}
-				return compactLive(raw, n)
-			}, pruneRecall, firstPreview, nextPreview)
+				if focus != nil {
+					return focus.view(raw, n)
+				}
+				switch presentation {
+				case "search":
+					return compactSearch(raw, n)
+				case "pages":
+					return compactPagedTable(raw, n)
+				case "pages_preview":
+					return compactSelectiveTable(raw, n)
+				default:
+					return compactLive(raw, n)
+				}
+			}, pruneRecall, initial, interval)
 			_ = r.CloseWithError(err)
 			done <- err
 			return
@@ -185,7 +201,11 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		cwd, _ := os.Getwd()
 		// Measure only the two actual streams Lodecut offers, never credit a
 		// later host view. Stderr is copied without any transformation.
-		observePipe(metricsAppOf(appDir()), "", "", cwd, typedCommand(argv), rawOut.bytes()+rawErr.bytes(), viewOut.bytes()+viewErr.bytes(), complete, code, err == nil || exited)
+		policy := ""
+		if presentation == "search" || presentation == "pages" || presentation == "pages_preview" {
+			policy = "explicit_" + presentation
+		}
+		observePortableResultPolicy(metricsAppOf(appDir()), "", "", cwd, typedCommand(argv), "pipe", rawOut.bytes()+rawErr.bytes(), viewOut.bytes()+viewErr.bytes(), complete, code, err == nil || exited, policy)
 	} else {
 		observeCompletion(receipt, observedMode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
 	}

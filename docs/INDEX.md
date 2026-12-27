@@ -1,12 +1,13 @@
 # Lodecut documentation
 
-Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2); [1.6.1 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1); [1.6.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0).
+Current Core: [1.6.3 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.3); [1.6.2 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2); [1.6.1 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1); [1.6.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0).
 
 [Product and use cases](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Quick guide](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/guide.html) · [Evidence and limits](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/evidence.html)
 
 ## Start here
 
-- [1.6.2 release notes and standalone CLI](RELEASE-1.6.2.md)
+- [1.6.3 release notes](RELEASE-1.6.3.md)
+- [1.6.2 historical release notes and standalone CLI](RELEASE-1.6.2.md)
 
 - [Install, upgrade and uninstall](INSTALLATION.md) — Codex, Claude Code and optional hosts.
 - [Command reference and host limits](FEATURES.md) — automatic behavior, explicit views, repeated runs and recovery.
@@ -62,3 +63,23 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 - [1.6.2 standalone and setup evidence](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.2/docs/evidence/standalone-1.6.2.md)
 
 - [1.6.2 distribution and local installation receipt](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/evidence/1.6.2-delivery.md)
+
+- [Development roadmap: measurable superiority and visual efficiency](ROADMAP-SUPERIORITY-20261227.md)
+
+- [Dev.2 focus and matched local model accuracy](evidence/focus-accuracy-dev2.md)
+
+- [1.6.3-dev.3 candidate notes](RELEASE-1.6.3-dev.3.md) and [storage/compound qualification](evidence/storage-compound-dev3.md).
+
+- [1.6.3-dev.4 candidate notes](RELEASE-1.6.3-dev.4.md), [real-world search/history and DeepSeek evidence](evidence/standalone-targets-dev4.md).
+
+- [Frozen actual corpus and native usage audit](evidence/frozen-native-benchmark.md).
+
+- [Actual file-first image transport proof](evidence/file-first-vision-host.md).
+
+- [Dev.4 native candidate platforms and Windows ARM64 Core](evidence/native-candidate-platforms-dev4.md).
+
+- [Repeated native DeepSeek accuracy/usage and independent Lodestar holdout](evidence/native-paired-deepseek-20261227.md).
+- [Dev.5 selective preview notes](RELEASE-1.6.3-dev.5.md), [third-corpus retrieval curve and native request overhead](evidence/retrieval-curve-dev5.md).
+- [Matched native Sol, Terra, Luna and DeepSeek Flash model comparison](evidence/native-model-comparison-20261227.md).
+
+- [Root CLI identity and native DSH/focus accuracy repair](evidence/root-repair-20261227.md).

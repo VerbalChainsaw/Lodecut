@@ -50,7 +50,24 @@ try {
    assert.deepEqual(observed.at(-1).result,r); // finalized event equals actual native batch handoff
    return r;
  };
- if(process.env.DSH_PROOF_COMPOUND==="1"){
+ if(process.env.DSH_PROOF_NO_LF==="1"){
+   const noLF=fixture.trimEnd();
+   await fs.writeFile(path.join(dir,"no-final-newline.log"),noLF);
+   const cmd="[Console]::Write([IO.File]::ReadAllText('no-final-newline.log'))";
+   const r=await call("native-no-final-lf",cmd);
+   const raw=r.value.stdout.text, shown=r.content[0].text;
+   assert.equal(raw,noLF);assert.equal(r.value.exitCode,0);
+   if(shown===raw){
+     console.log(JSON.stringify({nativeLoader:true,nativeTool:true,rawBytes:Buffer.byteLength(raw),viewBytes:Buffer.byteLength(shown),exact:true,finalLF:false,compressed:false}));
+     process.exitCode=3;
+   }else{
+     const id=shown.match(/recall ([0-9a-f]{32}) --full/)?.[1];assert.ok(id);
+     const full=run(["--host","dsh","recall",id,"--full"]);assert.equal(full.status,0,full.stderr);assert.equal(full.stdout,raw);
+     const opt=await call("native-no-final-lf-raw",cmd+" # raw");assert.equal(opt.content[0].text,opt.value.stdout.text);
+     const failed=await call("native-no-final-lf-failed",cmd+"; exit 7");assert.equal(failed.value.exitCode,7);assert.ok(failed.content[0].text.includes(raw));
+     console.log(JSON.stringify({nativeLoader:true,nativeTool:true,rawBytes:Buffer.byteLength(raw),viewBytes:Buffer.byteLength(shown),exact:full.stdout===raw,finalLF:false,compressed:true,rawOptOut:true,failureExit:7}));
+   }
+ } else if(process.env.DSH_PROOF_COMPOUND==="1"){
    const lines=Array.from({length:145},(_,i)=>i===70?"warning: inspect this component manually":`inspected project component ${String(i).padStart(4,"0")} within the current development inventory`);
    await fs.writeFile(path.join(dir,"compound.log"),lines.join("\n")+"\n");
    const cmd="Get-Content compound.log; Write-Output 'inspection complete'";

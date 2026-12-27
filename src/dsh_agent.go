@@ -37,7 +37,7 @@ func dshFinished(data []byte, out io.Writer) {
 	}
 	switch e.Event {
 	case "view":
-		if !e.Complete || e.Failed || e.Exit == nil || code != 0 || !strings.HasSuffix(e.Output, "\n") {
+		if !e.Complete || e.Failed || e.Exit == nil || code != 0 {
 			return
 		}
 		handledCall = callID(session, e.Call)
@@ -52,7 +52,12 @@ func dshFinished(data []byte, out io.Writer) {
 			observePortableResult("dsh", session, e.Call, e.Folder, e.Command, "host", 0, 0, false, code, e.Exit != nil, e.Failed)
 			return
 		}
-		observeAgentView("dsh", session, e.Call, e.Folder, e.Command, []byte(e.Output), []byte(e.Shown), code, true)
+		raw, shown := []byte(e.Output), []byte(e.Shown)
+		reason := ""
+		if len(shown) == len(raw) && claudeCompound(e.Command) {
+			reason = compoundBlockReason(e.Command, raw)
+		}
+		observeAgentViewPolicy("dsh", session, e.Call, e.Folder, e.Command, raw, shown, code, true, reason)
 	}
 }
 

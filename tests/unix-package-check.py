@@ -41,8 +41,10 @@ def home(name):
     return folder
 
 
-def run(where, *command, cwd=None, given=None):
+def run(where, *command, cwd=None, given=None, path_prefix=None):
     env = {"HOME": str(where), "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
+    if path_prefix is not None:
+        env["PATH"] = str(path_prefix) + os.pathsep + env["PATH"]
     return subprocess.run([str(part) for part in command], cwd=cwd or where, input=given, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
 
 
@@ -90,10 +92,10 @@ try:
     installed = settings.read_bytes(), hooks.read_bytes()
     run(user, new, "setup", "install", "claude", "codex")
     check("a second install changes nothing", installed == (settings.read_bytes(), hooks.read_bytes()))
-    done = run(user, claude, "doctor")
+    done = run(user, claude, "doctor", path_prefix=package)
     check("doctor finds no problem", done.returncode == 0, done.stdout.decode())
 
-    if tuple(map(int, args.version.split("."))) >= (1, 6, 2):
+    if tuple(map(int, args.version.split("-",1)[0].split("."))) >= (1, 6, 2):
         # Exercise only the changed standalone and selected-host boundaries on
         # the actual downloaded architecture, without a provider or extra job.
         env = {"HOME": str(user), "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}

@@ -58,3 +58,11 @@ Visual optimization is opt-in: [lodecut-vision](https://github.com/VerbalChainsa
 ### Standalone and selected-host diagnostics
 
 Run `lodecut run -- EXE ARG...` for eligible human-readable stdout where a native adapter is not available; stderr is unchanged. The standalone native runner records comparable bytes at its own boundary, including retrieval through the existing receipt path. Failed/partial output remains raw; the finite drain is only for owned helpers, not for terminating the user's producer. Raw mode is deliberately not measured or retained. `setup hosts --json` is read-only discovery, and `doctor --host HOST` qualifies a selected configured host without conflating its status with historic receipt warnings from another host. Use ordinary `doctor` for overall receipt coverage and process diagnostics.
+
+## Dev.3 storage and health
+
+`lodecut storage` lists local profile-store counts and configured per-store policy without creating a store or touching payload retention. `lodecut storage --verify` decodes and checks native objects; a nonzero exit means an unsafe/unavailable/corrupt store or object. It does not repair or delete anything. Corrupt regular objects can be republished automatically from identical complete producer bytes; nonregular objects are not overwritten. Unix may initialize the existing native lock. Legacy .db objects are counted only. No payload text or private paths displayed. Historical temporary stores and legacy databases remain compatible.
+
+## Dev.4 standalone data and search
+
+Use run --search on flat ripgrep results with repeated paths; run --pages on structured JSON arrays/NDJSON for humans. Use ordinary/raw run for machine I/O. First-page savings do not equal all-page savings. Pages buffer bounded stdout until producer exit, stderr stays separate. Private/incomplete/failed/unsupported views fall back raw.

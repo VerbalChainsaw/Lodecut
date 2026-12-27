@@ -399,7 +399,12 @@ func runRecall(args []string) ([]byte, error) {
 					}
 				}
 				if len(matches) == 1 {
-					result, err = nativeRecall(filepath.Join(otherStore(), matches[0]), args)
+					path := filepath.Join(otherStore(), matches[0])
+					info, err := os.Lstat(path)
+					if err != nil || !info.Mode().IsRegular() || time.Since(info.ModTime()) > retentionPolicy().age {
+						return errors.New("Lodecut recall: expired or unsafe fallback entry")
+					}
+					result, err = nativeRecall(path, args)
 					return err
 				}
 			}

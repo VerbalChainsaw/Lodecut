@@ -115,6 +115,10 @@ func observedReason(command string, shortened bool) string {
 // the host adapter (nil = raw). A previously wrapped command isn't a second
 // producer; its native accounting already exists.
 func observeAgentView(app, session, toolUse, folder, command string, raw, view []byte, code int, known bool, hostFailure ...bool) {
+	observeAgentViewPolicy(app, session, toolUse, folder, command, raw, view, code, known, "", hostFailure...)
+}
+
+func observeAgentViewPolicy(app, session, toolUse, folder, command string, raw, view []byte, code int, known bool, reason string, hostFailure ...bool) {
 	if ownCommand.MatchString(command) {
 		return
 	}
@@ -123,7 +127,7 @@ func observeAgentView(app, session, toolUse, folder, command string, raw, view [
 	if view == nil || len(view) == 0 {
 		shown = original
 	}
-	observePortableResult(app, session, toolUse, folder, command, "host", original, shown, true, code, known, hostFailure...)
+	observePortableResultPolicy(app, session, toolUse, folder, command, "host", original, shown, true, code, known, reason, hostFailure...)
 }
 
 // The pipe route counts bytes from the actual stream, not the host's later
@@ -139,11 +143,18 @@ func observePipeOutcome(event claudeEventInput, run string, code int) {
 	_ = appendPortable(now, portableObservation{Kind: "outcome", ID: portableIdentity("claude", sessionHash(event.Session), run), At: now.Format(time.RFC3339Nano), App: "claude", Project: projectIdentity(event.Cwd), Known: true, Status: code, Reason: "pipe_exit"})
 }
 func observePortableResult(app, session, toolUse, folder, command, source string, raw, view int64, complete bool, code int, known bool, hostFailure ...bool) {
+	observePortableResultPolicy(app, session, toolUse, folder, command, source, raw, view, complete, code, known, "", hostFailure...)
+}
+
+func observePortableResultPolicy(app, session, toolUse, folder, command, source string, raw, view int64, complete bool, code int, known bool, policy string, hostFailure ...bool) {
 	if hookObservationDisabled() || raw < 0 || view < 0 {
 		return
 	}
 	now := time.Now().UTC()
 	reason := observedReason(command, view < raw)
+	if policy != "" {
+		reason = policy
+	}
 	if len(hostFailure) > 0 && hostFailure[0] {
 		reason = "host_failure"
 	} else if !complete {
@@ -318,7 +329,61 @@ type metricKey struct{ App, Project string }
 type metricTotals struct {
 	measured, raw, incomplete, failures, recalls int64
 	original, shown, cost                        int64
+	opportunities                                map[string]*opportunityTotals
 }
+type opportunityTotals struct {
+	completed, raw, unknown, original, shown, rawBytes int64
+}
+
+// Share the same accepted and deduplicated results as savings. These bounded
+// categories expose where to investigate next, not a promise that every raw
+// byte is compressible. Never echo an arbitrary receipt reason.
+func recordOpportunity(t *metricTotals, reason string, raw, view int64, complete bool) {
+	switch reason {
+	case "raw_or_not_profitable", "private_command", "raw_optout", "compound", "missing_scope", "unsupported",
+		"producer_failed", "host_failure", "incomplete", "rewritten", "conflicting_receipts", "unmatched_native", "orphan_outcome", "shortened",
+		"compound_recovery", "compound_machine", "compound_source", "compound_already_viewed", "compound_small", "compound_ineligible",
+		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit", "explicit_pages", "explicit_pages_preview", "explicit_search":
+	default:
+		reason = "other"
+	}
+	if complete {
+		switch {
+		case view < raw:
+			if reason == "explicit_pages" || reason == "explicit_pages_preview" || reason == "explicit_search" {
+				reason += "_reduced"
+			} else {
+				reason = "already_reduced"
+			}
+		case view > raw:
+			reason = "expanded_view"
+		case reason == "explicit_pages" || reason == "explicit_pages_preview" || reason == "explicit_search":
+			reason += "_raw"
+		case reason == "shortened" || reason == "rewritten":
+			reason = "unchanged"
+		}
+	}
+	if t.opportunities == nil {
+		t.opportunities = map[string]*opportunityTotals{}
+	}
+	o := t.opportunities[reason]
+	if o == nil {
+		o = &opportunityTotals{}
+		t.opportunities[reason] = o
+	}
+	if !complete {
+		o.unknown++
+		return
+	}
+	o.completed++
+	o.original += raw
+	o.shown += view
+	if raw == view {
+		o.raw++
+		o.rawBytes += raw
+	}
+}
+
 type nativeRows struct {
 	decision   *hookDecisionObservation
 	completion *hookCompletionObservation
@@ -332,7 +397,11 @@ func validMetricTime(value, day string) bool {
 	return err == nil && t.UTC().Format("2006-01-02") == day && !t.After(time.Now().Add(time.Minute))
 }
 
-func addMetricResult(t *metricTotals, raw, view int64, complete, known bool, status int) {
+func addMetricResult(t *metricTotals, raw, view int64, complete, known bool, status int, reason string) {
+	if known && status != 0 {
+		reason = "producer_failed"
+	}
+	recordOpportunity(t, reason, raw, view, complete)
 	if known && status != 0 {
 		t.failures++
 	}
@@ -469,14 +538,16 @@ func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 		}
 		if n.conflict {
 			delete(post, "codex"+id)
-			get(metricKey{"codex", project}).incomplete++
+			t := get(metricKey{"codex", project})
+			t.incomplete++
+			recordOpportunity(t, "conflicting_receipts", 0, 0, false)
 			continue
 		}
 		if n.post != nil {
 			delete(post, "codex"+id)
 			v := n.post
 			t := get(metricKey{v.App, v.Project})
-			addMetricResult(t, v.Raw, v.View, v.Complete, v.Known, v.Status)
+			addMetricResult(t, v.Raw, v.View, v.Complete, v.Known, v.Status, v.Reason)
 			if !v.Known && v.Reason == "host_failure" {
 				t.failures++
 			}
@@ -487,9 +558,17 @@ func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 			c := n.completion
 			// Legacy streams and old Git wrappers without complete counts
 			// are unknown; never infer a zero-byte successful producer.
-			addMetricResult(t, c.RawOut+c.RawErr, c.ViewOut+c.ViewErr, c.Complete, true, c.Status)
+			addMetricResult(t, c.RawOut+c.RawErr, c.ViewOut+c.ViewErr, c.Complete, true, c.Status, n.decision.Reason)
 		} else {
 			t.incomplete++
+			reason := "unmatched_native"
+			if n.decision != nil {
+				reason = n.decision.Reason
+				if n.decision.Family == "private" && reason != "raw_optout" {
+					reason = "private_command"
+				}
+			}
+			recordOpportunity(t, reason, 0, 0, false)
 		}
 	}
 	for key, v := range post {
@@ -498,7 +577,7 @@ func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 			delete(outcomes, key)
 		}
 		t := get(metricKey{v.App, v.Project})
-		addMetricResult(t, v.Raw, v.View, v.Complete, v.Known, v.Status)
+		addMetricResult(t, v.Raw, v.View, v.Complete, v.Known, v.Status, v.Reason)
 		if !v.Known && v.Reason == "host_failure" {
 			t.failures++
 		}
@@ -506,6 +585,7 @@ func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 	for _, o := range outcomes {
 		t := get(metricKey{o.App, o.Project})
 		t.incomplete++
+		recordOpportunity(t, "orphan_outcome", 0, 0, false)
 		if o.Status != 0 {
 			t.failures++
 		}
@@ -523,9 +603,9 @@ func collectSavings() (map[metricKey]*metricTotals, metricsCoverage) {
 
 func runSavings(args []string, out, errOut io.Writer) int {
 	filter, app := "", ""
-	project := false
+	project, opportunities := false, false
 	usage := func() int {
-		fmt.Fprintln(errOut, "usage: lodecut savings [--project] [--app NAME]")
+		fmt.Fprintln(errOut, "usage: lodecut savings [--project] [--app NAME] [--opportunities]")
 		return 2
 	}
 	for i := 0; i < len(args); i++ {
@@ -535,6 +615,11 @@ func runSavings(args []string, out, errOut io.Writer) int {
 				return usage()
 			}
 			project = true
+		case "--opportunities":
+			if opportunities {
+				return usage()
+			}
+			opportunities = true
 		case "--app":
 			if app != "" || i+1 >= len(args) || !validMetricsApp(args[i+1]) {
 				return usage()
@@ -557,6 +642,10 @@ func runSavings(args []string, out, errOut io.Writer) int {
 	}
 	if app != "" {
 		fmt.Fprintf(out, "App filter: %s (shared/unattributed recall is not included; use unfiltered savings for total).\n", app)
+	}
+	if opportunities {
+		writeOpportunities(out, counts, filter, app)
+		return 0
 	}
 	fmt.Fprintln(out, "APP  PROJECT-ID  changed/raw/unknown  failures  recall-calls  original-bytes  view-bytes  recall-bytes  net-bytes  approx-net-tokens")
 	keys := make([]metricKey, 0, len(counts))
@@ -599,4 +688,61 @@ func runSavings(args []string, out, errOut io.Writer) int {
 func writeMetricsTotal(out io.Writer, app, project string, t metricTotals) {
 	net := t.original - t.shown - t.cost
 	fmt.Fprintf(out, "%s  %s  %d/%d/%d  %d  %d  %d  %d  %d  %d  %.1f\n", app, project, t.measured, t.raw, t.incomplete, t.failures, t.recalls, t.original, t.shown, t.cost, net, float64(net)/4)
+}
+
+// Aggregate only already reconciled rows by host/category; no extra file scan
+// or path-bearing record is needed. Unknown results deliberately contribute
+// zero to measured-byte totals, not an estimated savings claim.
+func writeOpportunities(out io.Writer, counts map[metricKey]*metricTotals, project, app string) {
+	type key struct{ app, reason string }
+	type row struct {
+		k key
+		t opportunityTotals
+	}
+	groups := map[key]*opportunityTotals{}
+	var retrieval int64
+	for k, t := range counts {
+		if project != "" && k.Project != project || app != "" && k.App != app {
+			continue
+		}
+		retrieval += t.cost
+		for reason, v := range t.opportunities {
+			group := key{k.App, reason}
+			g := groups[group]
+			if g == nil {
+				g = &opportunityTotals{}
+				groups[group] = g
+			}
+			g.completed += v.completed
+			g.raw += v.raw
+			g.unknown += v.unknown
+			g.original += v.original
+			g.shown += v.shown
+			g.rawBytes += v.rawBytes
+		}
+	}
+	rows := make([]row, 0, len(groups))
+	for k, t := range groups {
+		rows = append(rows, row{k, *t})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if a.t.rawBytes != b.t.rawBytes {
+			return a.t.rawBytes > b.t.rawBytes
+		}
+		if a.t.unknown != b.t.unknown {
+			return a.t.unknown > b.t.unknown
+		}
+		if a.k.app != b.k.app {
+			return a.k.app < b.k.app
+		}
+		return a.k.reason < b.k.reason
+	})
+	fmt.Fprintln(out, "Opportunity map (measured adapter bytes, not potential model savings)")
+	fmt.Fprintln(out, "APP  CATEGORY  completed  unchanged  unknown  original-B  view-B  unchanged-B")
+	for _, r := range rows {
+		t := r.t
+		fmt.Fprintf(out, "%s  %s  %d  %d  %d  %d  %d  %d\n", r.k.app, r.k.reason, t.completed, t.raw, t.unknown, t.original, t.shown, t.rawBytes)
+	}
+	fmt.Fprintf(out, "Known retrieval bytes: %d. Unknown results are not measured; protected/private/failed results may intentionally remain raw. Expanded views may preserve access to evidence. Unchanged bytes are investigation targets, not promised savings.\n", retrieval)
 }
