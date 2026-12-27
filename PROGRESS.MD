@@ -70,3 +70,7 @@ Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) e
 ## 1.6.3-dev.1 candidate
 
 [Roadmap and evidence](docs/ROADMAP-SUPERIORITY-20261227.md): budgeted vision, exact duplicate/delta crop/atlas, match-centered recovery and explicit incomplete-query coverage. Actual Windows and native WSL validation; stable 1.6.2 retained.
+
+## Dev.2 measured accuracy and opportunities
+
+8/8 exact facts in two matched local-model tasks, 23,281 -> 1,493 evaluated input tokens; raw 7/8. Explicit focus and selective recovery verified Windows/native WSL; actual compound PowerShell output 8,978 -> 154 proxy tokens. Opportunity map uses existing accepted receipt totals. [Evidence](docs/evidence/focus-accuracy-dev2.md).

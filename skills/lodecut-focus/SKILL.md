@@ -1,0 +1,16 @@
+---
+name: lodecut-focus
+description: "Use query-aware Lodecut focus for large human-readable investigations when you know the facts or patterns needed; retain exact stdout for later recovery without rerunning the producer."
+---
+
+For a large completed terminal result, when your question is about specific symbols, error markers, IDs, files, or other exact patterns, use one explicit focus command with OR selectors and narrow context.
+
+```text
+lodecut run --focus --find "known fact" --grep "ERROR|WARNING" --context 1 -- EXECUTABLE ARG...
+```
+
+Requires 1.6.3-dev.2 or successor; use the approved local development helper when available. Use the normal command instead for interactive work, private material, machine-consumed data, or when you need the entire output. A direct rg/grep or field query can be cheaper if the fact is already known and nothing else will be needed.
+
+The producer runs once. Focus preserves separate stderr, stdin and exit status. Actual matching lines and requested neighbors are original text; all omitted stdout is recoverable with the printed exact handle. An unprofitable, unsafe, failed or incomplete result stays raw. Do not treat omitted lines as nonexistent. For a follow-up fact use the same executable's `recall ID --grep REGEX --context 1` or `--from N --lines N`, not another producer run.
+
+`savings --opportunities` exposes measured unchanged and unknown receipt buckets; protected/raw bytes are not promised savings. Never infer billed tokens from these estimates.

@@ -40,12 +40,12 @@ func runTerminalStreams(mode string, argv []string, stdin io.Reader, stdout, std
 }
 
 func runTerminalStreamsObserved(mode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return runTerminalTapped(mode, mode, receipt, argv, stdin, stdout, stderr, nil)
+	return runTerminalTapped(mode, mode, receipt, argv, stdin, stdout, stderr, nil, nil)
 }
 
 // A tap copies both streams as the child wrote them. It never changes what is
 // presented, but stderr then passes through a pipe instead of being inherited.
-func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap) int {
+func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin io.Reader, stdout, stderr io.Writer, tap *rerunTap, focus *focusQuery) int {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
@@ -98,6 +98,9 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
 				if !ok.Load() {
 					return raw
+				}
+				if focus != nil {
+					return focus.view(raw, n)
 				}
 				return compactLive(raw, n)
 			}, pruneRecall, firstPreview, nextPreview)
