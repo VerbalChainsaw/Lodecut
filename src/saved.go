@@ -403,6 +403,7 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 		return out, nil
 	}
 	var match func([]byte) bool
+	var locate func([]byte) []int
 	context, contextSet := 0, false
 	for i := 0; i < len(args); i += 2 {
 		if i+1 >= len(args) {
@@ -415,9 +416,16 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
-			match = pattern.Match
+			match, locate = pattern.Match, pattern.FindIndex
 		case args[i] == "--find" && match == nil && value != "" && len(value) <= 256:
 			match = func(line []byte) bool { return bytes.Contains(line, []byte(value)) }
+			locate = func(line []byte) []int {
+				at := bytes.Index(line, []byte(value))
+				if at < 0 {
+					return nil
+				}
+				return []int{at, at + len(value)}
+			}
 		case args[i] == "--context" && !contextSet && matches("[0-9]|1[0-9]|20", value):
 			_, _ = fmt.Sscan(value, &context)
 			contextSet = true
@@ -455,7 +463,7 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 		rest("listed")
 		return out.Bytes(), nil
 	}
-	shown, found, searched, older := 0, 0, 0, 0
+	shown, found, attempted, completed, partial, failed, older := 0, 0, 0, 0, 0, 0, 0
 	seen := map[string]bool{}
 	for _, file := range files {
 		// Lock for one entry at a time, so that running commands can still
@@ -463,18 +471,24 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 		if shown >= savedShown || time.Since(now) > savedSearchTime {
 			break
 		}
-		searched++
+		attempted++
 		var raw []byte
 		if err := withRecallLock(file.dir, func() (err error) {
 			raw, err = readNative(filepath.Join(file.dir, file.id+".gz"), file.id)
 			return err
 		}); err != nil {
+			failed++
 			continue
 		}
 		lines := bytes.Split(bytes.TrimSuffix(raw, []byte("\n")), []byte("\n"))
 		var hits []int
 		repeated := 0
+		finished := true
 		for n, line := range lines {
+			if n%128 == 0 && time.Since(now) > savedSearchTime {
+				finished = false
+				break
+			}
 			if match(line) {
 				// Runs of one command repeat most lines. Show the newest.
 				text := string(ansiCode.ReplaceAll(line, nil))
@@ -488,6 +502,11 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 					hits = append(hits, n)
 				}
 			}
+		}
+		if finished {
+			completed++
+		} else {
+			partial++
 		}
 		if len(hits)+repeated == 0 {
 			continue
@@ -513,19 +532,34 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 				if last >= 0 && at > last+1 && context > 0 {
 					out.WriteString("--\n")
 				}
-				fmt.Fprintf(&out, "%d: %s\n", at+1, clipLine(ansiCode.ReplaceAll(lines[at], nil)))
+				clean := ansiCode.ReplaceAll(lines[at], nil)
+				pos, length := -1, 0
+				if span := locate(clean); span != nil {
+					pos, length = span[0], span[1]-span[0]
+				}
+				fmt.Fprintf(&out, "%d: %s\n", at+1, clipEvidenceLine(clean, savedLineMax, pos, length))
 				last = at
 			}
 		}
 	}
 	if found == 0 {
-		fmt.Fprintf(&out, "No match in %d stored outputs.\n", searched)
+		if completed == len(files) {
+			fmt.Fprintf(&out, "No match in %d stored outputs.\n", completed)
+		} else {
+			fmt.Fprintf(&out, "No match in %d fully searched stored outputs.\n", completed)
+		}
 	}
 	if older > 0 {
 		fmt.Fprintf(&out, "[%d more outputs have only lines that are shown above]\n", older)
 	}
-	if searched < len(files) {
-		fmt.Fprintf(&out, "[%d older outputs were not searched. Use a narrower pattern.]\n", len(files)-searched)
+	if failed > 0 {
+		fmt.Fprintf(&out, "[%d entries were unavailable]\n", failed)
+	}
+	if partial > 0 {
+		fmt.Fprintf(&out, "[%d partially searched outputs; results incomplete within the time bound]\n", partial)
+	}
+	if attempted < len(files) {
+		fmt.Fprintf(&out, "[%d older outputs were not searched. Use a narrower pattern.]\n", len(files)-attempted)
 	}
 	rest("searched")
 	if found > 0 {
@@ -534,16 +568,43 @@ func recallAll(args []string, everywhere bool) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func clipLine(line []byte) []byte {
+// Keep the actual matched bytes in a bounded line excerpt when possible.
+// Omitted prefix/suffix counts are explicit; the recall ID and line number
+// still refer to the complete original, not the rendered snippet.
+func clipEvidenceLine(line []byte, limit, at, length int) []byte {
 	line = bytes.TrimSuffix(line, []byte("\r"))
-	if len(line) <= savedLineMax {
+	if len(line) <= limit {
 		return line
 	}
-	end := savedLineMax
-	for end > 0 && !utf8.RuneStart(line[end]) {
+	start := 0
+	if at >= 0 && at < len(line) {
+		start = max(0, min(at-limit/3, len(line)-limit))
+		if length <= limit {
+			start = max(start, at+length-limit)
+		}
+		start = min(start, at)
+	}
+	// Round forward where possible so the end of the match stays inside
+	// the byte budget; an invalid byte offset must never split a rune.
+	for start < at && !utf8.RuneStart(line[start]) {
+		start++
+	}
+	for start > 0 && !utf8.RuneStart(line[start]) {
+		start--
+	}
+	end := min(len(line), start+limit)
+	for end < len(line) && end > start && !utf8.RuneStart(line[end]) {
 		end--
 	}
-	return fmt.Appendf(nil, "%s[... %d more bytes]", line[:end], len(line)-end)
+	var out []byte
+	if start > 0 {
+		out = fmt.Appendf(out, "[... %d earlier bytes] ", start)
+	}
+	out = append(out, line[start:end]...)
+	if end < len(line) {
+		out = fmt.Appendf(out, "[... %d more bytes]", len(line)-end)
+	}
+	return out
 }
 
 // Compaction drops the outputs from the conversation but not from the store.
