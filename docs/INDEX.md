@@ -79,3 +79,4 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 
 - [Repeated native DeepSeek accuracy/usage and independent Lodestar holdout](evidence/native-paired-deepseek-20261227.md).
 - [Dev.5 selective preview notes](RELEASE-1.6.3-dev.5.md), [third-corpus retrieval curve and native request overhead](evidence/retrieval-curve-dev5.md).
+- [Matched native Sol, Terra, Luna and DeepSeek Flash model comparison](evidence/native-model-comparison-20261227.md).

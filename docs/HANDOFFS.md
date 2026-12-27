@@ -94,3 +94,6 @@ Actual attached-computer image boundary [file-first receipt](evidence/file-first
 ## Dev.5 checkpoint
 
 Read [retrieval curve and actual native request headers](evidence/retrieval-curve-dev5.md). New explicit sparse page option preserves existing machine and exhaustive paths. Native Windows/WSL proof only for Dev.5. Keep stable 1.6.2 hooks untouched. A reduced Full-derived disposable profile must be validated with one real harmless tool call in each arm before any further paid A/B. Do not silently change active user tools or use naked API.
+## Native model comparison follow-up
+
+[Autonomous matched model evidence](evidence/native-model-comparison-20261227.md) is now available, including actual user-approved Flash Max and three native Codex High models. All exact answers; additional Flash inference step erased total-input savings, prioritize reducing per-round fixed context and avoiding needless retrieval. No more model spend until the next requested test.

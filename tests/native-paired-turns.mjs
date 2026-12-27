@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Bounded real native Full Harness test. No API-only substitute or existing chat.
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
 import {readFileSync,writeFileSync,existsSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
-const [trial,fixture,out,evidencePath]=process.argv.slice(2);
-if(!/^[ABCDEFG][12]$/.test(trial??'')||!fixture||!out)throw Error('usage: node tests/native-paired-turns.mjs TRIAL FIXTURE OUTPUT.json [EVIDENCE.json]');
+const [trial,fixture,out,evidencePath,singlePromptPath]=process.argv.slice(2);
+const singlePrompt=evidencePath==='--native-prompt-file';
+if(singlePrompt&&!singlePromptPath)throw Error('Expected a prompt file');
+if(!/^[ABCDEFGH][12]$/.test(trial??'')||!fixture||!out)throw Error('usage: node tests/native-paired-turns.mjs TRIAL FIXTURE OUTPUT.json [EVIDENCE.json]');
 if(existsSync(out))throw Error('Existing trial receipt. Never submit a duplicate.');
 const {call,modelCatalog}=await import(pathToFileURL(join(homedir(),'.dsh','scripts','dsh-agent-msg.mjs')).href);
 const base='http://127.0.0.1:3080';
@@ -23,7 +25,7 @@ if(make?.sessionId!==sessionId)throw Error('Fresh session identity mismatch; not
 const projection=()=>scoped('session/projections',{sessionId});
 const begin=await projection();
 if(!Number.isSafeInteger(begin?.asOfSeq)||!sameModel(begin.values?.modelSelection?.next??catalog.default))throw Error('Fresh model selection unconfirmed');
-const receipt={trial,mode:evidencePath?'controlled-evidence':'autonomous-native',sessionId,fixture,model:expected,initialSeq:begin.asOfSeq,requests:[]};
+const receipt={trial,mode:singlePrompt?'autonomous-native-single':evidencePath?'controlled-evidence':'autonomous-native',sessionId,fixture,model:expected,initialSeq:begin.asOfSeq,requests:[]};
 const persist=()=>writeFileSync(out,JSON.stringify(receipt,null,2));
 persist();
 const initial=`Run a real public Lodecut evidence task now. Invoke your native pwsh tool to execute these four commands in the session working directory (actual calls, not a plan or a progress-only answer):
@@ -63,7 +65,7 @@ async function collect(floor,requestId){
  const final=messages.findLast(e=>e.data?.message?.content?.some(x=>x.type==='text'&&x.text?.trim()));
  const answer=final?.data?.message?.content?.filter(x=>x.type==='text').map(x=>x.text).join('\n')??null;
  const calls=scope.filter(e=>e.type==='tool/call').map(e=>({name:e.data?.name,callId:e.data?.callId,input:e.data?.arguments??e.data?.input??e.data?.args??null}));
- const results=scope.filter(e=>e.type==='tool/result').map(e=>{const m=e.data?.message??{};const texts=m.content?.filter(x=>x.type==='text').map(x=>x.text)??[];return {callId:m.toolCallId,isError:m.isError??null,textBytes:texts.map(t=>Buffer.byteLength(t)),textPreview:texts.map(t=>t.slice(0,120)),marker:texts.map(t=>({search:t.includes('@LDC-RG-'),pages:t.includes('Paged records'),recall:t.includes('recall ')}))}});
+ const results=scope.filter(e=>e.type==='tool/result').map(e=>{const m=e.data?.message??{};const texts=m.content?.filter(x=>x.type==='text').map(x=>x.text)??[];return {callId:m.toolCallId,isError:m.isError??null,textBytes:texts.map(t=>Buffer.byteLength(t)),textSha256:texts.map(t=>createHash('sha256').update(t).digest('hex')),textPreview:texts.map(t=>t.slice(0,120)),marker:texts.map(t=>({search:t.includes('@LDC-RG-'),pages:t.includes('Paged records'),recall:t.includes('recall ')}))}});
  return {reason:end.data?.reason?.kind,turn:start.data?.turn,elapsedMs:end.time-start.time,assistantMessages:messages.length,usage:unknown?null:usage,unknownUsageMessages:unknown,calls,results,answer};
 }
 async function turn(body,label){
@@ -80,7 +82,11 @@ async function turn(body,label){
  }
  record.status='pending-timeout';persist();throw Error('Turn still unverified after bounded wait; do not retry');
 }
-if(evidencePath){
+if(singlePrompt){
+ const prompt=readFileSync(singlePromptPath,'utf8');
+ const result=await turn(prompt,'single-task');
+ if(result.reason!=='completed'||!result.usage||result.calls.length<1||result.calls.length>2||result.usage.totalTokens>500000){receipt.stop='Unexpected native tool admission, usage, or completion';persist();process.exitCode=1;}
+}else if(evidencePath){
  const e=JSON.parse(readFileSync(evidencePath,'utf8'));if(e.trial!==trial)throw Error('Evidence trial mismatch');
  const blocks=Object.entries(e.initial??{}).map(([k,v])=>`=== ${k} ===\n${v}`).join('\n');
  const directFirst=`Read these actual public repository command results. This is a controlled reading task; all evidence needed for this question is supplied below. Do not call any tools or use external sources. Return exactly a JSON object with search_file (basename of the line containing return nativeFilesystem(resolved)), search_line (integer), search_count (number of search rows), history_first_id, history_first_subject, compound_line (exact matching return statement trimmed), tiny (integer). If unknown use null. Evidence:\n${blocks}`;
