@@ -152,7 +152,7 @@ func observePortableResultPolicy(app, session, toolUse, folder, command, source 
 	}
 	now := time.Now().UTC()
 	reason := observedReason(command, view < raw)
-	if view == raw && policy != "" {
+	if policy != "" {
 		reason = policy
 	}
 	if len(hostFailure) > 0 && hostFailure[0] {
@@ -343,16 +343,22 @@ func recordOpportunity(t *metricTotals, reason string, raw, view int64, complete
 	case "raw_or_not_profitable", "private_command", "raw_optout", "compound", "missing_scope", "unsupported",
 		"producer_failed", "host_failure", "incomplete", "rewritten", "conflicting_receipts", "unmatched_native", "orphan_outcome", "shortened",
 		"compound_recovery", "compound_machine", "compound_source", "compound_already_viewed", "compound_small", "compound_ineligible",
-		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit":
+		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit", "explicit_pages", "explicit_search":
 	default:
 		reason = "other"
 	}
 	if complete {
 		switch {
 		case view < raw:
-			reason = "already_reduced"
+			if reason == "explicit_pages" || reason == "explicit_search" {
+				reason += "_reduced"
+			} else {
+				reason = "already_reduced"
+			}
 		case view > raw:
 			reason = "expanded_view"
+		case reason == "explicit_pages" || reason == "explicit_search":
+			reason += "_raw"
 		case reason == "shortened" || reason == "rewritten":
 			reason = "unchanged"
 		}

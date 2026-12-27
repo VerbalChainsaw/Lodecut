@@ -1,5 +1,5 @@
 #requires -Version 7.2
-param([string]$ExpectedVersion = "1.6.3-dev.3")
+param([string]$ExpectedVersion = "1.6.3-dev.4")
 $ErrorActionPreference='Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {

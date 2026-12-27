@@ -73,3 +73,7 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 ## Dev.3 checkpoint
 
 [Candidate](RELEASE-1.6.3-dev.3.md) and [qualification](evidence/storage-compound-dev3.md). Reuse dev.1/2 unchanged evidence. Broad native Windows and WSL checks, data-path scenarios, real local-model repeat test; do not infer live provider or billing results. Next qualify macOS/Linux ARM natively and actual additional harnesses, then matched independent competitor workloads. Do not overwrite stable hooks without explicit release promotion.
+
+## Dev.4 checkpoint
+
+[Actual native DeepSeek, public corpus and platform evidence](evidence/standalone-targets-dev4.md). Explicit portable modes share current Run process ownership and preserve stable adapters. Next corpus/competitor comparisons and more production-provider turns if authorized. No stable promotion.

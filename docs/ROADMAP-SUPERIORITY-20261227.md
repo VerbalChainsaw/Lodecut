@@ -39,3 +39,7 @@ See [candidate evidence](evidence/vision-retrieval-dev1.md) for actual Windows/W
 ## Dev.3 completed improvements
 
 Exact interleaved repetition, native object identity/reuse/health, finer compound policy reasons, native Windows/WSL matrix and matched Qwen model proof in [dev.3 evidence](evidence/storage-compound-dev3.md). Remaining: real-world corpus qualification per host, independent exact task competitor comparisons, hosted macOS/ARM native proof, and controlled real provider usage when authorized. Historical unchanged bytes are not a savings guarantee.
+
+## Dev.4 observed targets
+
+Portable explicit search and structured pages on genuine source search and Git history, independent DeepSeek real shell test. [Evidence](evidence/standalone-targets-dev4.md). Next: native host accounting for ordinary real compound results, matched competitor tasks and provider billing qualification.

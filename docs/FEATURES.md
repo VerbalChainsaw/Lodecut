@@ -164,3 +164,7 @@ Pi 1.10 native interactive footer shows the last finalized shell result's gross 
 ## Dev.3 interleaved exact evidence and storage visibility
 
 A repeated long line is defined once in a verified stdout view. Bare @L references stand for one occurrence of that full line at the corresponding original position. All unique original lines remain visible. Run `storage` or `storage --verify` for per-store counts, expiry, unsafe entries and native hash verification; `savings --opportunities` separates actual compound raw reasons. No automatic raw suppression for failed or protected material.
+
+## Dev.4 portable exact human views
+
+Run --search for complete human search rows; run --pages for successful JSON array/NDJSON inspection. These are explicit human-facing views, not machine data replacements. Follow printed continuation/exact recall; unsupported and failed results remain raw. Opportunity map distinguishes explicit search/pages raw/reduced results.

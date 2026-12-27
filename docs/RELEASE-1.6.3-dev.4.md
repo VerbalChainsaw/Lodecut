@@ -1,0 +1,8 @@
+# Lodecut 1.6.3-dev.4 (development candidate)
+
+- lodecut run --search -- rg -n ...: portable human view using the existing exact path/line codec. Complete, profitable results factor redundant path prefixes without changing original rows or values. Short relative paths may remain raw.
+- lodecut run --pages -- EXECUTABLE ARGS...: portable explicit human view of consistent JSON arrays or NDJSON. Independent pages and column dictionaries preserve raw JSON values, order and missing-value distinctions. Follow the printed continuation or exact recall. Default run still emits structured data unchanged.
+- Both route through the bounded native standalone runner, preserve exit and stderr, and record actual bytes using existing receipts. Opportunities distinguish explicit search/pages reductions from raw results.
+- Native DeepSeek Flash independently executed the real search, targeted recall and paged public Git history in its Full harness. [Evidence](evidence/standalone-targets-dev4.md).
+
+Stable v1.6.2 hooks remain unchanged; no new daemon/provider dependency. No universal accuracy or provider-billing claim.
