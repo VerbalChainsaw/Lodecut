@@ -97,3 +97,7 @@ Read [retrieval curve and actual native request headers](evidence/retrieval-curv
 ## Native model comparison follow-up
 
 [Autonomous matched model evidence](evidence/native-model-comparison-20261227.md) is now available, including actual user-approved Flash Max and three native Codex High models. All exact answers; additional Flash inference step erased total-input savings, prioritize reducing per-round fixed context and avoiding needless retrieval. No more model spend until the next requested test.
+
+## Known-selector follow-up
+
+Read the [offline stock baseline](evidence/native-model-comparison-20261227.md#offline-one-shot-known-selector-control-dec-27-2026) before changing preview presentation or buying another experiment. A one-shot bounded direct query is exact, smaller than a preview and locally faster than wrapping or capture/recovery on this fixed task. Preserve separate later-unknown workloads and all previous native receipts. No promotion or active-profile change.

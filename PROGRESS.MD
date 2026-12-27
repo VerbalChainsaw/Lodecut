@@ -99,3 +99,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Native model comparison (Dev.5)
 
 [Matched autonomous native model evidence](docs/evidence/native-model-comparison-20261227.md): exact Sol 6.2, Terra 6.1 and Luna 6 High, native DeepSeek Flash Max. 20/20 each arm. Native Codex input fell 8.06–8.96%; Flash input rose 47.87% because compact required one extra native model/tool step. Cache and output costs differ. Actual producer/tool SHA match. No active config or stable change.
+
+## Dev.5 offline query-first control
+
+[Measured same-task stock baseline](docs/evidence/native-model-comparison-20261227.md#offline-one-shot-known-selector-control-dec-27-2026): 18/18 exact on Windows and WSL; direct stock, wrapped query, and private capture/recovery all emit identical 860 bytes (286 estimated o200k tokens versus 4,359 raw). Known selectors should use direct producer filtering first. No model spend or runtime changes.

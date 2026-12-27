@@ -43,3 +43,24 @@ python tests/score-native-model-comparison.py REPORT_DIR
 ```
 
 Use actual absolute native fixture paths for the two DeepSeek calls. Stop after the first arm if it fails admission, has unexpected tool calls, wrong/unknown usage or times out; reconcile the exact session, never silently resubmit. The Flash runner verifies exact native provider/model on each message; new receipts emit hashes of actual returned tool text. Historic H1/H2 hashes were independently obtained from the exact scoped native journal and matched to trace; proof only contains lengths/hashes/error status. Independently regenerated the fixtures and confirmed the exact prompt and history file byte hashes. Models were asked to do two commands maximum, not instructed to purchase additional inference or run unrelated tools. All selected models returned exact data under the approved comparison. Further tests should vary sparse and exhaustive intent, and native Full tool profile, retaining this as a fixed baseline.
+
+## Offline one-shot known-selector control (Dec 27, 2026)
+
+The native model comparison above remains valid for its prescribed opening command. It deliberately asked each model to request a dump or preview first, even though the eight lookup keys were already given. That is not the most efficient stock workflow. Before another paid trial, test stock **query-first**, not just unfiltered stock output.
+
+Reproduce without any AI calls:
+
+~~~sh
+python tests/native-known-query-baseline.py CANDIDATE RIPGREP_CHECKOUT
+~~~
+
+The same pinned public ripgrep history is read through actual Git. The producer sees exactly the first 130 records, not the entire repository. The genuine negative ID is outside that set but exists at record 201. Compare three single-response routes: plain bounded producer selection; the same filtered producer wrapped by the current ordinary Lodecut CLI; and an orchestration that calls Lodecut selective preview, recovers the whole SHA-verified snapshot privately, then selects before returning any evidence to the model. The third route uses existing commands, not a new native selection feature. It preserves recall within the disposable experiment; it incurs local process, storage and decoding overhead. All three return byte-identical exact answers including the first row, eight requested date/subject pairs and explicit null.
+
+| Host | Plain stock query | Lodecut on direct query | Lodecut capture/recover privately |
+|---|---:|---:|---:|
+| Windows x64 | 96.36 ms | 115.75 ms | 145.78 ms |
+| Native WSL Linux x64 | 119.76 ms | 146.01 ms | 161.96 ms |
+
+Median of three repetitions per route/host with rotated order and fresh recoverable state per repetition; timing is local end-to-end route execution, not provider latency. 18/18 exact outputs. All return **860 UTF-8 bytes**, SHA-256 b6feb326923cfb7c1933b3df0ca0dee8328f55b643971dde468c4d918ee6562b. Original raw data is 12,794 bytes and 4,359 estimated o200k tokens; answer 286 estimated tokens, 93.4% lower. These are evidence-only estimates, excluding command text, schemas, prompts and model replies. No API or model requests were submitted; no additional model or subscription usage is measured. Native Windows candidate SHA matches the original A/B; native Linux binary SHA 73198836d196b2d12bc0b6b99281fa216b8787eb368d0f179bc99dff614a919b. Private preview/recall moved 3,575/12,794 bytes on Windows and 3,571/12,794 on WSL internally, not into the returned evidence.
+
+**Decision:** for fully known, safely queryable selectors, a direct bounded producer query is the simplest strongest baseline. Lodecut cannot claim additional savings over a stock query already emitting the same 860 bytes. Do not design a special selective API or pay to retune page size on the assumption that compression beats that baseline. For later-unknown selectors, preview + exact recovery remains a distinct workload: the original full result is valuable if re-running the producer is expensive or not repeatable. The [Dev.5 retrieval curve](retrieval-curve-dev5.md) measures the cost of those withheld lookups; a future model A/B should hide selector identity until after the first observation and charge all retrieval turns. Keep the unfiltered native model result separate from the new stock query-first control. No changes to active profiles, runtime or installed binaries.
