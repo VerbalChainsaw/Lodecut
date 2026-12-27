@@ -7,7 +7,7 @@ $arch=Get-LodecutWindowsArchitecture
 if ((Get-LodecutPEArchitecture "$root/src/lodecut.exe") -ne $arch) { throw 'Package executable architecture does not match this native Windows host.' }
 if ($IncludeEngine -and $arch -ne 'amd64') { throw 'Full edition and its pinned legacy engine require Windows x64; package Core on ARM64.' }
 $assetArch=if ($arch -eq 'amd64') {'x64'} else {'arm64'}
-$out=if($OutputDir){[IO.Path]::GetFullPath($OutputDir)}else{Join-Path $root outputs/builds}
+$out=if($OutputDir){[IO.Path]::GetFullPath($OutputDir,(Get-Location).ProviderPath)}else{Join-Path $root outputs/builds}
 [void](New-Item -ItemType Directory -Force $out)
 $edition = if ($IncludeEngine) {'full'} else {'core'}
 $zip=Join-Path $out "Lodecut-v1.6.3-dev.4-$edition-win-$assetArch.zip"
