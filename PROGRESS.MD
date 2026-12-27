@@ -62,3 +62,7 @@ Fixed deterministic native Unix snapshot lock contention and incomplete descenda
 ## 1.6.2 completion cycle
 
 See [current plan](docs/COMPLETION-20261227.md) and [actual standalone and setup proof](docs/evidence/standalone-1.6.2.md). Fixed the generic runner's lost stdin/mixed output and bounded inherited pipe lifecycle; added schema-disclosed host discovery and independent targeted doctor, corrected setup/doctor blank-settings interpretation. Current exact build proof is separate from the immutable previous 1.6.1 release.
+
+## 1.6.2 delivered
+
+Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) exact merge and all ten downloads verified; Windows and native WSL local installed targets updated; native Mac Intel, Mac ARM and Linux ARM hosted checks passed. [Delivery receipt and remaining real host limits](docs/evidence/1.6.2-delivery.md).

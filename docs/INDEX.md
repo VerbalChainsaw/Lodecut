@@ -60,3 +60,5 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Current completion plan](COMPLETION-20261227.md) — universal CLI, native host boundaries, installation and delivery.
 
 - [1.6.2 standalone and setup evidence](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.2/docs/evidence/standalone-1.6.2.md)
+
+- [1.6.2 distribution and local installation receipt](https://github.com/VerbalChainsaw/Lodecut/blob/main/docs/evidence/1.6.2-delivery.md)
