@@ -77,3 +77,7 @@ Director authorized plan, implementation, actual installation and GitHub deliver
 ## Dev.4 checkpoint
 
 [Actual native DeepSeek, public corpus and platform evidence](evidence/standalone-targets-dev4.md). Explicit portable modes share current Run process ownership and preserve stable adapters. Next corpus/competitor comparisons and more production-provider turns if authorized. No stable promotion.
+
+## Frozen corpus and native usage checkpoint
+
+[Evidence](evidence/frozen-native-benchmark.md). Reuse the previously completed native request; no second paid call. Numeric usage audit is available for exact prior turn. Fresh matched native sessions remain the next provider-level proof.

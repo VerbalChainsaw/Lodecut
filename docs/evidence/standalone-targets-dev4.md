@@ -22,3 +22,5 @@ Full web host started without opening a browser; verified live deepseek-official
 ### Platform qualification and limits
 
 Windows and native WSL targeted Search/Table/Paged/Standalone/Terminal/Portable/Claude/Rerun checks passed; Windows go vet passed, final stamped dev.4 real source/history test passed. WSL used disposable native Linux clone from exact public Git bundle because Windows linked worktree's Git directory pointer is Windows-specific. Native WSL rg results 3,378 -> 1,688 bytes; history 15,359 -> 3,542 first-page bytes; all three pages reconstructed each record/field in order; exact full recall. Linux tokenizer absent; no invented token estimate. Existing dev.3 broad verification reused for unchanged paths. Real provider work was Windows DeepSeek, not proof of all other providers, Mac/ARM native execution or stable promotion.
+
+Subsequent read-only audit of the exact native provider journal established numeric usage exists per assistant event; the initial relay did not expose it. [Frozen producer and per-turn usage audit](frozen-native-benchmark.md). This does not change the unmatched-provider limitation.

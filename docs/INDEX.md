@@ -70,3 +70,5 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 - [1.6.3-dev.3 candidate notes](RELEASE-1.6.3-dev.3.md) and [storage/compound qualification](evidence/storage-compound-dev3.md).
 
 - [1.6.3-dev.4 candidate notes](RELEASE-1.6.3-dev.4.md), [real-world search/history and DeepSeek evidence](evidence/standalone-targets-dev4.md).
+
+- [Frozen actual corpus and native usage audit](evidence/frozen-native-benchmark.md).

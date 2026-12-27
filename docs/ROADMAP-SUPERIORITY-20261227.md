@@ -43,3 +43,5 @@ Exact interleaved repetition, native object identity/reuse/health, finer compoun
 ## Dev.4 observed targets
 
 Portable explicit search and structured pages on genuine source search and Git history, independent DeepSeek real shell test. [Evidence](evidence/standalone-targets-dev4.md). Next: native host accounting for ordinary real compound results, matched competitor tasks and provider billing qualification.
+
+Frozen producer and full-route proxy accounting delivered. [Comparison and Native DeepSeek usage audit](evidence/frozen-native-benchmark.md). This exposes wrapper overhead on tiny calls; keep raw control. Next native paired fresh sessions, not the oversized persistent context.
