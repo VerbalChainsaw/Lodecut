@@ -4,7 +4,7 @@
 
 Lodecut is a local terminal-output adapter for coding agents. It reduces repetitive command output, preserves meaningful results, and gives the agent a way to retrieve the original eligible output when it needs more detail. The command still runs every time.
 
-[Download Lodecut Core 1.6.1](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
+[Download Lodecut Core 1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) · [Product page](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Installation](docs/INSTALLATION.md) · [Command reference](docs/FEATURES.md) · [Evidence and limits](docs/EVIDENCE.md)
 
 ## What’s new in 1.6.1
 
@@ -36,7 +36,7 @@ Lodecut processes terminal text locally. Core needs no extra AI model, service, 
 
 ## Install
 
-Windows x64: download the Core ZIP and SHA-256 from the [1.6.1 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
+Windows x64: download the Core ZIP and SHA-256 from the [1.6.2 release](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2), compare the hash, extract the entire package, and use PowerShell 7.2 or newer for Codex.
 
 ```powershell
 .\src\lodecut.exe setup
@@ -63,6 +63,18 @@ Native Linux x64 / WSL, native Linux arm64, and macOS x64/arm64: verify and extr
 Install only the agent you use. Review its hooks and start a fresh session. Use a separate Linux profile, never the Windows profile.
 
 ## Use it naturally
+
+For any shell-capable client, without an automatic adapter:
+
+```text
+lodecut run -- npm test
+lodecut run --raw -- your-program --machine-readable
+lodecut setup hosts --json
+lodecut doctor --host claude
+```
+
+The first command may fold eligible completed stdout with exact recall; stderr and exit status are retained. Use raw mode where an exact human or machine stream is needed, for private inputs, redirected binary data, or interactive programs. A standalone command is not an automatic hook or a claim about a provider's billing.
+
 
 Run ordinary supported commands (`npm test`, `go test ./...`, `rg -n`, `git log -20`). Lodecut handles eligible results without changing the command's intent. Optional explicit views include `# lodecut-evidence`, `# lodecut-pages`, `# lodecut-stderr` and `# lodecut-repeat`.
 

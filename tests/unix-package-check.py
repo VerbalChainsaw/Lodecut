@@ -93,6 +93,32 @@ try:
     done = run(user, claude, "doctor")
     check("doctor finds no problem", done.returncode == 0, done.stdout.decode())
 
+    if tuple(map(int, args.version.split("."))) >= (1, 6, 2):
+        # Exercise only the changed standalone and selected-host boundaries on
+        # the actual downloaded architecture, without a provider or extra job.
+        env = {"HOME": str(user), "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
+        separate = subprocess.run([str(new), "run", "--", "python3", "-c",
+                                   "import sys; print(sys.stdin.read()); print('error only', file=sys.stderr); sys.exit(7)"],
+                                  cwd=user, input=b"stdin reached", env=env, capture_output=True, timeout=30)
+        check("standalone preserves stdin, distinct stderr and exit",
+              separate.returncode == 7 and separate.stdout.strip() == b"stdin reached"
+              and separate.stderr.strip() == b"error only", separate)
+        producer = ["python3", "-c", "print('repeated build message\\n'*400+'last-visible')"]
+        original = subprocess.run(producer, cwd=user, env=env, capture_output=True, check=True)
+        view = subprocess.run([str(new), "run", "--", *producer], cwd=user, env=env, capture_output=True, timeout=30)
+        handle = re.search(rb"recall ([0-9a-f]{8,64}) --full", view.stdout)
+        exact = run(user, new, "recall", handle[1].decode(), "--full") if handle else None
+        check("standalone compacts eligible output with exact recovery",
+              view.returncode == 0 and len(view.stdout) < len(original.stdout)
+              and exact is not None and exact.returncode == 0 and exact.stdout == original.stdout)
+        discovery = run(user, new, "setup", "hosts", "--json")
+        selected = run(user, new, "doctor", "--host", "claude")
+        modes = {row["name"]: row["mode"] for row in json.loads(discovery.stdout)["hosts"]}
+        check("setup discovery and selected receipt remain distinct from activation",
+              discovery.returncode == selected.returncode == 0 and modes["gemini"] == "observe-only"
+              and modes["deepseek"] == "explicit-opt-in" and modes["hermes"] == "standalone-only"
+              and b"Host trust/loading not verified" in selected.stdout)
+
     project = user / "project"
     project.mkdir()
     (project / "package.json").write_text('{"name":"p","scripts":{"test":"node t.js"}}')

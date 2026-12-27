@@ -49,12 +49,20 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Stdin, c.Stderr = stdin, stderr
 	r, w := io.Pipe()
-	measure := receipt != "" && !hookObservationDisabled()
+	measure := (receipt != "" || mode == "Run") && !hookObservationDisabled()
 	feed := newPump(w)
 	childOut, rawOut := countObserved(feed, measure)
 	c.Stdout = childOut
 	stdout, viewOut := countObserved(stdout, measure)
 	var rawErr, viewErr *observedWriter
+	if mode == "Run" {
+		// Standalone already owns redirected output. Keep stderr separate,
+		// but copy it through the same bounded child-pipe lifecycle as stdout.
+		// Otherwise an inherited stderr descriptor could hold the caller open
+		// after our owned process had returned. The bytes remain unchanged.
+		c.Stderr, rawErr = countObserved(io.MultiWriter(stderr), measure)
+		viewErr = rawErr
+	}
 	var stderrWriter *io.PipeWriter
 	var stderrFeed *pump
 	var stderrDone chan error
@@ -84,6 +92,19 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 	var ok atomic.Bool
 	done := make(chan error, 1)
 	go func() {
+		if mode == "Run" {
+			// An explicit command can produce data for any client. Keep structured,
+			// failed and incomplete outputs raw; only compact completed human text.
+			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
+				if !ok.Load() {
+					return raw
+				}
+				return compactLive(raw, n)
+			}, pruneRecall, firstPreview, nextPreview)
+			_ = r.CloseWithError(err)
+			done <- err
+			return
+		}
 		if mode == "Search" {
 			// Preserve literal early progress for a slow search. A complete
 			// profitable result may group paths only if nothing was previewed.
@@ -136,7 +157,11 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		serr = <-stderrDone
 	}
 	if leftRunning {
-		_, _ = io.WriteString(stdout, childWaitNotice)
+		if mode == "Run" {
+			_, _ = io.WriteString(stderr, childWaitNotice)
+		} else {
+			_, _ = io.WriteString(stdout, childWaitNotice)
+		}
 	}
 	_, exited := err.(*exec.ExitError)
 	if tap != nil {
@@ -156,7 +181,14 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 	// For inherited stderr the byte delta is zero, but its absolute size is
 	// not observed. Report this mode as stdout-only rather than changing fd
 	// behavior to count it.
-	observeCompletion(receipt, observedMode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
+	if mode == "Run" {
+		cwd, _ := os.Getwd()
+		// Measure only the two actual streams Lodecut offers, never credit a
+		// later host view. Stderr is copied without any transformation.
+		observePipe(metricsAppOf(appDir()), "", "", cwd, typedCommand(argv), rawOut.bytes()+rawErr.bytes(), viewOut.bytes()+viewErr.bytes(), complete, code, err == nil || exited)
+	} else {
+		observeCompletion(receipt, observedMode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
+	}
 	return code
 }
 

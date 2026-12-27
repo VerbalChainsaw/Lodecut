@@ -54,3 +54,6 @@ Director-authorized post-1.6.0 engineering cycle, local branch `codex/lodecut-su
 ## 1.6.1
 
 Prepared on top of public 1.6.0. [What changed, with evidence](../PROGRESS.MD#161-release-preparation) and the [release notes](RELEASE-1.6.1.md). Run tests/windows-check.ps1 with the exact executable before publishing.
+## 1.6.2 successor
+
+Director authorized plan, implementation, actual installation and GitHub delivery. Source baseline public main 305dafa7. [Completion plan](COMPLETION-20261227.md), [standalone/installation evidence](evidence/standalone-1.6.2.md), and [release notes](RELEASE-1.6.2.md). Resume at native host qualification and verified package delivery; never advertise automatic support based on discovery or a standalone CLI. Reuse 1.6.1 platform and final-recipient evidence only where material code is unchanged. Preserve existing profiles and unrelated hooks; no paid calls, no new daemon or duplicate writer.

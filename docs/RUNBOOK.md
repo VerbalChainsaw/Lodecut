@@ -53,3 +53,8 @@ In the Windows Claude profile: `& "$HOME\.claude\lodecut-output\lodecut.exe" dis
 ## Images
 
 Visual optimization is opt-in: [lodecut-vision](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/skills/lodecut-vision/SKILL.md) teaches overview then exact detail. Do not globally resize screenshots or deduplicate visually different scenes. Native `vision` utility is standalone and leaves source files unchanged.
+
+
+### Standalone and selected-host diagnostics
+
+Run `lodecut run -- EXE ARG...` for eligible human-readable stdout where a native adapter is not available; stderr is unchanged. The standalone native runner records comparable bytes at its own boundary, including retrieval through the existing receipt path. Failed/partial output remains raw; the finite drain is only for owned helpers, not for terminating the user's producer. Raw mode is deliberately not measured or retained. `setup hosts --json` is read-only discovery, and `doctor --host HOST` qualifies a selected configured host without conflating its status with historic receipt warnings from another host. Use ordinary `doctor` for overall receipt coverage and process diagnostics.

@@ -1,10 +1,12 @@
 # Lodecut documentation
 
-Current Core: [1.6.1 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1); [1.6.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0).
+Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2); [1.6.1 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.1); [1.6.0 archive](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.0).
 
 [Product and use cases](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/) · [Quick guide](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/guide.html) · [Evidence and limits](https://verbalchainsaw.github.io/VerbalChainsaw/lodecut/evidence.html)
 
 ## Start here
+
+- [1.6.2 release notes and standalone CLI](RELEASE-1.6.2.md)
 
 - [Install, upgrade and uninstall](INSTALLATION.md) — Codex, Claude Code and optional hosts.
 - [Command reference and host limits](FEATURES.md) — automatic behavior, explicit views, repeated runs and recovery.
@@ -54,3 +56,7 @@ Current Core: [1.6.1 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Auto-config, ownership and failure/logging Ponytail audit](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/docs/evidence/autoconfig-hardening-20261224.md)
 
 - [Dev.8 native DSH compound inspection](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/docs/evidence/dev8-dsh-compound.md)
+
+- [Current completion plan](COMPLETION-20261227.md) — universal CLI, native host boundaries, installation and delivery.
+
+- [1.6.2 standalone and setup evidence](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.2/docs/evidence/standalone-1.6.2.md)

@@ -213,7 +213,7 @@ func run(args []string) int {
 		}
 		return 0
 	case "version":
-		fmt.Println("Lodecut 1.6.1")
+		fmt.Println("Lodecut 1.6.2")
 		return 0
 	case "adopt":
 		// The Codex installer asks for this after it replaced RTK-Codex.
@@ -248,34 +248,15 @@ func run(args []string) int {
 		observeRecallCost(args, int64(written), writeErr == nil)
 		return status(writeErr)
 	case "git", "run":
-		var cmd *exec.Cmd
 		if args[0] == "run" {
-			if len(args) < 2 {
-				return 2
-			}
-			cmd = exec.Command(args[1], args[2:]...)
-			r, w := io.Pipe()
-			cmd.Stdout = w
-			cmd.Stderr = w
-			result := make(chan error, 1)
-			go func() {
-				err := filter(r, os.Stdout)
-				r.CloseWithError(err)
-				result <- err
-			}()
-			err := cmd.Run()
-			w.Close()
-			if ferr := <-result; ferr != nil && err == nil {
-				return 1
-			}
-			return status(err)
+			return runStandalone(args[1:], os.Stdin, os.Stdout, os.Stderr)
 		}
 		if args[0] == "git" && (len(args) < 2 || (args[1] != "log" && args[1] != "status" && args[1] != "diff")) {
 			return 2
 		}
 		return status(runNativeGit(args[1:], "", os.Stdout, os.Stderr))
 	}
-	fmt.Fprintln(os.Stderr, "Use setup [hosts|plan|install|remove|dsh prepare], doctor, savings [--app NAME] [--project], display on|all|off|status, vision info|preview|crop, filter, run <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
+	fmt.Fprintln(os.Stderr, "Use setup [hosts|plan|install|remove|dsh prepare], doctor [--host HOST], savings [--app NAME] [--project], display on|all|off|status, vision info|preview|crop, filter, run [--raw] [--] <exe> [args], codex install|uninstall (native Unix), claude install|uninstall, agent install|uninstall gemini|qwen|copilot|opencode|pi|omp, snapshot SESSION -- <exe> [args], git status|log|diff, recall HASH --full, recall --all --grep REGEX, recall-everywhere --grep REGEX, recall-dir, prune or version")
 	return 2
 }
 func status(err error) int {
