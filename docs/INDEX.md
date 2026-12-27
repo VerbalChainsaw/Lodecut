@@ -54,3 +54,5 @@ Current Core: [1.6.1 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Auto-config, ownership and failure/logging Ponytail audit](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/docs/evidence/autoconfig-hardening-20261224.md)
 
 - [Dev.8 native DSH compound inspection](https://github.com/VerbalChainsaw/Lodecut/blob/v1.6.1/docs/evidence/dev8-dsh-compound.md)
+
+- [Current completion plan](COMPLETION-20261227.md) — universal CLI, native host boundaries, installation and delivery.

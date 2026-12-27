@@ -1,3 +1,6 @@
+# Current completion cycle
+
+See [Lodecut completion plan (2026-12-27)](docs/COMPLETION-20261227.md) for the current Director-authorized 1.6.2 successor, host matrix, release and installation work. Older phases below are retained as historical provenance.
 # v1.2.0 scope
 
 1. Preserve the Core candidate handoff and all legacy managed data.
@@ -27,3 +30,4 @@ MIT license for original Core; Windows and native Linux x64 packages, independen
 ## Lodecut 1.6.0
 
 Preserve public main and all releases. Build native platform distributions, safe setup, host parity with supported hook contracts, diagnostics/recall-inclusive savings, ranked project lookup, exact old replay provenance and candidate corpus measurement. The Director authorized publication contingent on the independent DeepSeek Full review of the exact implementation. Preserve that review and release checksums; report native, emulated and build-only coverage separately.
+
