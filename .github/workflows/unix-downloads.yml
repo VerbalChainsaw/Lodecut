@@ -8,6 +8,11 @@ on:
       version:
         description: Published version, or exact dev version to build from selected ref
         default: 1.6.1
+      target:
+        description: Qualify all hosts, only Unix, or only Windows ARM standalone
+        type: choice
+        options: [all, unix, windows-arm]
+        default: all
   push:
     branches: [check/unix-downloads]
 permissions:
@@ -16,6 +21,7 @@ env:
   VERSION: ${{ inputs.version || '1.6.1' }}
 jobs:
   check:
+    if: ${{ inputs.target != 'windows-arm' }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -81,7 +87,7 @@ jobs:
           python3 tests/standalone-targets.py extracted/lodecut
   windows-arm-standalone:
     name: Windows ARM native standalone (not managed installer)
-    if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') && inputs.target != 'unix' }}
     runs-on: windows-11-arm
     timeout-minutes: 15
     steps:
@@ -124,9 +130,9 @@ jobs:
             $base = 'https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/'
             curl.exe -fsSL -o "$dir/$rg" "$base$rg"
             if ($LASTEXITCODE) { throw 'ripgrep download failed' }
-            curl.exe -fsSL -o "$dir/$rg.sha256" "$base$rg.sha256"
-            if ($LASTEXITCODE) { throw 'ripgrep checksum download failed' }
-            $expected = ((Get-Content "$dir/$rg.sha256" -Raw).Trim() -split '\s+')[0]
+            # Pinned digest agrees with GitHub's asset metadata and the upstream
+            # Windows CertUtil-formatted checksum file (not a GNU sidecar).
+            $expected = '3302ede09745d33ca2b287bf3c6434c54cb35c3b408a7d3a265939961add5a1a'
             if ((Get-FileHash "$dir/$rg").Hash -ne $expected) { throw 'ripgrep hash mismatch' }
             Expand-Archive "$dir/$rg" -DestinationPath $dir
             $rgExe = Get-ChildItem $dir -Filter rg.exe -Recurse | Select-Object -First 1
