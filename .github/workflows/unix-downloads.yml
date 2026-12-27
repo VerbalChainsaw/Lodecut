@@ -1,12 +1,12 @@
-# Checks the published Linux and macOS downloads on GitHub's standard hosted
-# machines, which are free for a public repository. It runs when someone starts
-# it by hand, or pushes to the branch check/unix-downloads. Nothing else starts it.
+# The normal path checks published downloads. A manually selected dev version
+# instead builds the exact selected ref on free standard hosted machines.
+# No release, tag, artifact upload, paid runner or provider call occurs here.
 name: Check the Linux and macOS downloads
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Published version
+        description: Published version, or exact dev version to build from selected ref
         default: 1.6.1
   push:
     branches: [check/unix-downloads]
@@ -21,23 +21,120 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Mac ARM, runner: macos-15, asset: macos-arm64, machine: arm64 }
-          - { name: Mac Intel, runner: macos-15-intel, asset: macos-x64, machine: x86_64 }
-          - { name: Linux ARM, runner: ubuntu-24.04-arm, asset: linux-arm64, machine: aarch64 }
+          - { name: Mac ARM, runner: macos-15, asset: macos-arm64, machine: arm64, goos: darwin, goarch: arm64, platform: macos, arch: arm64 }
+          - { name: Mac Intel, runner: macos-15-intel, asset: macos-x64, machine: x86_64, goos: darwin, goarch: amd64, platform: macos, arch: x64 }
+          - { name: Linux ARM, runner: ubuntu-24.04-arm, asset: linux-arm64, machine: aarch64, goos: linux, goarch: arm64, platform: linux, arch: arm64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Download from the public release pages
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Native host and prior public release
         run: |
           test "$(uname -m)" = "${{ matrix.machine }}"
           node --version; npm --version; python3 --version
           mkdir new old
+          curl -fsSL --retry 3 -o old/previous.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.6.0/Lodecut-v1.6.0-core-${{ matrix.asset }}.tar.gz"
+          tar -xzf old/previous.tar.gz -C old lodecut
+      - name: Download from the public release pages
+        if: ${{ !contains(inputs.version, '-dev.') }}
+        run: |
           get() { curl -fsSL --retry 3 -o "$1/$2" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$3/$2"; }
           get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION"
           get new "Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz.sha256" "$VERSION"
-          get old "Lodecut-v1.6.0-core-${{ matrix.asset }}.tar.gz" 1.6.0
-          tar -xzf old/*.tar.gz -C old lodecut
           cd new && shasum -a 256 -c ./*.sha256
-      - name: Check
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: ${{ contains(inputs.version, '-dev.') }}
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build and package the exact candidate, not a published download
+        if: ${{ contains(inputs.version, '-dev.') }}
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(go env GOOS)" = "${{ matrix.goos }}"
+          test "$(go env GOHOSTARCH)" = "${{ matrix.goarch }}"
+          test "$(go env GOARCH)" = "${{ matrix.goarch }}"
+          go version
+          go build -trimpath -buildvcs=false -ldflags="-s -w" -o new/lodecut ./src
+          file new/lodecut
+          test "$(new/lodecut version)" = "Lodecut $VERSION"
+          sha="$(shasum -a 256 new/lodecut | awk '{print $1}')"
+          printf 'Candidate executable SHA-256: %s\n' "$sha"
+          python3 scripts/package-linux.py new/lodecut "$sha" --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" --output new
+          cd new && shasum -a 256 -c ./*.sha256
+      - name: Check archive and managed lifecycle
         run: python3 tests/unix-package-check.py "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" "$VERSION" --old old/lodecut
+      - name: Frozen search, pages and exact retrieval on extracted candidate
+        if: ${{ contains(inputs.version, '-dev.') }}
+        run: |
+          if ! command -v rg >/dev/null; then
+            if [ "$(uname -s)" = Darwin ]; then brew install ripgrep; else sudo apt-get update && sudo apt-get install -y ripgrep; fi
+          fi
+          mkdir -p extracted
+          tar -xzf "new/Lodecut-v$VERSION-core-${{ matrix.asset }}.tar.gz" -C extracted
+          cmp new/lodecut extracted/lodecut
+          python3 tests/standalone-targets.py extracted/lodecut
+  windows-arm-standalone:
+    name: Windows ARM native standalone (not managed installer)
+    if: ${{ github.event_name == 'workflow_dispatch' && contains(inputs.version, '-dev.') }}
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          architecture: arm64
+          cache: false
+      - name: Verify native target, build and inspect PE architecture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong source' }
+          $os = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+          $process = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture
+          Write-Host "OS: $os; shell: $process"
+          if ($os -ne 'Arm64' -or (go env GOOS) -ne 'windows' -or (go env GOHOSTARCH) -ne 'arm64' -or (go env GOARCH) -ne 'arm64') { throw 'Not native Windows ARM64 Go target' }
+          go version
+          $env:CGO_ENABLED = '0'
+          go build -trimpath -buildvcs=false -ldflags="-s -w" -o lodecut-arm64.exe ./src
+          if ($LASTEXITCODE) { throw 'Candidate build failed' }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path 'lodecut-arm64.exe'))
+          $pe = [BitConverter]::ToInt32($bytes, 60)
+          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 0xaa64) { throw 'Candidate PE machine is not ARM64' }
+          Write-Host 'PE machine 0xaa64 (ARM64)'
+          Get-FileHash lodecut-arm64.exe -Algorithm SHA256
+          if ((& ./lodecut-arm64.exe version) -cne "Lodecut $env:VERSION") { throw 'Wrong version' }
+      - name: Native standalone exact retention and changed presentation paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!(Get-Command rg -ErrorAction SilentlyContinue)) {
+            $rg = 'ripgrep-16.0.0-aarch64-pc-windows-msvc.zip'
+            $dir = Join-Path $env:RUNNER_TEMP 'rg-arm'
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            $base = 'https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/'
+            curl.exe -fsSL -o "$dir/$rg" "$base$rg"
+            if ($LASTEXITCODE) { throw 'ripgrep download failed' }
+            curl.exe -fsSL -o "$dir/$rg.sha256" "$base$rg.sha256"
+            if ($LASTEXITCODE) { throw 'ripgrep checksum download failed' }
+            $expected = ((Get-Content "$dir/$rg.sha256" -Raw).Trim() -split '\s+')[0]
+            if ((Get-FileHash "$dir/$rg").Hash -ne $expected) { throw 'ripgrep hash mismatch' }
+            Expand-Archive "$dir/$rg" -DestinationPath $dir
+            $rgExe = Get-ChildItem $dir -Filter rg.exe -Recurse | Select-Object -First 1
+            if (!$rgExe) { throw 'No ripgrep executable' }
+            $env:PATH = "$($rgExe.DirectoryName);$env:PATH"
+          }
+          rg --version
+          python tests/dev3-scenarios.py lodecut-arm64.exe
+          if ($LASTEXITCODE) { throw 'Native scenarios failed' }
+          python tests/standalone-targets.py lodecut-arm64.exe
+          if ($LASTEXITCODE) { throw 'Frozen native targets failed' }
