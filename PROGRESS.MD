@@ -86,3 +86,7 @@ Stable [v1.6.2](https://github.com/VerbalChainsaw/Lodecut/releases/tag/v1.6.2) e
 ## 1.6.3-dev.4 native platform qualification
 
 See [the exact native candidate receipts](docs/evidence/native-candidate-platforms-dev4.md): Linux ARM64 and both Mac architectures verified, Windows ARM64 standalone and managed Core verified; local x64 architecture checks and Full installer regression passed. Stable publication remains separate.
+
+## Dev.4 repeated native accuracy and cost qualification
+
+[Exact repeated workload and matched native evidence](docs/evidence/native-paired-deepseek-20261227.md). Four controlled pairs: 9.03% cumulative native input savings, 267/268 compact vs 266/268 raw scoring; all held-out facts and absent controls correct. Autonomous compact two passes; three raw starts returned no tool calls, so independent autonomous A/B remains unproved. No production release or live profile change.

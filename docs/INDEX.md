@@ -76,3 +76,5 @@ Current Core: [1.6.2 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Actual file-first image transport proof](evidence/file-first-vision-host.md).
 
 - [Dev.4 native candidate platforms and Windows ARM64 Core](evidence/native-candidate-platforms-dev4.md).
+
+- [Repeated native DeepSeek accuracy/usage and independent Lodestar holdout](evidence/native-paired-deepseek-20261227.md).

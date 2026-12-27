@@ -87,3 +87,7 @@ Actual attached-computer image boundary [file-first receipt](evidence/file-first
 ## Dev.4 native candidate continuation
 
 [Native platform receipts](evidence/native-candidate-platforms-dev4.md) resolve the prior ARM/Mac execution gaps, including Windows ARM Core packaging/managed Codex route. Do not claim Full ARM support or native authenticated model activation. Reuse exact binary evidence and rebuild archive hashes for normal release promotion; no paid CI.
+
+## Dev.4 repeated native workload follow-through
+
+[Read the native test evidence](evidence/native-paired-deepseek-20261227.md) before more paid trials. The tool-heavy Full profile registered 222 tools even on fresh sessions; separate codec exactness, controlled model accuracy and autonomous tool admission. Prior measured moderate input lift and varied price estimates do not prove universal billing savings. Raw autonomous tool-admission failure remains a separate issue.
