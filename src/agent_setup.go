@@ -362,10 +362,7 @@ func (agent *agentTarget) edit(before []byte, path, exe string, install bool) ([
 		}
 		return ours, nil
 	}
-	raw := bytes.TrimSpace(bytes.TrimPrefix(before, []byte{0xef, 0xbb, 0xbf}))
-	if len(raw) == 0 {
-		raw = []byte("{}")
-	}
+	raw := emptySettingsObject(before)
 	settings, err := readMembers(raw)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w. A file with comments cannot be edited safely", path, err)

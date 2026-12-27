@@ -39,7 +39,10 @@ func doctorTargets() []doctorTarget {
 	return targets
 }
 
-func isDoctorJSONObject(data []byte) bool {
+func isDoctorJSONObject(name string, data []byte) bool {
+	if name != "codex" {
+		data = emptySettingsObject(data)
+	}
 	_, err := readMembers(bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf}))
 	return err == nil
 }
@@ -163,8 +166,15 @@ func doctorConfiguration(t doctorTarget, data []byte) bool {
 // Read-only and intentionally does not echo paths, settings, credentials,
 // hook commands, recall entries or observed output.
 func runDoctor(args []string, out, errOut io.Writer) int {
-	if len(args) != 0 {
-		fmt.Fprintln(errOut, "usage: lodecut doctor")
+	selected := ""
+	if len(args) == 2 && args[0] == "--host" {
+		selected = args[1]
+		if selected != "codex" && selected != "claude" && agentTargets[selected] == nil {
+			fmt.Fprintln(errOut, "No automatically configured host with that name. See setup hosts for native and standalone routes.")
+			return 2
+		}
+	} else if len(args) != 0 {
+		fmt.Fprintln(errOut, "usage: lodecut doctor [--host HOST]")
 		return 2
 	}
 	fmt.Fprintf(out, "Lodecut doctor: %s/%s; local only, no agent calls\n", runtime.GOOS, runtime.GOARCH)
@@ -195,12 +205,27 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 		if hosts, err := setupHosts(home); err == nil {
 			fmt.Fprintln(out, "Host discovery (local; no launch or model calls):")
 			for _, h := range hosts {
-				fmt.Fprintf(out, "%s: %s\n", h.name, setupHostDescription(h))
+				if selected == "" || h.name == selected {
+					fmt.Fprintf(out, "%s: %s\n", h.name, setupHostDescription(h))
+				}
 			}
-			reportUnsupportedHosts(home, out)
+			if selected == "" {
+				reportUnsupportedHosts(home, out)
+			}
+		} else {
+			fmt.Fprintln(out, "Host discovery unavailable; verify the native profile location.")
+			issues++
 		}
+	} else {
+		fmt.Fprintln(out, "User profile unavailable; cannot verify native setup.")
+		issues++
 	}
+	foundSelected := false
 	for _, t := range doctorTargets() {
+		if selected != "" && selected != t.name {
+			continue
+		}
+		foundSelected = true
 		fmt.Fprintf(out, "%s: ", t.name)
 		expected, registered := doctorReceipt(t)
 		p, err := os.Stat(t.profile)
@@ -211,6 +236,9 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 				continue
 			}
 			fmt.Fprintln(out, "profile absent (not installed or not initialized); open the app once before setup.")
+			if selected != "" {
+				issues++
+			}
 			continue
 		}
 		if err != nil || !p.IsDir() || validateNativeStatePath(t.profile) != nil || checkConfigDirs(t.profile, filepath.Dir(t.config)) != nil {
@@ -226,6 +254,9 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 				continue
 			}
 			fmt.Fprintln(out, "no Lodecut configuration; run lodecut setup to preview, then setup install.")
+			if selected != "" {
+				issues++
+			}
 			continue
 		}
 		if err != nil || !before.Mode().IsRegular() || before.Size() > 4*1024*1024 {
@@ -253,7 +284,7 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 			issues++
 			continue
 		}
-		if strings.EqualFold(filepath.Ext(t.config), ".json") && !isDoctorJSONObject(data) {
+		if strings.EqualFold(filepath.Ext(t.config), ".json") && !isDoctorJSONObject(t.name, data) {
 			fmt.Fprintln(out, "configuration is not valid JSON. Restore/fix it before setup; no changes made.")
 			issues++
 			continue
@@ -265,6 +296,9 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 				continue
 			}
 			fmt.Fprintln(out, "no Lodecut marker detected. Run lodecut setup to preview, then setup install.")
+			if selected != "" {
+				issues++
+			}
 			continue
 		}
 		info, err := os.Lstat(t.binary)
@@ -284,6 +318,18 @@ func runDoctor(args []string, out, errOut io.Writer) int {
 			continue
 		}
 		fmt.Fprintln(out, "Lodecut marker and native executable match the installation receipt; check app hook enable/trust status and open a fresh session. Marker is not proof of active native hooks.")
+	}
+	if selected != "" {
+		if !foundSelected {
+			fmt.Fprintln(out, "Selected profile could not be resolved; no files changed.")
+			return 1
+		}
+		if issues > 0 {
+			fmt.Fprintf(out, "%s: %d local configuration/state item(s) need attention. No files changed.\n", selected, issues)
+			return 1
+		}
+		fmt.Fprintf(out, "%s: local configuration and runtime receipt verified. Host trust/loading not verified. Run doctor without --host for historical receipt coverage.\n", selected)
+		return 0
 	}
 	_, coverage := collectSavings()
 	fmt.Fprintf(out, "Receipt files readable: %d; rejected rows or inaccessible files: %d; near daily cap: %d. Run lodecut savings for accounting.\n", coverage.files, coverage.rejected, coverage.clipped)

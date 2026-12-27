@@ -1,0 +1,42 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+)
+
+// Standalone is the portable route even when a host has no safe result
+// replacement API. Preserve argument boundaries, input, stderr and the
+// original exit. Raw mode directly inherits all terminal descriptors.
+func runStandalone(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	raw := false
+	if len(args) > 0 && args[0] == "--raw" {
+		raw = true
+		args = args[1:]
+	}
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "usage: lodecut run [--raw] [--] EXECUTABLE [ARGS...]")
+		return 2
+	}
+	command := typedCommand(args)
+	if raw || os.Getenv("LODECUT_DISABLE") == "1" || recallDisabled() ||
+		hasSecret([]byte(command)) || hookObservationFamily(command) == "private" || ownCommand.MatchString(command) {
+		c := exec.Command(args[0], args[1:]...)
+		c.Stdin, c.Stdout, c.Stderr = stdin, stdout, stderr
+		if err := c.Run(); err != nil {
+			if child, ok := err.(*exec.ExitError); ok {
+				return child.ExitCode()
+			}
+			fmt.Fprintln(stderr, err)
+			return 127
+		}
+		return 0
+	}
+	producing = labelFor("", "Standalone", "", command)
+	return runTerminalStreams("Run", args, stdin, stdout, stderr)
+}

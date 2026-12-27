@@ -19,7 +19,9 @@ The grammar also recognizes selected pnpm, yarn, bun, unittest, dotnet, Maven, G
 ## Native commands
 
 - filter for explicitly captured terminal text; filter --automatic includes large-output recovery assistance and is the automatic wrapper entry point.
-- run EXE ARG for a noninteractive native executable with separate arguments.
+- `run [--raw] [--] EXE ARG...` for an explicit native executable from any shell-capable client, including Hermes and other manual-only routes. Preserves stdin, distinct stdout/stderr, argument boundaries and producer exit; only complete profitable human stdout is folded, with exact retained recall. Structured/binary/private/failed/partial results stay raw. `--raw` inherits terminal streams directly, with no saved copy or savings credit. Use it for machine consumers, interactive programs and sensitive commands.
+- `setup hosts --json` lists native CLI/profile discovery, capability mode and preview action, without exposing config paths or credentials.
+- `doctor --host HOST` checks the selected local integration and returns failure if its configuration or executable receipt is absent or inconsistent; full `doctor` separately reports historical receipt coverage. Neither command establishes actual host loading.
 - filter --table shows an explicitly requested ordered JSON array or NDJSON table with preserved field values and types.
 - filter --outline gives an explicitly requested supported structured summary with exact row retrieval by --path, --test, --severity and --line.
 - recall HASH --grep REGEX --context N (0–20), --from N --lines N or --full. Context is for native gzip entries. Legacy SQLite entries use the original RTK driver.

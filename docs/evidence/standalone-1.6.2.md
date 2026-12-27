@@ -1,0 +1,23 @@
+# 1.6.2 standalone and setup proof
+
+Baseline public main 305dafa7, release 1.6.1. The standalone route is explicit and portable, not a replacement for native hook permission/trust. No model or paid CI calls. Actual Windows amd64 and WSL Linux amd64, real processes with disposable profiles:
+
+| Check | Original or changed result |
+|---|---|
+| Baseline generic run | Producer exit 7, stdin empty instead of requested marker, stderr marker merged into stdout, stderr empty. |
+| 1.6.2 same command | Both systems returned the exact input marker in stdout, exact separate stderr marker, and exit 7. |
+| Complete repeated output (Windows) | 9,614 stdout bytes → 179; separate stderr 16 → 16; selected exact query 38 bytes. Signed ledger after selective recall 9,325 net bytes (+96.5% of observed bytes, including a separate small failure-control comparison). Full exact verification recall then made total net −347 B. Actual o200k_base stdout tokens 2,003 → 68; selective output 8 tokens, full 2,003; call overhead separately charged as bytes, not billing. |
+| Complete repeated output (native WSL) | 9,213 stdout bytes → 158; separate stderr 15 → 15; selective exact query 36 bytes. Signed ledger 8,951 net bytes (+96.7% measured including the small failure control), full exact verification recall then −316 B. |
+| Raw and failure controls | On both systems exact raw mode, complete exit-9 output, JSON document and binary bytes; no changed output in these controls. |
+| Detached child | Real parent exit 7, both inherited output streams held by descendant. Wrapper returned before descendant's marker (2.094 s Windows, 2.031 s WSL); no late stdout, stderr warning, descendant subsequently finished and wrote marker. Only owned finite drains used; no user process killed. |
+| Doctor mismatch before fix | BOM/whitespace-only Claude settings: setup preview exit 0, doctor exit 1 and claimed invalid JSON. |
+| Corrected setup | Same blank input preview left bytes intact, global doctor no longer claimed invalid JSON. Targeted doctor failed absent configuration, actual native install passed, reinstall byte-identical, remove restored absence, malformed JSON refused without mutation. Both platforms. |
+| Host discovery | JSON schema 1, ten explicit host rows, no private path, correctly differentiated automatic adapter, Gemini observe-only, DSH opt-in, Hermes standalone only. Discovery itself is not loaded-host evidence. |
+
+Windows: go vet and 24 targeted existing Go checks all passed, including process and setup boundaries; no skips. Extracted checksum-matched Core smoke executed actual PowerShell Codex hook, real Node success and exit-7 failure, exact recall, raw bypass, native Git and uninstall. Native Linux exact extracted archive: published 1.6.0 upgrade and removal, setup twice, native registered Codex and Claude routes, raw/failed and exact recall, selected doctor and standalone checks, metrics, linked profile, uninstall. 25 checks, 0 failed. Initial WSL checker inherited a foreign Windows CLI on PATH: installer correctly refused rather than mutating native profiles. Rerun isolated PATH to the already present native CLI directories, preserving the product rule, and passed.
+
+The repeated fixture intentionally stresses compressible output; it is not an organic whole-session estimate. The prior 1.6.1 376-run benchmark, native DSH and Pi final-recipient controls are unchanged implementation evidence, not proof that a newly published binary has executed in every provider. The current run path adds no background schedule or hidden model. Native macOS and Linux ARM download verification is separate from locally cross-built artifacts. No native automatic claim for Gemini/Hermes/Grok/Cursor/Kiro/ZCode beyond the documented capability matrix.
+
+Reproduce with `lodecut run -- python -c ...` against a producer which reads stdin, writes separate stderr and exits 7; compare stdout and stderr directly. For the compression control print 400 identical "repeated build message" lines and a final unique marker, retain the same raw output and recover its exact bytes from the printed ID. Charge the selective lookup and the separate full verification retrieval; full retrieval can cost more than raw. Use `setup hosts --json` and `doctor --host claude` in a disposable native home to verify the other boundary. The existing cross-platform package verifier exercises the changed standalone surface and selected-host discovery in its ordinary release path.
+Windows binary: 2DA2C0A4AEA848E9EE22D8B2C3BB9D0254CB139CC157673EBB796F2BABFA15AA
+Linux binary: 7CD434B3EB9155A00975BDF73F22D4904735D24DFAF694DBD9CF2E706BEA8D75

@@ -230,11 +230,19 @@ func editHooks(events []jsonMember, ours []hookGroup, isOurs func(json.RawMessag
 // Everything else stays, and settings with an unexpected structure are refused.
 // The caller names the rules to add or remove and gets those that changed: a
 // rule that the user had before must stay after an uninstall.
-func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([]byte, []string, error) {
+// Claude and JSON-based optional agents accept a blank settings file.
+// Doctor must use the same interpretation; malformed/duplicate JSON is
+// still rejected by readMembers. Codex hooks retain their own contract.
+func emptySettingsObject(raw []byte) []byte {
 	raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
 	if len(raw) == 0 {
-		raw = []byte("{}")
+		return []byte("{}")
 	}
+	return raw
+}
+
+func editClaudeSettings(raw []byte, exe string, rules []string, install bool) ([]byte, []string, error) {
+	raw = emptySettingsObject(raw)
 	settings, err := readMembers(raw)
 	if err != nil {
 		return nil, nil, fmt.Errorf("settings.json: %w", err)

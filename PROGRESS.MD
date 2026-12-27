@@ -59,3 +59,6 @@ Fixed deterministic native Unix snapshot lock contention and incomplete descenda
 - Claude: recoverable excerpts of long compound terminal results ([evidence](docs/evidence/claude-compound-results.md)), and exact recall that is never shortened again ([audit](docs/evidence/center-audit-20261224.md)).
 - Other hosts: guided discovery ([evidence](docs/evidence/host-autoconfig-20261224.md)), DeepSeek Harness by explicit opt-in ([evidence](docs/evidence/dsh-opt-in-20261224.md), [compound results](docs/evidence/dev8-dsh-compound.md)), and Pi accounting of the final result ([evidence](docs/evidence/pi-final-recipient-20261224.md)).
 - Windows installer rollback ([evidence](docs/evidence/installer-rollback-20261224.md)), process lifecycle and savings ([evidence](docs/evidence/cross-harness-lifecycle-20261224.md)), and an earlier full regression run on dev.3 ([evidence](docs/evidence/dev3-full-regression.md)).
+## 1.6.2 completion cycle
+
+See [current plan](docs/COMPLETION-20261227.md) and [actual standalone and setup proof](docs/evidence/standalone-1.6.2.md). Fixed the generic runner's lost stdin/mixed output and bounded inherited pipe lifecycle; added schema-disclosed host discovery and independent targeted doctor, corrected setup/doctor blank-settings interpretation. Current exact build proof is separate from the immutable previous 1.6.1 release.

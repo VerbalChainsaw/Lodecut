@@ -245,11 +245,54 @@ func reportUnsupportedHosts(user string, out io.Writer) {
 		fmt.Fprintln(out)
 	}
 }
-func setupHostDescription(h setupHost) string {
+func setupHostMode(h setupHost) string {
 	if h.name == "gemini" {
+		return "observe-only"
+	}
+	return "automatic-adapter"
+}
+
+func setupHostDescription(h setupHost) string {
+	if setupHostMode(h) == "observe-only" {
 		return h.discovery() + "; observe-only (native deny changes successful result to failure)"
 	}
 	return h.discovery() + "; automatic adapter available; verify host hook loading separately"
+}
+
+// Detection is deliberately not a health or activation claim. The same native
+// discovery used by setup and doctor drives the machine-readable client list.
+// No paths, config bodies, credentials or output records leave this boundary.
+func reportSetupHostsJSON(user string, hosts []setupHost, out io.Writer) error {
+	type hostRecord struct {
+		Name        string `json:"name"`
+		Profile     bool   `json:"profile_present"`
+		NativeCLI   bool   `json:"native_cli_on_path"`
+		ForeignCLI  bool   `json:"foreign_cli_on_path"`
+		Mode        string `json:"mode"`
+		Description string `json:"description"`
+		Setup       string `json:"setup,omitempty"`
+	}
+	rows := make([]hostRecord, 0, len(hosts)+2)
+	for _, h := range hosts {
+		rows = append(rows, hostRecord{h.name, h.profile, h.nativeCLI, h.foreignCLI, setupHostMode(h), setupHostDescription(h), "lodecut setup plan install " + h.name})
+	}
+	for _, h := range unsupportedHosts(user) {
+		info, err := os.Stat(h.home)
+		native, foreign := detectNativeCLI(h.command)
+		mode, setup := "standalone-only", ""
+		if h.name == "deepseek" {
+			mode, setup = "explicit-opt-in", "lodecut setup dsh prepare OUTPUT_DIRECTORY"
+		}
+		rows = append(rows, hostRecord{h.name, err == nil && info.IsDir(), native, foreign, mode, h.detail, setup})
+	}
+	return json.NewEncoder(out).Encode(struct {
+		Schema   int          `json:"schema_version"`
+		OS       string       `json:"os"`
+		Arch     string       `json:"arch"`
+		Proof    string       `json:"proof"`
+		Fallback string       `json:"standalone_fallback"`
+		Hosts    []hostRecord `json:"hosts"`
+	}{1, runtime.GOOS, runtime.GOARCH, "discovery-only; not loaded or live", "lodecut run [--raw] [--] EXECUTABLE [ARGS...]", rows})
 }
 
 // User executes this command from an extracted Core package on Windows.
@@ -316,7 +359,7 @@ func configureHost(h setupHost, user string, install, preview bool) (string, err
 
 func setupCommand(args []string, out, errOut io.Writer) int {
 	install, plan := true, true
-	hostList := false
+	hostList, hostJSON := false, false
 	if len(args) > 0 {
 		switch args[0] {
 		case "dsh":
@@ -326,8 +369,9 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 			}
 			return prepareDSH(args[2], out, errOut)
 		case "hosts":
-			if len(args) != 1 {
-				fmt.Fprintln(errOut, "usage: setup hosts")
+			hostJSON = len(args) == 2 && args[1] == "--json"
+			if len(args) != 1 && !hostJSON {
+				fmt.Fprintln(errOut, "usage: setup hosts [--json]")
 				return 2
 			}
 			hostList = true
@@ -365,11 +409,19 @@ func setupCommand(args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	if hostList {
+		if hostJSON {
+			if err := reportSetupHostsJSON(user, hosts, out); err != nil {
+				fmt.Fprintln(errOut, err)
+				return 1
+			}
+			return 0
+		}
 		for _, h := range hosts {
 			fmt.Fprintf(out, "%s: %s\n", h.name, setupHostDescription(h))
 		}
 		reportUnsupportedHosts(user, out)
 		fmt.Fprintln(out, "Preview configuration: setup [plan] install HOST; apply explicitly with setup install HOST. No settings changed.")
+		fmt.Fprintln(out, "Every shell-capable client: lodecut run [--raw] [--] EXECUTABLE [ARGS...] (explicit CLI, not automatic hook support).")
 		return 0
 	}
 	wanted := map[string]bool{}
