@@ -57,3 +57,7 @@ Prepared on top of public 1.6.0. [What changed, with evidence](../PROGRESS.MD#16
 ## 1.6.2 successor
 
 Director authorized plan, implementation, actual installation and GitHub delivery. Source baseline public main 305dafa7. [Completion plan](COMPLETION-20261227.md), [standalone/installation evidence](evidence/standalone-1.6.2.md), and [release notes](RELEASE-1.6.2.md). Resume at native host qualification and verified package delivery; never advertise automatic support based on discovery or a standalone CLI. Reuse 1.6.1 platform and final-recipient evidence only where material code is unchanged. Preserve existing profiles and unrelated hooks; no paid calls, no new daemon or duplicate writer.
+
+## 1.6.2 delivered
+
+[Exact delivery receipt](evidence/1.6.2-delivery.md). Resume optional native-host expansion only from this stable release and the actual host contract. User's current release and prior Full/RTK data remain recoverable; do not duplicate the completed installation or retest unchanged packages.
