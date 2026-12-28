@@ -14,9 +14,13 @@ func runStandalone(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	raw := false
 	presentation := ""
 	var focus *focusQuery
-	if len(args) > 0 && args[0] == "--focus" {
+	if len(args) > 0 && (args[0] == "--focus" || args[0] == "--pick") {
 		var err error
-		focus, args, err = parseFocus(args[1:])
+		if args[0] == "--pick" {
+			focus, args, err = parsePick(args[1:])
+		} else {
+			focus, args, err = parseFocus(args[1:])
+		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 2
@@ -39,8 +43,8 @@ func runStandalone(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 			args = args[1:]
 		}
 	}
-	if len(args) == 0 || args[0] == "--raw" || args[0] == "--focus" || args[0] == "--search" || args[0] == "--pages" || args[0] == "--pages-preview" {
-		fmt.Fprintln(stderr, "usage: lodecut run [--raw|--search|--pages|--pages-preview] [--] EXECUTABLE [ARGS...] or lodecut run --focus --find TEXT [--grep REGEX] [--context N] -- EXECUTABLE [ARGS...]")
+	if len(args) == 0 || args[0] == "--raw" || args[0] == "--focus" || args[0] == "--pick" || args[0] == "--search" || args[0] == "--pages" || args[0] == "--pages-preview" {
+		fmt.Fprintln(stderr, "usage: lodecut run [--raw|--search|--pages|--pages-preview] [--] EXECUTABLE [ARGS...] or lodecut run --focus --find TEXT [--grep REGEX] [--context N] -- EXECUTABLE [ARGS...] or lodecut run --pick TEXT [TEXT | --grep REGEX] [--context N] -- EXECUTABLE [ARGS...]")
 		return 2
 	}
 	command := typedCommand(args)

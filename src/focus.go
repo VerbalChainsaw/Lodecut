@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // Focus is explicit human inspection of completed stdout. Multiple selectors
@@ -15,6 +19,7 @@ type focusQuery struct {
 	selectors []func([]byte) bool
 	context   int
 	private   bool
+	compact   bool
 }
 
 func parseFocus(args []string) (*focusQuery, []string, error) {
@@ -61,6 +66,86 @@ func parseFocus(args []string) (*focusQuery, []string, error) {
 	return nil, nil, usage
 }
 
+// Pick keeps Focus's literal/regex semantics, while avoiding repeated flags
+// and verbose prose. The separator is mandatory; dash-prefixed literal values
+// must use --find so a typo never turns into an unintended producer argument.
+func parsePick(args []string) (*focusQuery, []string, error) {
+	usage := errors.New("usage: lodecut run --pick TEXT [TEXT | --find TEXT | --grep REGEX ...] [--context 0-20] -- EXECUTABLE [ARGS...]")
+	var normalized []string
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--":
+			q, producer, err := parseFocus(append(normalized, args[i:]...))
+			if err != nil {
+				if len(normalized) == 0 || i+1 == len(args) {
+					return nil, nil, usage
+				}
+				return nil, nil, err
+			}
+			q.compact = true
+			return q, producer, nil
+		case "--find", "--grep", "--context":
+			if i+1 >= len(args) {
+				return nil, nil, usage
+			}
+			normalized = append(normalized, args[i], args[i+1])
+			i++
+		default:
+			if strings.HasPrefix(args[i], "-") {
+				return nil, nil, usage
+			}
+			normalized = append(normalized, "--find", args[i])
+		}
+	}
+	return nil, nil, usage
+}
+
+// The order of hits is the requested selector order; intersecting selectors
+// each count the same matched line. matchCount is the distinct union.
+func (q *focusQuery) compactHeader(out *bytes.Buffer, matched, total, prior, omitted int, counts []int) {
+	fmt.Fprintf(out, "\n[Pick %d/%d matched; omitted=%d", matched, total, omitted)
+	if prior > 0 {
+		fmt.Fprintf(out, "; prior=%d", prior)
+	}
+	if q.context > 0 {
+		fmt.Fprintf(out, "; ctx=%d", q.context)
+	}
+	if len(counts) > 1 {
+		out.WriteString("; hits=")
+		for i, n := range counts {
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			fmt.Fprint(out, n)
+		}
+		out.WriteString(" (order, overlap)")
+	}
+	out.WriteString("]\n")
+}
+
+// Use a short invocation only if PATH resolves to this very executable.
+// A side-by-side build (or CLI drift) must keep the exact executable hint.
+// This is a point-in-time check; the caller must retain the same state scope.
+func pickRecoveryHint(id string) string {
+	self, err := os.Executable()
+	if err != nil {
+		return recoveryHint(id)
+	}
+	alias, err := exec.LookPath("lodecut")
+	if err != nil || !filepath.IsAbs(alias) {
+		return recoveryHint(id)
+	}
+	current, err := os.Stat(self)
+	if err != nil {
+		return recoveryHint(id)
+	}
+	target, err := os.Stat(alias)
+	if err != nil || !os.SameFile(current, target) {
+		return recoveryHint(id)
+	}
+	return "[full output: lodecut recall " + id + " --full]"
+}
+
 // Display all matching lines and their requested neighbors, once in original
 // order, if that is profitable. Never silently cap the match set: when the
 // result is too broad, unsafe, or not recoverable, show ordinary raw stdout.
@@ -105,20 +190,28 @@ func (q *focusQuery) view(raw []byte, previewed int) []byte {
 	id := nativeID(raw)
 	var out bytes.Buffer
 	out.Write(raw[:previewed])
-	fmt.Fprintf(&out, "\n[Focused stdout: %d matching lines of %d, context %d, %d prior lines already shown, %d selected lines below; %d unselected lines omitted. Complete original retained.]\n", matchCount, len(lines), q.context, prefixLines, trailing, omitted)
-	// Give each requested selector an exact result, including absent selectors.
-	// Ordinals avoid repeating user patterns and make overlap explicit.
-	if len(selectorCounts) > 1 {
-		out.WriteString("[Matches per selector (request order, overlaps counted):")
-		for i, n := range selectorCounts {
-			fmt.Fprintf(&out, " %d=%d", i+1, n)
+	if q.compact {
+		q.compactHeader(&out, matchCount, len(lines), prefixLines, omitted, selectorCounts)
+	} else {
+		fmt.Fprintf(&out, "\n[Focused stdout: %d matching lines of %d, context %d, %d prior lines already shown, %d selected lines below; %d unselected lines omitted. Complete original retained.]\n", matchCount, len(lines), q.context, prefixLines, trailing, omitted)
+		// Give each requested selector an exact result, including absent selectors.
+		// Ordinals avoid repeating user patterns and make overlap explicit.
+		if len(selectorCounts) > 1 {
+			out.WriteString("[Matches per selector (request order, overlaps counted):")
+			for i, n := range selectorCounts {
+				fmt.Fprintf(&out, " %d=%d", i+1, n)
+			}
+			out.WriteString("]\n")
 		}
-		out.WriteString("]\n")
+		if matchCount == 0 {
+			out.WriteString("[No lines matched any requested selector.]\n")
+		}
 	}
-	if matchCount == 0 {
-		out.WriteString("[No lines matched any requested selector.]\n")
+	if q.compact {
+		out.WriteString(pickRecoveryHint(id) + "\n")
+	} else {
+		out.WriteString(recoveryHint(id) + "\n")
 	}
-	out.WriteString(recoveryHint(id) + "\n")
 	for i, show := range selected {
 		if !show || i < prefixLines {
 			continue
