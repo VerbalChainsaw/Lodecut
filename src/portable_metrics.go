@@ -344,21 +344,21 @@ func recordOpportunity(t *metricTotals, reason string, raw, view int64, complete
 		"producer_failed", "host_failure", "incomplete", "rewritten", "conflicting_receipts", "unmatched_native", "orphan_outcome", "shortened",
 		"compound_recovery", "compound_machine", "compound_source", "compound_already_viewed", "compound_small", "compound_ineligible",
 		"compound_over_limit", "compound_recovery_unavailable", "compound_nontext", "compound_protection_guard",
-		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit", "explicit_pages", "explicit_pages_preview", "explicit_search":
+		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit", "explicit_pages", "explicit_pages_preview", "explicit_catalog", "explicit_search":
 	default:
 		reason = "other"
 	}
 	if complete {
 		switch {
 		case view < raw:
-			if reason == "explicit_pages" || reason == "explicit_pages_preview" || reason == "explicit_search" {
+			if reason == "explicit_pages" || reason == "explicit_pages_preview" || reason == "explicit_catalog" || reason == "explicit_search" {
 				reason += "_reduced"
 			} else {
 				reason = "already_reduced"
 			}
 		case view > raw:
 			reason = "expanded_view"
-		case reason == "explicit_pages" || reason == "explicit_pages_preview" || reason == "explicit_search":
+		case reason == "explicit_pages" || reason == "explicit_pages_preview" || reason == "explicit_catalog" || reason == "explicit_search":
 			reason += "_raw"
 		case reason == "shortened" || reason == "rewritten":
 			reason = "unchanged"

@@ -324,6 +324,35 @@ func compactSelectiveTable(raw []byte, already int) []byte {
 	return best
 }
 
+// Catalog is an explicit human investigation view. Do not send a page of
+// unrelated records merely to reveal the schema. Preserve the original only
+// when its complete successful result is eligible and the manifest is cheaper.
+func compactCatalog(raw []byte, already int) []byte {
+	if already != 0 || len(raw) < 512 || !eligibleNative(raw) {
+		return raw
+	}
+	t := parseRows(raw)
+	if t == nil {
+		return raw
+	}
+	id := nativeID(raw)
+	keys, _ := json.Marshal(t.keys)
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "%s: %d records; fields %s\n", t.format, len(t.cells), keys)
+	b.WriteString("No rows sampled; --lookup get/count/related.\n")
+	b.WriteString(pickRecoveryHint(id))
+	b.WriteByte('\n')
+	base := min(estimatedTokens(raw), nativeTableCost(t))
+	cost := estimatedTokens(b.Bytes()) + pageInitialCost()
+	if b.Len() >= len(raw) || base-cost < 64 || cost*100 > base*80 {
+		return raw
+	}
+	if publishNative(raw, id) != nil {
+		return raw
+	}
+	return b.Bytes()
+}
+
 func tablePageRecall(raw []byte, id, path string, args []string) ([]byte, error) {
 	if len(args) != 4 {
 		return nil, fmt.Errorf("use recall HASH --table-page ROW or --table-dict-page ROW (1-based)")
@@ -455,15 +484,16 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 	}
 	var operations [][]json.RawMessage
 	if json.Unmarshal([]byte(args[3]), &operations) != nil || len(operations) == 0 {
-		return nil, fmt.Errorf("lookup requires an array of get/count operation tuples")
+		return nil, fmt.Errorf("lookup requires an array of get/count/related operation tuples")
 	}
 	type matchedRow struct {
 		Ordinal int                        `json:"ordinal"`
 		Values  map[string]json.RawMessage `json:"values"`
 	}
 	type answer struct {
-		Hits int           `json:"hits"`
-		Rows *[]matchedRow `json:"rows,omitempty"`
+		Hits     int           `json:"hits"`
+		Rows     *[]matchedRow `json:"rows,omitempty"`
+		SeedHits *int          `json:"seed_hits,omitempty"`
 	}
 	var out bytes.Buffer
 	out.WriteByte('[')
@@ -471,8 +501,8 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 		var kind string
 		var where [][]json.RawMessage
 		if len(op) < 2 || json.Unmarshal(op[0], &kind) != nil || json.Unmarshal(op[1], &where) != nil || len(where) == 0 ||
-			(kind == "get" && len(op) != 3) || (kind == "count" && len(op) != 2) || (kind != "get" && kind != "count") {
-			return nil, fmt.Errorf("invalid lookup operation; use [\"get\",[[\"key\",\"value\"]],[\"field\"]] or [\"count\",[[\"key\",\"value\"]]]")
+			(kind == "get" && len(op) != 3) || (kind == "count" && len(op) != 2) || (kind == "related" && len(op) != 4) || (kind != "get" && kind != "count" && kind != "related") {
+			return nil, fmt.Errorf("invalid lookup operation; use get, count or related tuples")
 		}
 		predicates := map[int]string{}
 		for _, pair := range where {
@@ -489,8 +519,22 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 			predicates[col] = value
 		}
 		var fields []string
-		if kind == "get" {
-			if json.Unmarshal(op[2], &fields) != nil || len(fields) == 0 {
+		joinCol := -1
+		projection := 2
+		if kind == "related" {
+			var join string
+			if len(op[2]) == 0 || op[2][0] != '"' || json.Unmarshal(op[2], &join) != nil {
+				return nil, fmt.Errorf("related requires a string join field")
+			}
+			var ok bool
+			joinCol, ok = t.index[join]
+			if !ok {
+				return nil, fmt.Errorf("unknown related join field")
+			}
+			projection = 3
+		}
+		if kind != "count" {
+			if json.Unmarshal(op[projection], &fields) != nil || len(fields) == 0 {
 				return nil, fmt.Errorf("get requires projected fields")
 			}
 			seen := map[string]bool{}
@@ -501,24 +545,52 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 				seen[field] = true
 			}
 		}
-		matched := []matchedRow{}
-		hits := 0
-		projectedBytes := 0
-		for rowIndex, cells := range t.cells {
-			ok := true
+		// String predicates deliberately never coerce missing, null or numeric values.
+		matches := func(cells []json.RawMessage) bool {
 			for col, expected := range predicates {
 				var value string
 				if col >= len(cells) || len(cells[col]) == 0 || cells[col][0] != '"' ||
 					json.Unmarshal(cells[col], &value) != nil || value != expected {
-					ok = false
-					break
+					return false
 				}
 			}
-			if !ok {
+			return true
+		}
+		var seedHits *int
+		if joinCol >= 0 {
+			// Same-snapshot semijoin: find seed rows and then all rows sharing
+			// their join values. Preserve original ordering and no duplicate
+			// rows even when multiple seed records share the same value.
+			joinKeys := map[string]bool{}
+			n := 0
+			for _, cells := range t.cells {
+				if !matches(cells) {
+					continue
+				}
+				var value string
+				if joinCol >= len(cells) || len(cells[joinCol]) == 0 || cells[joinCol][0] != '"' ||
+					json.Unmarshal(cells[joinCol], &value) != nil {
+					return nil, fmt.Errorf("related seed has missing or non-string join value")
+				}
+				joinKeys[value] = true
+				n++
+			}
+			seedHits = &n
+			matches = func(cells []json.RawMessage) bool {
+				var value string
+				return joinCol < len(cells) && len(cells[joinCol]) > 0 && cells[joinCol][0] == '"' &&
+					json.Unmarshal(cells[joinCol], &value) == nil && joinKeys[value]
+			}
+		}
+		matched := []matchedRow{}
+		hits := 0
+		projectedBytes := 0
+		for rowIndex, cells := range t.cells {
+			if !matches(cells) {
 				continue
 			}
 			hits++
-			if kind == "get" {
+			if kind != "count" {
 				row := matchedRow{Ordinal: rowIndex + 1, Values: map[string]json.RawMessage{}}
 				for _, field := range fields {
 					col := t.index[field]
@@ -534,8 +606,8 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 				matched = append(matched, row)
 			}
 		}
-		item := answer{Hits: hits}
-		if kind == "get" {
+		item := answer{Hits: hits, SeedHits: seedHits}
+		if kind != "count" {
 			item.Rows = &matched
 		}
 		encoded, err := json.Marshal(item)
