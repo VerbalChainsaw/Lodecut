@@ -1,0 +1,443 @@
+{
+  "platform": "win32",
+  "exe_sha256": "9d7f189792c39c496f8bdc17c1d0a9155fc1fc3f6958cb1e1f93e7996513c346",
+  "revision": "a970ee9ba3f624db666c9f96bc6e32cf5a2149a4",
+  "unit": "o200k_base proxy tokens including argv",
+  "status": "complete",
+  "cases": [
+    {
+      "kind": "oversize",
+      "rows": 24,
+      "seed": 11,
+      "sha256": "f97ab0867d672fbe23611e8be8191fccddf095af69ae85b1e4e649199fa66578",
+      "raw_bytes": 11220,
+      "raw_cost": 4652,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3135,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 4680,
+          "initial_bytes": 11220,
+          "elapsed_ms": 94.0,
+          "reduced": false,
+          "later_cost": 4680,
+          "full_cost": 4680,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 4679,
+          "initial_bytes": 11220,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 4679,
+          "full_cost": 4679,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 24,
+      "seed": 71,
+      "sha256": "fdb56736aa3e973180f8f1e815c04a3461f26504b17bf52a3f944cf0bbdbdf8b",
+      "raw_bytes": 11219,
+      "raw_cost": 4614,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3097,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 4642,
+          "initial_bytes": 11219,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 4642,
+          "full_cost": 4642,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 4641,
+          "initial_bytes": 11219,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 4641,
+          "full_cost": 4641,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 24,
+      "seed": 181,
+      "sha256": "290ffe170a6f2ab2f9f945b34186e58b1a5eebc719ec26b3c3910fd5bce9ab39",
+      "raw_bytes": 11220,
+      "raw_cost": 4636,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3119,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 4664,
+          "initial_bytes": 11220,
+          "elapsed_ms": 282.0,
+          "reduced": false,
+          "later_cost": 4664,
+          "full_cost": 4664,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 4663,
+          "initial_bytes": 11220,
+          "elapsed_ms": 281.0,
+          "reduced": false,
+          "later_cost": 4663,
+          "full_cost": 4663,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 96,
+      "seed": 11,
+      "sha256": "6140394bba43b9012b0f11831b14dcf7b4aa5c63a6025675e028ac37e8aac871",
+      "raw_bytes": 30633,
+      "raw_cost": 10169,
+      "raw_ms": 250.0,
+      "stock_two_known_queries_cost": 3132,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 10197,
+          "initial_bytes": 30633,
+          "elapsed_ms": 234.0,
+          "reduced": false,
+          "later_cost": 10197,
+          "full_cost": 10197,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 10196,
+          "initial_bytes": 30633,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 10196,
+          "full_cost": 10196,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 96,
+      "seed": 71,
+      "sha256": "ff53f9f826131447d7e55f2846e3aca1abe10f964a487623392156249771401e",
+      "raw_bytes": 30629,
+      "raw_cost": 10142,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3105,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 10170,
+          "initial_bytes": 30629,
+          "elapsed_ms": 93.0,
+          "reduced": false,
+          "later_cost": 10170,
+          "full_cost": 10170,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 10169,
+          "initial_bytes": 30629,
+          "elapsed_ms": 94.0,
+          "reduced": false,
+          "later_cost": 10169,
+          "full_cost": 10169,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 96,
+      "seed": 181,
+      "sha256": "53205feb6b309962b5aef4794cba1e25b3cd5e672d91299e023dc2819524c47d",
+      "raw_bytes": 30634,
+      "raw_cost": 10177,
+      "raw_ms": 79.0,
+      "stock_two_known_queries_cost": 3140,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 10205,
+          "initial_bytes": 30634,
+          "elapsed_ms": 94.0,
+          "reduced": false,
+          "later_cost": 10205,
+          "full_cost": 10205,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 10204,
+          "initial_bytes": 30634,
+          "elapsed_ms": 94.0,
+          "reduced": false,
+          "later_cost": 10204,
+          "full_cost": 10204,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 384,
+      "seed": 11,
+      "sha256": "0d7b83a7f672e0378d347ca594dbd340acddfd04fb67c626c74f361b4655cd19",
+      "raw_bytes": 108266,
+      "raw_cost": 32242,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3125,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 32270,
+          "initial_bytes": 108266,
+          "elapsed_ms": 110.0,
+          "reduced": false,
+          "later_cost": 32270,
+          "full_cost": 32270,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 32269,
+          "initial_bytes": 108266,
+          "elapsed_ms": 93.0,
+          "reduced": false,
+          "later_cost": 32269,
+          "full_cost": 32269,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 384,
+      "seed": 71,
+      "sha256": "76dfd1845587da389a9e0afc6f0c5357cda4ff988ff78ff65b2fa5a1baa287d7",
+      "raw_bytes": 108278,
+      "raw_cost": 32212,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3095,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 32240,
+          "initial_bytes": 108278,
+          "elapsed_ms": 110.0,
+          "reduced": false,
+          "later_cost": 32240,
+          "full_cost": 32240,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 32239,
+          "initial_bytes": 108278,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 32239,
+          "full_cost": 32239,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 384,
+      "seed": 181,
+      "sha256": "219c8e6556e57d53994ddbafa7eb3c542b35abe44827cc0deb8b53e85c259568",
+      "raw_bytes": 108277,
+      "raw_cost": 32257,
+      "raw_ms": 79.0,
+      "stock_two_known_queries_cost": 3140,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 32285,
+          "initial_bytes": 108277,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 32285,
+          "full_cost": 32285,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 32284,
+          "initial_bytes": 108277,
+          "elapsed_ms": 110.0,
+          "reduced": false,
+          "later_cost": 32284,
+          "full_cost": 32284,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 1024,
+      "seed": 11,
+      "sha256": "bbb1833b8d9be8af2716c8a5c51c0c78b39e001d1c747267961fd8e52835c7c6",
+      "raw_bytes": 280792,
+      "raw_cost": 81322,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3141,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 81350,
+          "initial_bytes": 280792,
+          "elapsed_ms": 125.0,
+          "reduced": false,
+          "later_cost": 81350,
+          "full_cost": 81350,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 81349,
+          "initial_bytes": 280792,
+          "elapsed_ms": 125.0,
+          "reduced": false,
+          "later_cost": 81349,
+          "full_cost": 81349,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 1024,
+      "seed": 71,
+      "sha256": "c609694f820e6ee0a5e163719a80ccce13ebaf54367df6f2e278d38f27a31e34",
+      "raw_bytes": 280813,
+      "raw_cost": 81324,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3143,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 81352,
+          "initial_bytes": 280813,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 81352,
+          "full_cost": 81352,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 81351,
+          "initial_bytes": 280813,
+          "elapsed_ms": 125.0,
+          "reduced": false,
+          "later_cost": 81351,
+          "full_cost": 81351,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    },
+    {
+      "kind": "oversize",
+      "rows": 1024,
+      "seed": 181,
+      "sha256": "59cfed33ed2d8fabab61958e48533104a1bc97824f7562063c326b8e8d58bcdd",
+      "raw_bytes": 280800,
+      "raw_cost": 81295,
+      "raw_ms": 94.0,
+      "stock_two_known_queries_cost": 3114,
+      "modes": [
+        {
+          "mode": "--pages-preview",
+          "initial_cost": 81323,
+          "initial_bytes": 280800,
+          "elapsed_ms": 110.0,
+          "reduced": false,
+          "later_cost": 81323,
+          "full_cost": 81323,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        },
+        {
+          "mode": "--pages",
+          "initial_cost": 81322,
+          "initial_bytes": 280800,
+          "elapsed_ms": 109.0,
+          "reduced": false,
+          "later_cost": 81322,
+          "full_cost": 81322,
+          "recovered": true,
+          "failure_and_raw_exact": true,
+          "machine_default_exact": true
+        }
+      ]
+    }
+  ],
+  "failures": [],
+  "planned": 12
+}

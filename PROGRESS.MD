@@ -111,3 +111,8 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## 1.6.3 public delivery
 
 [Actual release, install and public site receipt](docs/evidence/1.6.3-delivery.md). Public five archives and checksums matched, native Windows/WSL and exact Linux ARM/Mac binaries, local Windows/WSL CLI and managed profiles updated, DSH overlay updated and service ready. Model/provider activation remains distinct.
+
+## December 28 offline successor qualification
+
+[Native compression matrix and exact receipts](docs/evidence/overnight-20261228.md): e188a55 repairs oversized-middle selective preview admission; 84 cases per Windows/Linux, 120 exact mode invocations per host, 511 Go pass events across native lanes, no eligible failures. Actual Windows net selective evidence cost 385,378 -> 51,762 proxy tokens versus stable; direct two-query stock controls still win. Stable 1.6.3 unchanged. No provider calls. 
+
