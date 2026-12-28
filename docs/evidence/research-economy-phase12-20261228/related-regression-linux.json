@@ -1,0 +1,76 @@
+{
+  "unit": "UTF-8 bytes incl argv",
+  "sha256": "2ef2906aba991d8968deba0048b58331dc8f02166945eb8e45cd2b9526c05a4b",
+  "corpus_records": 696,
+  "cases": [
+    {
+      "path": "src/compact.go",
+      "seed_hits": 1,
+      "related_hits": 5,
+      "exact": true,
+      "catalog_lookup": 1175,
+      "page_lookup": 4549,
+      "page_legacy_two_round": 4702,
+      "stock_capture_lookup": 1077,
+      "catalog_query_cost": 911,
+      "legacy_query_cost": 1064,
+      "stock_query_cost": 905,
+      "catalog_query_rounds": 1,
+      "legacy_query_rounds": 2,
+      "stock_query_rounds": 1
+    },
+    {
+      "path": "tests/research-claude-result-boundary.py",
+      "seed_hits": 2,
+      "related_hits": 19,
+      "exact": true,
+      "catalog_lookup": 2835,
+      "page_lookup": 6209,
+      "page_legacy_two_round": 6503,
+      "stock_capture_lookup": 2737,
+      "catalog_query_cost": 2571,
+      "legacy_query_cost": 2865,
+      "stock_query_cost": 2565,
+      "catalog_query_rounds": 1,
+      "legacy_query_rounds": 2,
+      "stock_query_rounds": 1
+    },
+    {
+      "path": "absent/never-existed.go",
+      "seed_hits": 0,
+      "related_hits": 0,
+      "exact": true,
+      "catalog_lookup": 522,
+      "page_lookup": 3896,
+      "page_legacy_two_round": 3906,
+      "stock_capture_lookup": 424,
+      "catalog_query_cost": 258,
+      "legacy_query_cost": 268,
+      "stock_query_cost": 252,
+      "catalog_query_rounds": 1,
+      "legacy_query_rounds": 2,
+      "stock_query_rounds": 1
+    }
+  ],
+  "guards": [
+    "failed producer preserves exit 7 + both streams",
+    "invalid raw exact",
+    "binary raw exact",
+    "duplicate raw exact",
+    "secret raw exact",
+    "small raw exact",
+    "disabled raw exact",
+    "storage_unavailable raw exact",
+    "4 malformed or nonstring joins rejected without partial results"
+  ],
+  "capture": {
+    "catalog": 264,
+    "pages_preview": 3638,
+    "raw_stdout": 124747,
+    "stock_capture_manifest": 172,
+    "catalog_payload": 196,
+    "pages_payload": 3567,
+    "stock_payload": 78,
+    "producer_once_per_arm": true
+  }
+}

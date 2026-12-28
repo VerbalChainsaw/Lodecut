@@ -133,3 +133,7 @@ Read [actual native profile](evidence/research-economy-phase4-20261228.md), [typ
 ## Phases 7–9 research checkpoint
 
 [Evidence and reproducible scripts](evidence/research-economy-phase9-20261228.md). Source fe45228. Practical rule: direct query when known, explicit catalog for late unknown facts, typed exact get/count/related in one batch, no model re-derivation. Final three candidate and three stock real local Qwen planner calls all exact; candidate modestly more costly than strong stock, but huge improvement over prior page/two-round path. Holdout actual Go events established portability. Next typed aggregation and supported native admission; finite live Flash authorization still required. No stable promotion.
+
+## Phases 10–12 research checkpoint
+
+[Short/long native and actual model evidence](evidence/research-economy-phase12-20261228.md). Source 5f23e88; typed query/sum/group/reordered exact search. Do not wrap small/direct tasks. Long retained exact workflow near optimized stock. Generic model planning failed twice; no automatic router. Director's RTK Workbench 21% output reduction with 118 file/search skips is fresh supplied live evidence, not this candidate's native adoption. Next supported native DSH read/search boundary, exact skipped bytes and matched actual full session usage; Flash-only finite permission before provider trial. Keep active profiles unchanged.

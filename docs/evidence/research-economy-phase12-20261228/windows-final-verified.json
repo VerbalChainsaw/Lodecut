@@ -1,0 +1,155 @@
+{
+  "unit": "o200k_base proxy incl command argv and stdout/stderr",
+  "binary_sha256": "a916d35b2ea230b982af0ad622a28bd30c01f8f961c332086f1e90515cc9cdb9",
+  "corpus_sha256": "5d5e25f960e2c8fcae14e458f8c0c998858d0ecadb747e6035b4d553ad145d11",
+  "rows": 804,
+  "short": [
+    {
+      "rows": 4,
+      "applied": false,
+      "stock": 89,
+      "query": 229,
+      "legacy_catalog_recall": null,
+      "recommended": 89,
+      "direct_selected": true,
+      "exact": true,
+      "rounds": 1,
+      "raw": 167
+    },
+    {
+      "rows": 25,
+      "applied": true,
+      "stock": 90,
+      "query": 97,
+      "legacy_catalog_recall": 151,
+      "recommended": 90,
+      "direct_selected": true,
+      "exact": true,
+      "rounds": 1,
+      "raw": 1035
+    },
+    {
+      "rows": 80,
+      "applied": true,
+      "stock": 88,
+      "query": 96,
+      "legacy_catalog_recall": 151,
+      "recommended": 88,
+      "direct_selected": true,
+      "exact": true,
+      "rounds": 1,
+      "raw": 3417
+    },
+    {
+      "rows": 180,
+      "applied": true,
+      "stock": 126,
+      "query": 134,
+      "legacy_catalog_recall": 190,
+      "recommended": 126,
+      "direct_selected": true,
+      "exact": true,
+      "rounds": 1,
+      "raw": 7273
+    }
+  ],
+  "long": [
+    {
+      "turn": 1,
+      "candidate": 126,
+      "stock": 127,
+      "old": 30053,
+      "exact": true,
+      "candidate_calls": 1,
+      "stock_calls": 1,
+      "old_calls": 1
+    },
+    {
+      "turn": 2,
+      "candidate": 1362,
+      "stock": 1363,
+      "old": 3772,
+      "exact": true,
+      "candidate_calls": 1,
+      "stock_calls": 1,
+      "old_calls": 1
+    },
+    {
+      "turn": 3,
+      "candidate": 85,
+      "stock": 86,
+      "old": 108,
+      "exact": true,
+      "candidate_calls": 1,
+      "stock_calls": 1,
+      "old_calls": 1
+    },
+    {
+      "turn": 4,
+      "candidate": 521,
+      "stock": 521,
+      "old": 521,
+      "exact": true,
+      "candidate_calls": 1,
+      "stock_calls": 1,
+      "old_calls": 1
+    },
+    {
+      "turn": 5,
+      "candidate": 800,
+      "stock": 801,
+      "old": 12121,
+      "exact": true,
+      "candidate_calls": 1,
+      "stock_calls": 1,
+      "old_calls": 1
+    },
+    {
+      "turn": 6,
+      "candidate": 89,
+      "stock": 90,
+      "old": 81,
+      "exact": true,
+      "candidate_calls": 1,
+      "stock_calls": 1,
+      "old_calls": 1
+    }
+  ],
+  "guards": [
+    "integer arithmetic exact beyond 2^53, negative, zero/absent, stable groups",
+    "four invalid plans rejected before producer executes",
+    "untyped/unknown aggregation fails closed; explicit query raw with diagnostic",
+    "producer failure preserves stdout/stderr and exit 9",
+    "disabled and unavailable storage preserve raw, explicit diagnostic",
+    "whitespace accepted in explicit all-row predicate"
+  ],
+  "long_initial": {
+    "candidate": 101,
+    "stock": 76,
+    "old": 101
+  },
+  "raw_once": {
+    "visible": 30059,
+    "cumulative_replay": 210413,
+    "evidence_calls": 1,
+    "model_requests_assumed": 7,
+    "accuracy": "not measured"
+  },
+  "long_totals": {
+    "candidate": {
+      "visible": 3084,
+      "cumulative_replay": 11865,
+      "calls": 7
+    },
+    "stock": {
+      "visible": 3064,
+      "cumulative_replay": 11708,
+      "calls": 7
+    },
+    "old": {
+      "visible": 46757,
+      "cumulative_replay": 226203,
+      "calls": 7
+    }
+  }
+}

@@ -1,0 +1,744 @@
+{
+  "planner": "direct_tuple_examples",
+  "model": "qwen2.5:3b",
+  "manifest_sha256": "cd232a7a8d590449a99eb8fe29b614ef9bf3624d2d17faa496e1135ba4188be0",
+  "local_only": true,
+  "gpu_selection": "1",
+  "cases": [
+    {
+      "session": "short-2",
+      "turn": 1,
+      "arm": "candidate",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 221,
+      "eval_count": 12,
+      "elapsed_seconds": 10.39,
+      "plan": {
+        "ops": [
+          [
+            "group",
+            [],
+            "date"
+          ]
+        ]
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1
+    },
+    {
+      "session": "short-2",
+      "turn": 1,
+      "arm": "stock",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 221,
+      "eval_count": 12,
+      "elapsed_seconds": 0.235,
+      "plan": {
+        "ops": [
+          [
+            "group",
+            [],
+            "date"
+          ]
+        ]
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1
+    },
+    {
+      "session": "short-3",
+      "turn": 1,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 231,
+      "eval_count": 26,
+      "elapsed_seconds": 0.203,
+      "plan": {
+        "ops": [
+          [
+            "sum",
+            [
+              [
+                "field",
+                "added"
+              ]
+            ],
+            []
+          ],
+          [
+            "group",
+            [
+              [],
+              [
+                "field",
+                "date"
+              ]
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "short-3",
+      "turn": 1,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 231,
+      "eval_count": 26,
+      "elapsed_seconds": 0.172,
+      "plan": {
+        "ops": [
+          [
+            "sum",
+            [
+              [
+                "field",
+                "added"
+              ]
+            ],
+            []
+          ],
+          [
+            "group",
+            [
+              [],
+              [
+                "field",
+                "date"
+              ]
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 1,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 294,
+      "eval_count": 39,
+      "elapsed_seconds": 0.328,
+      "plan": {
+        "ops": [
+          [
+            "get",
+            "804",
+            [
+              "date",
+              "sum",
+              "deleted"
+            ],
+            [
+              "date",
+              "count"
+            ]
+          ],
+          [
+            "get",
+            "804",
+            [
+              "date"
+            ],
+            [
+              "date",
+              "distinct"
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 2,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 383,
+      "eval_count": 83,
+      "elapsed_seconds": 0.594,
+      "plan": {
+        "ops": [
+          [
+            "get",
+            "804",
+            [
+              "date",
+              "sum",
+              "deleted"
+            ],
+            [
+              "date",
+              "2026-12-28"
+            ]
+          ],
+          [
+            "get",
+            "804",
+            [
+              "date"
+            ],
+            [
+              "date",
+              "2026-12-28",
+              "distinct"
+            ]
+          ],
+          [
+            "group",
+            "804",
+            [
+              "date",
+              "2026-12-28"
+            ],
+            [
+              "path"
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 3,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 505,
+      "eval_count": 52,
+      "elapsed_seconds": 0.39,
+      "plan": {
+        "ops": [
+          [
+            "get",
+            "804",
+            [
+              "commit",
+              "sum",
+              "deleted"
+            ],
+            [
+              "commit",
+              "c5f198b743ac"
+            ]
+          ],
+          [
+            "get",
+            "804",
+            [
+              "commit"
+            ],
+            [
+              "commit",
+              "count",
+              "never-present"
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 4,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 606,
+      "eval_count": 69,
+      "elapsed_seconds": 0.516,
+      "plan": {
+        "ops": [
+          [
+            "related",
+            "804",
+            [
+              "commit",
+              "c5f198b743ac"
+            ],
+            [
+              "path",
+              "docs/evidence/research-economy-phase9-20261228.md"
+            ]
+          ],
+          [
+            "get",
+            "804",
+            [
+              "path",
+              "added",
+              "deleted"
+            ],
+            [
+              "path",
+              "commit"
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 5,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 727,
+      "eval_count": 83,
+      "elapsed_seconds": 0.609,
+      "plan": {
+        "ops": [
+          [
+            "get",
+            "804",
+            [
+              "date",
+              "sum",
+              "deleted"
+            ],
+            [
+              "date",
+              "2026-12-23"
+            ]
+          ],
+          [
+            "get",
+            "804",
+            [
+              "date"
+            ],
+            [
+              "date",
+              "2026-12-23",
+              "distinct"
+            ]
+          ],
+          [
+            "group",
+            "804",
+            [
+              "date",
+              "2026-12-23"
+            ],
+            [
+              "commit"
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 6,
+      "arm": "candidate",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 846,
+      "eval_count": 47,
+      "elapsed_seconds": 0.516,
+      "plan": {
+        "ops": [
+          [
+            "get",
+            "804",
+            [
+              "path",
+              "sum",
+              "deleted"
+            ],
+            [
+              "path",
+              "absent-file"
+            ]
+          ],
+          [
+            "get",
+            "804",
+            [
+              "path"
+            ],
+            [
+              "path",
+              "count",
+              "distinct",
+              "absent-file"
+            ]
+          ]
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 1,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 240,
+      "eval_count": 43,
+      "elapsed_seconds": 0.453,
+      "plan": {
+        "ops": [
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ]
+          },
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "deleted"
+            ]
+          },
+          {
+            "op": "group",
+            "path": [],
+            "field": [
+              "date"
+            ]
+          }
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 2,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 332,
+      "eval_count": 131,
+      "elapsed_seconds": 1.656,
+      "plan": {
+        "ops": [
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ]
+          },
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "deleted"
+            ]
+          },
+          {
+            "op": "group",
+            "path": [],
+            "field": [
+              "date"
+            ]
+          }
+        ],
+        "REQUESTS": [
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ],
+            "filter": {
+              "eq": [
+                "date",
+                "2026-12-28"
+              ]
+            }
+          },
+          "op",
+          "group",
+          "path:[],",
+          "field",
+          "date",
+          "filter",
+          "eq",
+          "2026-12-28",
+          "op",
+          "sum",
+          "path",
+          "records",
+          "field",
+          "deleted",
+          "filter",
+          "eq",
+          "2026-12-28"
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 3,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 501,
+      "eval_count": 117,
+      "elapsed_seconds": 0.953,
+      "plan": {
+        "ops": [
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ]
+          },
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "deleted"
+            ]
+          },
+          {
+            "op": "group",
+            "path": [],
+            "field": [
+              "date"
+            ]
+          },
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ],
+            "filter": {
+              "eq": [
+                "commit",
+                "c5f198b743ac"
+              ]
+            }
+          },
+          "op",
+          "group",
+          "path:[],",
+          "field",
+          "date",
+          "filter",
+          "eq",
+          "c5f198b743ac",
+          "op",
+          "count",
+          "path",
+          "records",
+          "filter",
+          "eq",
+          "never-present"
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 4,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 667,
+      "eval_count": 53,
+      "elapsed_seconds": 0.437,
+      "plan": {
+        "ops": [
+          {
+            "op": "related",
+            "path": [],
+            "fields": [
+              "path",
+              "added",
+              "deleted"
+            ],
+            "filter": {
+              "eq": [
+                "path",
+                "docs/evidence/research-economy-phase9-20261228.md"
+              ]
+            },
+            "seed_path": [
+              "commit"
+            ]
+          }
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 5,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 771,
+      "eval_count": 96,
+      "elapsed_seconds": 0.735,
+      "plan": {
+        "ops": [
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ]
+          },
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "deleted"
+            ]
+          },
+          {
+            "op": "group",
+            "path": [],
+            "field": [
+              "date"
+            ]
+          },
+          {
+            "op": "count",
+            "path": [
+              "records"
+            ],
+            "filter": {
+              "eq": [
+                "date",
+                "2026-12-23"
+              ]
+            }
+          },
+          "op",
+          "group",
+          "path:[],",
+          "field",
+          "date",
+          "filter",
+          "eq",
+          "2026-12-23"
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    },
+    {
+      "session": "long",
+      "turn": 6,
+      "arm": "stock",
+      "plan_exact": false,
+      "answer_exact": false,
+      "prompt_eval_count": 903,
+      "eval_count": 62,
+      "elapsed_seconds": 0.469,
+      "plan": {
+        "ops": [
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "added"
+            ]
+          },
+          {
+            "op": "sum",
+            "path": [
+              "records"
+            ],
+            "field": [
+              "deleted"
+            ]
+          },
+          {
+            "op": "group",
+            "path": [],
+            "field": [
+              "date"
+            ]
+          },
+          {
+            "op": "count",
+            "path": [
+              "records"
+            ],
+            "filter": {
+              "eq": [
+                "path",
+                "absent-file"
+              ]
+            }
+          }
+        ]
+      },
+      "tool_exit": null,
+      "error": null,
+      "actual_tool_calls": 0
+    }
+  ],
+  "cleanup": true,
+  "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+}

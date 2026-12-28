@@ -118,3 +118,7 @@ Research kickoff and first falsifiable experiments complete; production changes 
 ## Phases 7–9 completed
 
 [Capture once, relation batch, actual native local planner](../evidence/research-economy-phase9-20261228.md). Opt-in schema-only catalog, one exact semijoin query for late-discovered related records, actual local model as typed-query planner. Candidate 1,517 vs prior 5,515 Windows proxy; strongest stock 1,478. Native Windows/Linux exact plus real Go-event holdout, 3/3 local model planner/command results each arm. Model planner input 699 vs 540 stock. The throughline is exact projection with minimal evidence and bounded recovery, not blanket compression.
+
+## Phases 10–12 completed
+
+[Short and long session economy, actual Qwen failures and native RG repair](../evidence/research-economy-phase12-20261228.md). One-shot query, exact bounded sum/group and order-independent typed lookup; 804 real Git rows, 4 short + 6 long exact each native host. Candidate 3,084 proxy vs favorable raw-once 30,059, stock 3,064; cumulative evidence replay 11,865 vs 210,413. Actual 32 small-model trials failed general planning accuracy; no auto-router. Real RG 201 vs 5,748 raw, pre-existing stock helper 191. Next actual file/search boundary and targeted schema economy.

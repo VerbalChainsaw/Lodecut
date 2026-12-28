@@ -135,3 +135,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Phases 7–9: practical exact-query throughline
 
 [Matched native and actual local model evidence](docs/evidence/research-economy-phase9-20261228.md). fe45228 adds opt-in schema-only `--catalog` plus one-batch same-snapshot `related` lookup. 696 public Git records, three exact new task workflows per native host; real 44-event Go holdout exact on both. 1,517 vs 5,515 old Windows proxy, strongest stock 1,478. Actual local planner 3/3 each (699 vs stock 540 input tokens), no model fact restatement. 42 focused Go pass events, 12 real local model calls, zero paid. No stable/profile changes.
+
+## Phases 10–12: short and long session economy
+
+[Native proof, actual model failures and file/search repair](docs/evidence/research-economy-phase12-20261228.md). Candidate 5f23e88. Explicit one-shot query, exact integer sum and grouped tuples, order-independent typed catalog/query for real RG events; strict legacy pages retained. Four short queries exact, direct stock wins all. Six long turns: 3,084 evidence proxy vs 30,059 raw-once, optimized stock 3,064; cumulative 11,865 vs 210,413 raw-once. Actual 32 small-model calls fail general planning quality, no auto-router. Real RG 201 vs 5,748 full, inline stock 293, reusable stock 191. 44 Go passes, zero paid, no stable/profile changes.

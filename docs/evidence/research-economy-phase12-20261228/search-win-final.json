@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "a916d35b2ea230b982af0ad622a28bd30c01f8f961c332086f1e90515cc9cdb9",
+  "unit": "o200k_base proxy incl argv",
+  "small_exact_direct": 36,
+  "large_raw": 5748,
+  "query": 201,
+  "stock_inline": 293,
+  "stock_reusable": 191,
+  "events": 80,
+  "exact": true,
+  "exact_snapshot_recovery": true,
+  "note": "actual RG processes, not native DSH file/read replacement; timestamps differ between independent arms"
+}
