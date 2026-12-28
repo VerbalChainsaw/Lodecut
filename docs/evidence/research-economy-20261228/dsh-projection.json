@@ -1,0 +1,11 @@
+{
+  "sdk": "0.3.0-rc.4",
+  "checks": [
+    "addition_deferred",
+    "history_update_preserved",
+    "unsupported_route_immediate",
+    "incomplete_history_current_list"
+  ],
+  "no_model_calls": true,
+  "fixture_only": true
+}

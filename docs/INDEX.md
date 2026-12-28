@@ -85,3 +85,5 @@ Current Core: [1.6.3 platform downloads and SHA-256](https://github.com/VerbalCh
 - [Root CLI identity and native DSH/focus accuracy repair](evidence/root-repair-20261227.md).
 
 - [1.6.3 actual public and local delivery receipt](evidence/1.6.3-delivery.md).
+
+- [End-to-end token economy research program](research/END-TO-END-TOKEN-ECONOMY.md) (five lanes, exact native and optimized stock controls, SDK proof).

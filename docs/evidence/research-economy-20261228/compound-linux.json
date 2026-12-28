@@ -1,0 +1,58 @@
+{
+  "unit": "UTF-8 bytes including argv",
+  "platform": "posix",
+  "binary_sha256": "fa11232fbaa0eb6fece27566077050e6910630106b05cc46ff5bd8ec53af92c8",
+  "cases": [
+    {
+      "rows": 96,
+      "raw_sha256": "e6d2c463ac56882e04ec0624ab9d24cfc869566f49eaf436ca3810bd6087a7a4",
+      "raw_cost": 4917,
+      "view_cost": 660,
+      "batched_retrieval_cost": 675,
+      "stock_file_first_cost": 989,
+      "stock_file_first_exact": true,
+      "known_facts": 1,
+      "late_facts": 8,
+      "absent": 1,
+      "exact_original": true,
+      "producer_once": true,
+      "retrieval_no_reexecution": true,
+      "changed_source_control": true,
+      "failure_exact": true
+    },
+    {
+      "rows": 384,
+      "raw_sha256": "36b52ae04956ab586293bc0d70961adad82850fd03a35df56d832b95e7d66e27",
+      "raw_cost": 19435,
+      "view_cost": 662,
+      "batched_retrieval_cost": 680,
+      "stock_file_first_cost": 994,
+      "stock_file_first_exact": true,
+      "known_facts": 1,
+      "late_facts": 8,
+      "absent": 1,
+      "exact_original": true,
+      "producer_once": true,
+      "retrieval_no_reexecution": true,
+      "changed_source_control": true,
+      "failure_exact": true
+    },
+    {
+      "rows": 1024,
+      "raw_sha256": "38e48a7d2bb59ddb8ebce66c4e20ef6458a5ad57c810e37f5194ef87d1ac253c",
+      "raw_cost": 52137,
+      "view_cost": 664,
+      "batched_retrieval_cost": 683,
+      "stock_file_first_cost": 997,
+      "stock_file_first_exact": true,
+      "known_facts": 1,
+      "late_facts": 8,
+      "absent": 1,
+      "exact_original": true,
+      "producer_once": true,
+      "retrieval_no_reexecution": true,
+      "changed_source_control": true,
+      "failure_exact": true
+    }
+  ]
+}

@@ -113,3 +113,7 @@ Read [delivery receipt](evidence/1.6.3-delivery.md). Stable source tag 1086ffa. 
 ## December 28 finite testing checkpoint
 
 Read [large overnight qualification](evidence/overnight-20261228.md), exact source e188a55 and machine-readable receipts. Preserve selective oversized-row warning and full-mode raw fallback; protect direct query-first and full/absent/failure semantics. The native stable release and active profiles were unchanged. No recurring inference, no new provider spend.
+
+## End-to-end research checkpoint
+
+Read [five-lane research program](research/END-TO-END-TOKEN-ECONOMY.md). Next: fresh eligible-compound reason coverage and actual disposable DSH profile/header qualification, then optimized-stock matched task trials with finite approval. No new provider calls or active profile changes.

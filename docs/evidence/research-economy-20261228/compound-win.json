@@ -1,0 +1,58 @@
+{
+  "unit": "o200k_base proxy tokens including argv",
+  "platform": "nt",
+  "binary_sha256": "ed43f1f35d45863a833af7f0ae095298388635e466ea374ba8501fb4f40219e5",
+  "cases": [
+    {
+      "rows": 96,
+      "raw_sha256": "e9b7b271a2414a41e897b77df8c62dc1381f099ed83b5056b1e646ee3c602bae",
+      "raw_cost": 1652,
+      "view_cost": 253,
+      "batched_retrieval_cost": 245,
+      "stock_file_first_cost": 450,
+      "stock_file_first_exact": true,
+      "known_facts": 1,
+      "late_facts": 8,
+      "absent": 1,
+      "exact_original": true,
+      "producer_once": true,
+      "retrieval_no_reexecution": true,
+      "changed_source_control": true,
+      "failure_exact": true
+    },
+    {
+      "rows": 384,
+      "raw_sha256": "a9055a3670210f0eb960c2af1ea43b20c26413444ca4c9bcfbcebfcaf109093b",
+      "raw_cost": 6548,
+      "view_cost": 251,
+      "batched_retrieval_cost": 247,
+      "stock_file_first_cost": 454,
+      "stock_file_first_exact": true,
+      "known_facts": 1,
+      "late_facts": 8,
+      "absent": 1,
+      "exact_original": true,
+      "producer_once": true,
+      "retrieval_no_reexecution": true,
+      "changed_source_control": true,
+      "failure_exact": true
+    },
+    {
+      "rows": 1024,
+      "raw_sha256": "70669b7ae6a550010d61872a88e882c7be179174d23d7bf1aa5521fa1605be34",
+      "raw_cost": 17428,
+      "view_cost": 253,
+      "batched_retrieval_cost": 247,
+      "stock_file_first_cost": 454,
+      "stock_file_first_exact": true,
+      "known_facts": 1,
+      "late_facts": 8,
+      "absent": 1,
+      "exact_original": true,
+      "producer_once": true,
+      "retrieval_no_reexecution": true,
+      "changed_source_control": true,
+      "failure_exact": true
+    }
+  ]
+}
