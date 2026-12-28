@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // The producer has already finished. This classifies only its final tool
@@ -46,7 +47,7 @@ func compoundBlockReason(command string, raw []byte) string {
 	case len(raw) < everydayMinimum:
 		return "compound_small"
 	case !everydayEligible(command, raw):
-		return "compound_ineligible"
+		return compoundIneligibleReason(raw)
 	case structuredOutput(raw):
 		return "compound_machine"
 	case compoundDiff.Match(raw):
@@ -58,6 +59,21 @@ func compoundBlockReason(command string, raw []byte) string {
 	}
 }
 
+// Called only after the existing eligibility guard refused the output. These
+// coarse categories explain the boundary without exposing any matching secret,
+// byte, command or path. They cannot authorize a transformation.
+func compoundIneligibleReason(raw []byte) string {
+	switch {
+	case len(raw) > filterLimit:
+		return "compound_over_limit"
+	case recallDisabled():
+		return "compound_recovery_unavailable"
+	case bytes.ContainsRune(raw, 0) || !utf8.Valid(raw):
+		return "compound_nontext"
+	default:
+		return "compound_protection_guard"
+	}
+}
 func claudeCompoundEligible(command string, raw []byte) bool {
 	return compoundBlockReason(command, raw) == ""
 }

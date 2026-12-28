@@ -86,10 +86,38 @@ with tempfile.TemporaryDirectory(prefix="lc-pick-controls-") as d:
   assert r.returncode==1 and r.stdout==stock.stdout and scrub(r.stderr)==scrub(stock.stderr) and effect.read_text()=="once"
   assert b"controlled build/test failure" in r.stderr
  result("actual_unittest_failure_preserves_everything_except_measured_time",unittest_failure)
+ def printed_recovery(view,expected,actual,run_env):
+  hint=re.search(rb"(?m)^\[full output: (.+)\]\r?$",view)
+  assert hint and pathlib.Path(actual).name.encode() in hint[1],view[:400]
+  cmd=hint[1].decode()
+  if os.name=="nt":
+   r=call(["pwsh","-NoProfile","-Command",cmd+" > verified-recovery.bin"],run_env,root)
+   assert r.returncode==0 and (root/"verified-recovery.bin").read_bytes()==expected,r.stderr[:300]
+  else:
+   r=call(["bash","-c",cmd],run_env,root)
+   assert r.returncode==0 and r.stdout==expected,r.stderr[:300]
  def alias_mismatch():
   reset(raw);r=pick(["row-0012"])
   assert r.returncode==0 and b"[full output: lodecut recall " not in r.stdout
   exact(r.stdout,raw)
+  printed_recovery(r.stdout,raw,exe,env)
  result("side_by_side_recovery_keeps_exact_executable",alias_mismatch)
+ def hardlink_mismatch():
+  import shutil
+  reset(raw)
+  folder_a=root/"first-bin";folder_b=root/"second-bin"
+  folder_a.mkdir();folder_b.mkdir()
+  binary="lodecut.exe" if os.name=="nt" else "lodecut"
+  original=folder_a/binary;alternate=folder_b/binary
+  shutil.copy2(exe,original);os.link(original,alternate)
+  assert original.samefile(alternate)
+  e={**env,"PATH":str(folder_b)+os.pathsep+env["PATH"]}
+  r=call([str(original),"run","--pick","row-0012","--",*producer],e,root)
+  assert r.returncode==0 and b"[full output: lodecut recall " not in r.stdout
+  digest=hashlib.sha256(raw).hexdigest()[:32]
+  retrieved=call([str(original),"recall",digest,"--full"],e,root)
+  assert retrieved.returncode==0 and retrieved.stdout==raw
+  printed_recovery(r.stdout,raw,original,e)
+ result("hardlink_different_profile_path_is_not_short_alias",hardlink_mismatch)
 a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
 print(json.dumps(report))

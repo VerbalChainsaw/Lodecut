@@ -5,6 +5,7 @@ import argparse,hashlib,json,os,pathlib,re,shutil,subprocess,tempfile
 p=argparse.ArgumentParser()
 p.add_argument("--exe",required=True,type=pathlib.Path)
 p.add_argument("--report",required=True,type=pathlib.Path)
+p.add_argument("--detailed-reasons",action="store_true")
 a=p.parse_args(); exe=str(a.exe.resolve())
 report={"platform":os.name,"binary_sha256":hashlib.sha256(pathlib.Path(exe).read_bytes()).hexdigest(),"cases":[]}
 with tempfile.TemporaryDirectory(prefix="lc-post-result-") as d:
@@ -32,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix="lc-post-result-") as d:
  ("human",cat("fixture.log")+end,True,"shortened"),
  ("machine","rg --json inventory fixture.log"+end,False,"compound_machine"),
  ("private",cat("private.env")+end,False,"private_command"),
- ("named",cat("named.log")+end,False,"compound_ineligible"),
+ ("named",cat("named.log")+end,False,"compound_protection_guard" if a.detailed_reasons else "compound_ineligible"),
  ("source",cat("sample.py")+end,False,"compound_source"),
  ("small",cat("small.log")+end,False,"compound_small"),
  ("failed",cat("fixture.log")+bad,False,"producer_failed")]

@@ -343,6 +343,7 @@ func recordOpportunity(t *metricTotals, reason string, raw, view int64, complete
 	case "raw_or_not_profitable", "private_command", "raw_optout", "compound", "missing_scope", "unsupported",
 		"producer_failed", "host_failure", "incomplete", "rewritten", "conflicting_receipts", "unmatched_native", "orphan_outcome", "shortened",
 		"compound_recovery", "compound_machine", "compound_source", "compound_already_viewed", "compound_small", "compound_ineligible",
+		"compound_over_limit", "compound_recovery_unavailable", "compound_nontext", "compound_protection_guard",
 		"compound_unclassified", "compound_no_profitable_view", "compound_stderr", "compound_host_edit", "explicit_pages", "explicit_pages_preview", "explicit_search":
 	default:
 		reason = "other"

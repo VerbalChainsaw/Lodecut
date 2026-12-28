@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -124,24 +125,36 @@ func (q *focusQuery) compactHeader(out *bytes.Buffer, matched, total, prior, omi
 }
 
 // Use a short invocation only if PATH resolves to this very executable.
-// A side-by-side build (or CLI drift) must keep the exact executable hint.
+// Distinct paths (even hardlinks) can imply a different profile store, so
+// side-by-side builds or CLI drift must retain the exact executable hint.
 // This is a point-in-time check; the caller must retain the same state scope.
 func pickRecoveryHint(id string) string {
 	self, err := os.Executable()
 	if err != nil {
 		return recoveryHint(id)
 	}
+	program := posixQuote(self)
+	if runtime.GOOS == "windows" {
+		program = "& " + quote(self)
+	}
+	fallback := "[full output: " + program + " recall " + id + " --full]"
 	alias, err := exec.LookPath("lodecut")
 	if err != nil || !filepath.IsAbs(alias) {
-		return recoveryHint(id)
+		return fallback
 	}
-	current, err := os.Stat(self)
-	if err != nil {
-		return recoveryHint(id)
+	same := func(a, b string) bool {
+		left, err := os.Stat(a)
+		if err != nil {
+			return false
+		}
+		right, err := os.Stat(b)
+		return err == nil && os.SameFile(left, right)
 	}
-	target, err := os.Stat(alias)
-	if err != nil || !os.SameFile(current, target) {
-		return recoveryHint(id)
+	// The runtime's exact physical parent also owns its default store.
+	// Comparing spelling alone rejects equivalent Windows paths; comparing
+	// only the executable would accept a hardlink in a different store.
+	if !same(self, alias) || !same(filepath.Dir(self), filepath.Dir(alias)) {
+		return fallback
 	}
 	return "[full output: lodecut recall " + id + " --full]"
 }
