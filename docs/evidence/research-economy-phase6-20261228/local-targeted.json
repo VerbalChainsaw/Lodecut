@@ -1,0 +1,102 @@
+{
+  "model": "qwen2.5:3b",
+  "manifest_sha256": "cd232a7a8d590449a99eb8fe29b614ef9bf3624d2d17faa496e1135ba4188be0",
+  "local_only": true,
+  "gpu_selection": "1",
+  "cases": [
+    {
+      "fixture": "case-4",
+      "arm": "targeted",
+      "score": 7,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 317,
+      "eval_count": 44,
+      "elapsed_seconds": 10.016,
+      "response": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 443,
+            "deleted": 0
+          },
+          {
+            "added": 19,
+            "deleted": 0
+          }
+        ],
+        "count": 108,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 443,
+            "deleted": 0
+          },
+          {
+            "added": 19,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    },
+    {
+      "fixture": "case-8",
+      "arm": "targeted",
+      "score": 8,
+      "possible": 8,
+      "all_exact": true,
+      "prompt_eval_count": 290,
+      "eval_count": 42,
+      "elapsed_seconds": 0.344,
+      "response": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 6,
+            "deleted": 4
+          },
+          {
+            "added": 111,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 6,
+            "deleted": 4
+          },
+          {
+            "added": 111,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    }
+  ],
+  "cleanup": true,
+  "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+}

@@ -1,0 +1,270 @@
+{
+  "model": "qwen2.5:3b",
+  "manifest_sha256": "cd232a7a8d590449a99eb8fe29b614ef9bf3624d2d17faa496e1135ba4188be0",
+  "local_only": true,
+  "gpu_selection": "1",
+  "cases": [
+    {
+      "fixture": "case-4",
+      "arm": "raw",
+      "score": 5,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 1343,
+      "eval_count": 81,
+      "elapsed_seconds": 37.547,
+      "response": {
+        "records": [
+          {
+            "added": 4,
+            "deleted": 0
+          },
+          {
+            "added": 4,
+            "deleted": 0
+          },
+          {
+            "added": 19,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 443,
+            "deleted": 0
+          },
+          {
+            "added": 19,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    },
+    {
+      "fixture": "case-4",
+      "arm": "stock",
+      "score": 4,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 1232,
+      "eval_count": 62,
+      "elapsed_seconds": 0.641,
+      "response": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 4,
+            "deleted": 0
+          }
+        ],
+        "count": 2,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 443,
+            "deleted": 0
+          },
+          {
+            "added": 19,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    },
+    {
+      "fixture": "case-4",
+      "arm": "compact",
+      "score": 1,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 860,
+      "eval_count": 64,
+      "elapsed_seconds": 0.562,
+      "response": {
+        "records": [
+          {
+            "added": 49,
+            "deleted": 1
+          },
+          {
+            "added": 56,
+            "deleted": 4
+          }
+        ],
+        "count": 2,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 443,
+            "deleted": 0
+          },
+          {
+            "added": 19,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    },
+    {
+      "fixture": "case-8",
+      "arm": "compact",
+      "score": 4,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 1620,
+      "eval_count": 81,
+      "elapsed_seconds": 0.812,
+      "response": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 0
+          },
+          {
+            "added": 5,
+            "deleted": 0
+          },
+          {
+            "added": 49,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 6,
+            "deleted": 4
+          },
+          {
+            "added": 111,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    },
+    {
+      "fixture": "case-8",
+      "arm": "stock",
+      "score": 4,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 2884,
+      "eval_count": 63,
+      "elapsed_seconds": 0.922,
+      "response": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 14,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 6,
+            "deleted": 4
+          },
+          {
+            "added": 111,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    },
+    {
+      "fixture": "case-8",
+      "arm": "raw",
+      "score": 1,
+      "possible": 8,
+      "all_exact": false,
+      "prompt_eval_count": 3282,
+      "eval_count": 31,
+      "elapsed_seconds": 0.828,
+      "response": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 0
+          },
+          {
+            "added": 1,
+            "deleted": 0
+          }
+        ],
+        "count": 2,
+        "absent_count": 1
+      },
+      "oracle": {
+        "records": [
+          {
+            "added": 1,
+            "deleted": 2
+          },
+          {
+            "added": 6,
+            "deleted": 4
+          },
+          {
+            "added": 111,
+            "deleted": 0
+          }
+        ],
+        "count": 3,
+        "absent_count": 0
+      }
+    }
+  ],
+  "cleanup": true,
+  "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+}

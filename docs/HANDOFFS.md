@@ -125,3 +125,7 @@ Read [Phase 2 results](evidence/research-economy-phase2-20261228.md); next typed
 ## Phase 3 research checkpoint
 
 Read [Phase 3 experiments](evidence/research-economy-phase3-20261228.md). Reuse stronger native shell redirection and rg control (not Python-only or raw). Next native disposable DSH profile/header admission; no global tool stripping or unattended live model calls.
+
+## Phases 4–6 research checkpoint
+
+Read [actual native profile](evidence/research-economy-phase4-20261228.md), [typed selected rows](evidence/research-economy-phase5-20261228.md), [real local model and exact lookup](evidence/research-economy-phase6-20261228.md). Next: explicit finite native Flash matched full/slim and query-first vs later-unknown with approved budget, or independent offline improvements. Never claim broad matrix model accuracy; use deterministic exact results. Stable unchanged.

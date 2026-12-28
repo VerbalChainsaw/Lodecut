@@ -110,3 +110,7 @@ Research kickoff and first falsifiable experiments complete; production changes 
 ## Phase 3 completed
 
 [Typed Pick, exact recovery, strongest native stock comparison and finer guard reasons](../evidence/research-economy-phase3-20261228.md). Pick improved Focus proxy by 18.73% on Windows but still loses to minimized native stock. Next prioritize actual native disposable profile and larger selected evidence; no forced compaction.
+
+## Phases 4–6 completed
+
+[Phase 4 native AgentLoop scoped admission](../evidence/research-economy-phase4-20261228.md); [Phase 5 real selected structured evidence](../evidence/research-economy-phase5-20261228.md); [Phase 6 actual local Qwen and deterministic lookup](../evidence/research-economy-phase6-20261228.md). Exact lookup is 16/16 per native host; actual local model broad matrix accuracy failed, targeted lookup evidence 15/16 and 607 actual input tokens. No paid calls; stable untouched.

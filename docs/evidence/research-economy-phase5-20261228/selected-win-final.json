@@ -1,0 +1,88 @@
+{
+  "pin": "fbe561acb84bd1fa76ad6e73ac177630a47ae729",
+  "corpus_sha256": "c999ae832078f7d4b9698672a69df2059d67a06627118f922b92e9803036d1a9",
+  "rows": 696,
+  "unit": "o200k_base proxy tokens including argv",
+  "cases": [
+    {
+      "groups": 4,
+      "selected_rows": 16,
+      "selector_counts": [
+        3,
+        7,
+        2,
+        4,
+        0
+      ],
+      "exact": true,
+      "original_ordinals": true,
+      "lodecut_rows_cost": 589,
+      "lodecut_grep_cost": 957,
+      "stock_matrix_cost": 933,
+      "stock_dictionary_cost": 555,
+      "stock_dictionary_actual_payload": 472,
+      "stock_dictionary_payload_only": 459,
+      "stock_matrix_payload_only": 708,
+      "initial_preview_cost": 1423
+    },
+    {
+      "groups": 8,
+      "selected_rows": 49,
+      "selector_counts": [
+        3,
+        7,
+        2,
+        4,
+        1,
+        14,
+        14,
+        4,
+        0
+      ],
+      "exact": true,
+      "original_ordinals": true,
+      "lodecut_rows_cost": 1338,
+      "lodecut_grep_cost": 2708,
+      "stock_matrix_cost": 2360,
+      "stock_dictionary_cost": 1271,
+      "stock_dictionary_actual_payload": 1156,
+      "stock_dictionary_payload_only": 1135,
+      "stock_matrix_payload_only": 2062,
+      "initial_preview_cost": 1423
+    },
+    {
+      "groups": 16,
+      "selected_rows": 110,
+      "selector_counts": [
+        3,
+        7,
+        2,
+        4,
+        1,
+        14,
+        14,
+        4,
+        10,
+        21,
+        1,
+        13,
+        8,
+        1,
+        6,
+        1,
+        0
+      ],
+      "exact": true,
+      "original_ordinals": true,
+      "lodecut_rows_cost": 2656,
+      "lodecut_grep_cost": 5914,
+      "stock_matrix_cost": 4964,
+      "stock_dictionary_cost": 2525,
+      "stock_dictionary_actual_payload": 2350,
+      "stock_dictionary_payload_only": 2313,
+      "stock_matrix_payload_only": 4529,
+      "initial_preview_cost": 1423
+    }
+  ],
+  "synthetic_edges": "passed missing/null/literal dash/@0/large integer/escaped Unicode/duplicates/absent/unknown field/full recovery"
+}

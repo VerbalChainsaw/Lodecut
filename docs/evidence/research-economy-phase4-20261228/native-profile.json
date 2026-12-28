@@ -1,0 +1,27 @@
+{
+  "sdk": "0.3.0-rc.4",
+  "scope": "actual disposable native AgentLoop and registered shell/fs/search plugins; mocked provider",
+  "provider_live": false,
+  "cases": [
+    {
+      "name": "full",
+      "registered_tools": 7,
+      "header_tools": 7,
+      "header_schema_bytes": 5558,
+      "actual_mock_wire_requests": 2,
+      "exact_native_shell_result": true,
+      "denied_unavailable_write": false,
+      "no_model_calls": true
+    },
+    {
+      "name": "slim",
+      "registered_tools": 2,
+      "header_tools": 2,
+      "header_schema_bytes": 2336,
+      "actual_mock_wire_requests": 2,
+      "exact_native_shell_result": true,
+      "denied_unavailable_write": true,
+      "no_model_calls": true
+    }
+  ]
+}

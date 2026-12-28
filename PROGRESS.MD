@@ -127,3 +127,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## End-to-end Phase 3
 
 [Phase 3 evidence](docs/evidence/research-economy-phase3-20261228.md): a5eb2db Pick and reason-only diagnostics; 30 native control groups, exact compound comparison and four guarded subcategories. Optimized stock still beats literal selected evidence. No stable promotion or inference.
+
+## Phases 4–6
+
+[Native profile](docs/evidence/research-economy-phase4-20261228.md), [structured](docs/evidence/research-economy-phase5-20261228.md), [actual model/lookup](docs/evidence/research-economy-phase6-20261228.md). Source a4de4af, real 696-row corpus and --rows/--lookup candidate, 28 focused Go pass events. Actual Qwen 8 local calls, targeted 15/16 vs broad raw 6/16; deterministic lookup 16/16 per host. No live paid provider proof.

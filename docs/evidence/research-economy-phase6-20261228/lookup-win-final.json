@@ -1,0 +1,29 @@
+{
+  "binary_sha256": "90ca84b6fa18243ed529bd3683455c810635db5f360cde6d1f1e6ef368594b2e",
+  "unit": "o200k_base proxy tokens including argv",
+  "cases": [
+    {
+      "fixture": "case-4",
+      "facts": 8,
+      "exact": true,
+      "lookup_cost": 281,
+      "lookup_payload": 79,
+      "stock_direct_cost": 274,
+      "stock_direct_payload": 80,
+      "no_model_for_facts": true,
+      "after_source_change": true
+    },
+    {
+      "fixture": "case-8",
+      "facts": 8,
+      "exact": true,
+      "lookup_cost": 268,
+      "lookup_payload": 79,
+      "stock_direct_cost": 261,
+      "stock_direct_payload": 80,
+      "no_model_for_facts": true,
+      "after_source_change": true
+    }
+  ],
+  "edge": "passed duplicate matches, omitted/null, escaped Unicode, huge integer, absent, invalid selectors"
+}
