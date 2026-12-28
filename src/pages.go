@@ -277,23 +277,39 @@ func compactSelectiveTable(raw []byte, already int) []byte {
 		return raw
 	}
 	id := nativeID(raw)
-	if !tableRowsFit(t, id) {
-		return raw
+	rowsFit := tableRowsFit(t, id)
+	note := "Selective preview only; for a few facts use --grep REGEX, for all records use the continuation or --full. Full-result savings not promised.\n"
+	if !rowsFit {
+		// A later oversized record need not prevent a useful bounded first
+		// preview. Never advertise a complete page walk in this case.
+		note = "Selective preview only; some records exceed page bounds, continuation not offered. Use --grep REGEX for exact matching lines or --full for the complete original. Full-result savings not promised.\n"
 	}
-	const note = "Selective preview only; for a few facts use --grep REGEX, for all records use the continuation or --full. Full-result savings not promised.\n"
 	var best []byte
 	var covered int
+	var bestDict bool
 	for _, dict := range []bool{false, true} {
 		page, end, e := boundedTablePageLimit(t, id, 0, dict, tablePageBytes-len(note))
 		if e != nil || end >= len(t.cells) {
 			continue
 		}
 		if best == nil || end > covered || end == covered && estimatedTokens(page) < estimatedTokens(best) {
-			best, covered = page, end
+			best, covered, bestDict = page, end, dict
 		}
 	}
 	if best == nil {
 		return raw
+	}
+	if !rowsFit {
+		option := "--table-page"
+		if bestDict {
+			option = "--table-dict-page"
+		}
+		// The renderer produced this exact suffix when covered < total.
+		hint := []byte(fmt.Sprintf("[next rows: %s]\n", pageCommand(id, option, covered+1)))
+		if !bytes.HasSuffix(best, hint) {
+			return raw
+		}
+		best = bytes.TrimSuffix(best, hint)
 	}
 	best = append(best, []byte(note)...)
 	base := min(estimatedTokens(raw), nativeTableCost(t))
