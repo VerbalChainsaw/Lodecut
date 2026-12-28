@@ -17,7 +17,8 @@ func TestDSHExplicitOverlayAndFinalReceipt(t *testing.T) {
 	}
 	patch := filepath.Join(dir, "lodecut-dsh.patch.yml")
 	plugin := filepath.Join(dir, "lodecut-dsh.mjs")
-	for _, name := range []string{patch, plugin} {
+	observePatch := filepath.Join(dir, "lodecut-dsh-observe.patch.yml")
+	for _, name := range []string{patch, plugin, observePatch} {
 		if _, err := os.Stat(name); err != nil {
 			t.Fatal(err)
 		}
@@ -68,5 +69,44 @@ func TestDSHExplicitOverlayAndFinalReceipt(t *testing.T) {
 	c := counts[metricKey{"dsh", projectIdentity(folder)}]
 	if c == nil || c.raw != 1 || c.incomplete != 1 || c.original != int64(len("native raw\n")) || c.shown != c.original {
 		t.Fatalf("false DSH accounting: %+v", c)
+	}
+}
+
+func TestDSHFileContextMetadataOnly(t *testing.T) {
+	setupHookObservation(t)
+	folder := t.TempDir()
+	visible := int64(4567)
+	send := func(e dshEvent) {
+		b, _ := json.Marshal(e)
+		var out bytes.Buffer
+		handleAgentHook("dsh", bytes.NewReader(b), &out)
+		if out.Len() != 0 {
+			t.Fatal("metadata changed native result", out.String())
+		}
+	}
+	e := dshEvent{Event: "context", Session: "context", Call: "read", Folder: folder, Tool: "read", VisibleBytes: &visible, Complete: true}
+	send(e)
+	send(e) // duplicate result receipt should not double count
+	e.Call = "grep"
+	e.Tool = "grep"
+	send(e)
+	e.Call = "bad"
+	e.Tool = "glob"
+	e.Failed = true
+	e.Complete = false
+	send(e)
+	e.Call = "leak"
+	e.Failed = false
+	e.Complete = true
+	e.Output = "must-not-be-ingested"
+	send(e)
+	e.Call = "invalid"
+	e.Output = ""
+	e.Tool = "write"
+	send(e)
+	counts, _ := collectSavings()
+	c := counts[metricKey{"dsh", projectIdentity(folder)}]
+	if c == nil || c.raw != 2 || c.incomplete != 1 || c.original != 2*visible || c.shown != c.original {
+		t.Fatalf("false context accounting: %+v", c)
 	}
 }

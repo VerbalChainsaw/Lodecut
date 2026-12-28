@@ -14,15 +14,32 @@ import (
 var dshPlugin []byte
 
 type dshEvent struct {
-	Event, Session, Call, Folder, Command, Shell, Output, Shown string
-	Exit                                                        *int
-	Complete, Failed                                            bool
+	Event, Session, Call, Folder, Command, Shell, Output, Shown, Tool string
+	VisibleBytes                                                      *int64
+	Exit                                                              *int
+	Complete, Failed                                                  bool
 }
 
 func dshFinished(data []byte, out io.Writer) {
 	var e dshEvent
 	if json.Unmarshal(data, &e) != nil {
 		recordHookDiagnostic("dsh", "hook_input_invalid")
+		return
+	}
+	if e.Event == "context" {
+		// Native read/search are deliberately not transformed. Count only the
+		// finalized model-visible text boundary, never source length or a
+		// speculative compression opportunity. No file/path/query text crosses.
+		if e.Session == "" || e.Call == "" || len(e.Session) > 240 || len(e.Call) > 256 ||
+			!filepath.IsAbs(e.Folder) || e.Command != "" || e.Output != "" || e.Shown != "" ||
+			(e.Tool != "read" && e.Tool != "grep" && e.Tool != "glob") {
+			return
+		}
+		if !e.Complete || e.Failed || e.VisibleBytes == nil || *e.VisibleBytes < 0 || *e.VisibleBytes > engineLimit {
+			observePortableResultPolicy("dsh", "dsh:"+e.Session, e.Call, e.Folder, "dsh-context-"+e.Tool, "host", 0, 0, false, 0, false, "", e.Failed)
+			return
+		}
+		observePortableResultPolicy("dsh", "dsh:"+e.Session, e.Call, e.Folder, "dsh-context-"+e.Tool, "host", *e.VisibleBytes, *e.VisibleBytes, true, 0, true, "dsh_"+e.Tool+"_context")
 		return
 	}
 	if e.Session == "" || e.Call == "" ||
@@ -82,14 +99,16 @@ func prepareDSH(path string, out, errOut io.Writer) int {
 	}
 	plugin := filepath.Join(dir, "lodecut-dsh.mjs")
 	patch := filepath.Join(dir, "lodecut-dsh.patch.yml")
+	observePatch := filepath.Join(dir, "lodecut-dsh-observe.patch.yml")
 	// JSON scalar strings are valid YAML and preserve Windows backslashes.
 	pluginName, _ := json.Marshal(plugin)
 	executable, _ := json.Marshal(exe)
-	data := []byte(fmt.Sprintf("- insert:\n    - id: lodecut-native\n      name: %s\n      config:\n        enabled: true\n        executable: %s\n", pluginName, executable))
+	data := []byte(fmt.Sprintf("- insert:\n    - id: lodecut-native\n      name: %s\n      config:\n        enabled: true\n        observeFileTools: true\n        executable: %s\n", pluginName, executable))
+	observation := []byte(fmt.Sprintf("- insert:\n    - id: lodecut-native\n      name: %s\n      config:\n        enabled: true\n        observeOnly: true\n        observeFileTools: true\n        executable: %s\n", pluginName, executable))
 	files := []struct {
 		path string
 		data []byte
-	}{{plugin, dshPlugin}, {patch, data}}
+	}{{plugin, dshPlugin}, {patch, data}, {observePatch, observation}}
 	for _, f := range files {
 		before, err := readRegular(f.path)
 		if err != nil {
@@ -124,6 +143,6 @@ func prepareDSH(path string, out, errOut io.Writer) int {
 			return 1
 		}
 	}
-	fmt.Fprintf(out, "Prepared explicit DSH overlay: %s\nNo profile enabled or changed. First disable any RTK Workbench in the selected DSH profile using its normal controls, then launch: dsh --profile PROFILE --patch \"%s\"\nWithout this patch the adapter is not loaded.\n", patch, patch)
+	fmt.Fprintf(out, "Prepared explicit DSH overlay: %s\nNo profile enabled or changed. First disable any RTK Workbench in the selected DSH profile using its normal controls, then launch: dsh --profile PROFILE --patch \"%s\"\nWithout this patch the adapter is not loaded.\nRead/search context-only alternative (can coexist with Workbench; no compression): %s\nUse one patch, not both.\n", patch, patch, observePatch)
 	return 0
 }

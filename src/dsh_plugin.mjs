@@ -10,6 +10,25 @@ export function apply(ctx, config = {}) {
   const exe = config.executable;
   if (config.enabled !== true || typeof exe !== "string" || !path.isAbsolute(exe)) return;
   const pending = new Map();
+  const observeOnly = config.observeOnly === true;
+  const nativeFileContext = exec => !exec.parent && !exec.host &&
+    ["read","grep","glob"].includes(exec.name);
+  function fileContext(exec,result) {
+    // Use the currently recorded working directory, not a tool argument's
+    // file path. No reading of source or mutation of session state.
+    let folder = exec.agent?.session?.header?.cwd ?? (exec.agent ? undefined : process.cwd());
+    // The optional service may be unavailable to this loader fiber. The
+    // session's verified original project remains a safe attribution.
+    try { if (exec.agent) folder = ctx.get("workingDirectory")?.get(exec.agent.session) ?? folder; }
+    catch { /* retain header attribution */ }
+    if (typeof folder !== "string" || !path.isAbsolute(folder)) return;
+    const text = textOf(result);
+    const complete = !result.isError && typeof text === "string";
+    return { event:"context", session:String(exec.agent?.session?.id ?? ("offline-"+process.pid)),
+      call:String(exec.callId), folder, tool:exec.name,
+      complete, failed:result.isError===true,
+      ...(complete ? {visibleBytes:Buffer.byteLength(text,"utf8")} : {}) };
+  }
   let warned = false;
   const textOf = (result) => result?.content?.length === 1 &&
     result.content[0]?.type === "text" && typeof result.content[0].text === "string"
@@ -18,7 +37,7 @@ export function apply(ctx, config = {}) {
     (exec.name === "bash" || exec.name === "pwsh") &&
     typeof exec.arguments?.command === "string";
 
-  function conflict() {
+  function conflict(allowWorkbench = false) {
     // Loader entries are the native actual configured graph, not package
     // presence. A disabled Workbench is safe; an enabled one is not.
     try {
@@ -26,7 +45,7 @@ export function apply(ctx, config = {}) {
       for (const entry of ctx.loader.entries()) {
         if (entry.disabled) continue;
         const key = String(entry.options?.name ?? "") + " " + String(entry.options?.id ?? "");
-        if (/dsh-rtk-workbench|rtk-workbench/i.test(key)) {
+        if (!allowWorkbench && /dsh-rtk-workbench|rtk-workbench/i.test(key)) {
           if (!warned) ctx.logger.warn("Lodecut DSH idle: native RTK Workbench is enabled; no double compression");
           warned = true;
           return true;
@@ -90,7 +109,7 @@ export function apply(ctx, config = {}) {
 
   ctx.on("tools/post-execute", async (exec, result, next) => {
     const base = await next();
-    if (base.kind !== "accept" || base.content !== undefined || base.value !== undefined ||
+    if (observeOnly || base.kind !== "accept" || base.content !== undefined || base.value !== undefined ||
       !nativeShell(exec) || conflict() || exec.signal.aborted) return base;
     const e = event(exec, result);
     if (!e?.complete || textOf(result) !== e.output ||
@@ -108,6 +127,12 @@ export function apply(ctx, config = {}) {
   });
 
   ctx.on("tools/result", (exec, result) => {
+    if (config.observeFileTools === true && nativeFileContext(exec) && !conflict(observeOnly)) {
+      const e = fileContext(exec,result);
+      if (e) return hook(e);
+      return;
+    }
+    if (observeOnly) return;
     const proposed = pending.get(exec.token);
     pending.delete(exec.token);
     if (!nativeShell(exec) || conflict()) return;
