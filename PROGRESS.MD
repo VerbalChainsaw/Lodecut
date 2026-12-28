@@ -139,3 +139,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Phases 10–12: short and long session economy
 
 [Native proof, actual model failures and file/search repair](docs/evidence/research-economy-phase12-20261228.md). Candidate 5f23e88. Explicit one-shot query, exact integer sum and grouped tuples, order-independent typed catalog/query for real RG events; strict legacy pages retained. Four short queries exact, direct stock wins all. Six long turns: 3,084 evidence proxy vs 30,059 raw-once, optimized stock 3,064; cumulative 11,865 vs 210,413 raw-once. Actual 32 small-model calls fail general planning quality, no auto-router. Real RG 201 vs 5,748 full, inline stock 293, reusable stock 191. 44 Go passes, zero paid, no stable/profile changes.
+
+## Native DeepSeek file/search tranche
+
+[Actual DSH Workbench + observer and native wire receipts](docs/evidence/research-economy-phase13-20261228.md). Source 757bd24, opt-in context-only patch can coexist with Workbench without transformations. Actual native read/grep/glob broad 51,390B vs targeted 411B; same six scope skips, exact three facts per arm. Actual two serialized request bytes 58,805→7,143, fixture transport only. Observer-off native text and wire byte equality; 7 receipts, one unknown failure, no source retained. Actual skip-only Workbench stats not persisted. Windows shell regression + six Windows/Linux Go passes. No paid or active profile changes.

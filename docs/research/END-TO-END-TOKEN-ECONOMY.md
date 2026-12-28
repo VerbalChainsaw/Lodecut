@@ -122,3 +122,7 @@ Research kickoff and first falsifiable experiments complete; production changes 
 ## Phases 10–12 completed
 
 [Short and long session economy, actual Qwen failures and native RG repair](../evidence/research-economy-phase12-20261228.md). One-shot query, exact bounded sum/group and order-independent typed lookup; 804 real Git rows, 4 short + 6 long exact each native host. Candidate 3,084 proxy vs favorable raw-once 30,059, stock 3,064; cumulative evidence replay 11,865 vs 210,413. Actual 32 small-model trials failed general planning accuracy; no auto-router. Real RG 201 vs 5,748 raw, pre-existing stock helper 191. Next actual file/search boundary and targeted schema economy.
+
+## Native DSH file/search tranche completed
+
+[Real native Workbench, file/search and observation-only measurements](../evidence/research-economy-phase13-20261228.md). Same six scope skips conceal 51,390 vs 411 visible bytes on matched broad vs exact target, 58,805 vs 7,143 actual two-request fixture wire bytes. Observer-disabled native response equality proven; no new model tool or prompt, no compression from observer. Actual production 118 skips not retroactively measured. Next real scoped profile and actual total session usage with authorization; no active mutation.

@@ -137,3 +137,7 @@ Read [actual native profile](evidence/research-economy-phase4-20261228.md), [typ
 ## Phases 10–12 research checkpoint
 
 [Short/long native and actual model evidence](evidence/research-economy-phase12-20261228.md). Source 5f23e88; typed query/sum/group/reordered exact search. Do not wrap small/direct tasks. Long retained exact workflow near optimized stock. Generic model planning failed twice; no automatic router. Director's RTK Workbench 21% output reduction with 118 file/search skips is fresh supplied live evidence, not this candidate's native adoption. Next supported native DSH read/search boundary, exact skipped bytes and matched actual full session usage; Flash-only finite permission before provider trial. Keep active profiles unchanged.
+
+## Native DSH tranche checkpoint
+
+[Actual SDK + actual Workbench proof](evidence/research-economy-phase13-20261228.md). Source 757bd24. Native scope skips count events but lack byte length; skip-only stats absent after disposal. Optional observation-only patch, no transformations/extra tools/prompt and exact visible UTF-8 bytes. Broad 51,390→411B matched native targeting, actual 58,805→7,143 fixture wire bytes; same scope skips and no extra round. Active user production bytes still unknown. Next exact Director-selected profile admission and finite authenticated Flash-only trial; do not enable or restart anything automatically.
