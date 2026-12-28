@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Every page is independently decodable. The byte ceiling is deliberately
@@ -341,4 +342,213 @@ func tablePageRecall(raw []byte, id, path string, args []string) ([]byte, error)
 		_ = os.Chtimes(path, now, now)
 	}
 	return page, err
+}
+
+// Exact string field equality across a retained structured result. This is a
+// manual human-readable selection, not a machine JSON response. Never create
+// a second recovery object or re-run the producer. Missing/null are not strings.
+func selectedRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
+	if len(args) < 5 || !asciiKey.MatchString(args[3]) {
+		return nil, fmt.Errorf("use recall HASH --rows FIELD VALUE [VALUE ...]")
+	}
+	t := parseRows(raw)
+	if t == nil {
+		return nil, fmt.Errorf("original is not a supported ordered array or NDJSON; use --full")
+	}
+	field, ok := t.index[args[3]]
+	if !ok {
+		return nil, fmt.Errorf("unknown selection field; use --full to inspect original")
+	}
+	values := map[string][]int{}
+	hits := make([]int, len(args)-4)
+	for i, value := range args[4:] {
+		if len(value) > 512 || !utf8.ValidString(value) {
+			return nil, fmt.Errorf("row selector must be valid UTF-8 within 512 bytes")
+		}
+		values[value] = append(values[value], i)
+	}
+	selection := &schemaRows{keys: t.keys, index: t.index, format: t.format}
+	var indices []int
+	for i, cells := range t.cells {
+		if field >= len(cells) || len(cells[field]) == 0 || cells[field][0] != '"' {
+			continue
+		}
+		var value string
+		if json.Unmarshal(cells[field], &value) != nil {
+			return nil, fmt.Errorf("invalid original string")
+		}
+		matches := values[value]
+		if len(matches) == 0 {
+			continue
+		}
+		for _, j := range matches {
+			hits[j]++
+		}
+		selection.cells = append(selection.cells, cells)
+		indices = append(indices, i+1)
+	}
+	render := func(dictionary bool) []byte {
+		var b bytes.Buffer
+		keys, _ := json.Marshal(t.keys)
+		counts, _ := json.Marshal(hits)
+		fmt.Fprintf(&b, "Selected %d/%d rows; hits=%s; keys=%s; '-'=missing\n", len(indices), len(t.cells), counts, keys)
+		var dicts []pageDictionary
+		if dictionary && len(indices) > 1 {
+			dicts = makeDictionaries(selection, 0, len(indices))
+			for _, dict := range dicts {
+				if len(dict.entries) > 0 {
+					b.WriteString("@n = zero-based D-column entry\n")
+					break
+				}
+			}
+			for col, dict := range dicts {
+				if len(dict.entries) > 0 {
+					fmt.Fprintf(&b, "D%d:[%s]\n", col, strings.Join(dict.entries, ","))
+				}
+			}
+		}
+		for i, cells := range selection.cells {
+			fmt.Fprintf(&b, "%d:[", indices[i])
+			for col := range t.keys {
+				if col > 0 {
+					b.WriteByte(',')
+				}
+				if col >= len(cells) || cells[col] == nil {
+					b.WriteByte('-')
+				} else {
+					if dicts != nil {
+						if v, ok := dicts[col].ids[string(cells[col])]; ok {
+							fmt.Fprintf(&b, "@%d", v)
+							continue
+						}
+					}
+					b.Write(cells[col])
+				}
+			}
+			b.WriteString("]\n")
+		}
+		return b.Bytes()
+	}
+	plain, dict := render(false), render(true)
+	if len(dict) < len(plain) && estimatedTokens(dict) < estimatedTokens(plain) {
+		plain = dict
+	}
+	if len(plain) > filterLimit {
+		return nil, fmt.Errorf("selected view exceeds the original result bound; use --table-page or --full")
+	}
+	now := time.Now()
+	_ = os.Chtimes(path, now, now)
+	return plain, nil
+}
+
+// A typed, bounded, read-only batch of exact string predicates and projected
+// fields. The result is ordinary JSON, with missing fields omitted, null
+// retained, original ordinals and exact numeric lexemes. No model or producer
+// is asked to infer or rerun anything.
+func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
+	if len(args) != 4 || len(args[3]) > 65536 || !utf8.ValidString(args[3]) {
+		return nil, fmt.Errorf("use recall HASH --lookup JSON_OPERATIONS")
+	}
+	t := parseRows(raw)
+	if t == nil {
+		return nil, fmt.Errorf("original is not a supported ordered array or NDJSON; use --full")
+	}
+	var operations [][]json.RawMessage
+	if json.Unmarshal([]byte(args[3]), &operations) != nil || len(operations) == 0 {
+		return nil, fmt.Errorf("lookup requires an array of get/count operation tuples")
+	}
+	type matchedRow struct {
+		Ordinal int                        `json:"ordinal"`
+		Values  map[string]json.RawMessage `json:"values"`
+	}
+	type answer struct {
+		Hits int           `json:"hits"`
+		Rows *[]matchedRow `json:"rows,omitempty"`
+	}
+	var out bytes.Buffer
+	out.WriteByte('[')
+	for i, op := range operations {
+		var kind string
+		var where [][]json.RawMessage
+		if len(op) < 2 || json.Unmarshal(op[0], &kind) != nil || json.Unmarshal(op[1], &where) != nil || len(where) == 0 ||
+			(kind == "get" && len(op) != 3) || (kind == "count" && len(op) != 2) || (kind != "get" && kind != "count") {
+			return nil, fmt.Errorf("invalid lookup operation; use [\"get\",[[\"key\",\"value\"]],[\"field\"]] or [\"count\",[[\"key\",\"value\"]]]")
+		}
+		predicates := map[int]string{}
+		for _, pair := range where {
+			var field, value string
+			if len(pair) != 2 || len(pair[0]) == 0 || len(pair[1]) == 0 ||
+				pair[0][0] != '"' || pair[1][0] != '"' ||
+				json.Unmarshal(pair[0], &field) != nil || json.Unmarshal(pair[1], &value) != nil || len(value) > 512 {
+				return nil, fmt.Errorf("invalid lookup string predicate")
+			}
+			col, ok := t.index[field]
+			if _, duplicate := predicates[col]; !ok || duplicate {
+				return nil, fmt.Errorf("unknown or duplicate lookup predicate field")
+			}
+			predicates[col] = value
+		}
+		var fields []string
+		if kind == "get" {
+			if json.Unmarshal(op[2], &fields) != nil || len(fields) == 0 {
+				return nil, fmt.Errorf("get requires projected fields")
+			}
+			seen := map[string]bool{}
+			for _, field := range fields {
+				if _, ok := t.index[field]; !ok || seen[field] {
+					return nil, fmt.Errorf("unknown or duplicate projected field")
+				}
+				seen[field] = true
+			}
+		}
+		matched := []matchedRow{}
+		hits := 0
+		projectedBytes := 0
+		for rowIndex, cells := range t.cells {
+			ok := true
+			for col, expected := range predicates {
+				var value string
+				if col >= len(cells) || len(cells[col]) == 0 || cells[col][0] != '"' ||
+					json.Unmarshal(cells[col], &value) != nil || value != expected {
+					ok = false
+					break
+				}
+			}
+			if !ok {
+				continue
+			}
+			hits++
+			if kind == "get" {
+				row := matchedRow{Ordinal: rowIndex + 1, Values: map[string]json.RawMessage{}}
+				for _, field := range fields {
+					col := t.index[field]
+					if col < len(cells) && cells[col] != nil {
+						projectedBytes += len(field) + len(cells[col]) + 5
+						row.Values[field] = cells[col]
+					}
+				}
+				projectedBytes += 40
+				if projectedBytes+out.Len() > filterLimit {
+					return nil, fmt.Errorf("lookup output exceeds result bound; reduce projection")
+				}
+				matched = append(matched, row)
+			}
+		}
+		item := answer{Hits: hits}
+		if kind == "get" {
+			item.Rows = &matched
+		}
+		encoded, err := json.Marshal(item)
+		if err != nil || len(encoded)+out.Len()+3 > filterLimit {
+			return nil, fmt.Errorf("lookup output exceeds result bound")
+		}
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		out.Write(encoded)
+	}
+	out.WriteString("]\n")
+	now := time.Now()
+	_ = os.Chtimes(path, now, now)
+	return out.Bytes(), nil
 }

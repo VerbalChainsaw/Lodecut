@@ -384,6 +384,12 @@ func nativeRecall(path string, args []string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(args) >= 3 && args[2] == "--lookup" {
+		return lookupRowsRecall(raw, path, args)
+	}
+	if len(args) >= 3 && args[2] == "--rows" {
+		return selectedRowsRecall(raw, path, args)
+	}
 	if len(args) >= 3 && (args[2] == "--table-page" || args[2] == "--table-dict-page") {
 		return tablePageRecall(raw, id, path, args)
 	}
