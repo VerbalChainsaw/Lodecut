@@ -11,7 +11,7 @@ import (
 
 // Manual mode only: table output is for people/models, never a drop-in JSON
 // document. Keep values as raw JSON lexemes (no float64 conversions), reject
-// duplicate keys or a change of field order. "-" means missing; it cannot be a
+// duplicate keys; presentation modes also reject order changes. "-" means missing; it cannot be a
 // serialized JSON value, and the string "-" still has quotes. Original framing,
 // indentation, escapes and line endings are always available from exact recall.
 var asciiKey = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_.-]{0,63}$")
@@ -24,7 +24,14 @@ type schemaRows struct {
 	cells  [][]json.RawMessage
 }
 
-func parseRows(raw []byte) *schemaRows {
+func parseRows(raw []byte) *schemaRows { return parseRowsMode(raw, true) }
+
+// Exact typed lookup does not depend on object key order. RG's summary event
+// reverses the usual type/data order; rejecting that valid JSON would force
+// every search response raw. Keep older presentation modes strict.
+func parseLookupTable(raw []byte) *schemaRows { return parseRowsMode(raw, false) }
+
+func parseRowsMode(raw []byte, ordered bool) *schemaRows {
 	top := bytes.TrimSpace(raw)
 	if len(top) == 0 {
 		return nil
@@ -81,6 +88,10 @@ func parseRows(raw []byte) *schemaRows {
 		}
 		var cells []json.RawMessage
 		last := -1
+		var seen map[int]bool
+		if !ordered {
+			seen = map[int]bool{}
+		}
 		for d.More() {
 			key, e := d.Token()
 			k, ok := key.(string)
@@ -96,8 +107,15 @@ func parseRows(raw []byte) *schemaRows {
 				index[k] = n
 				keys = append(keys, k)
 			}
-			if n <= last {
-				return nil
+			if ordered {
+				if n <= last {
+					return nil
+				}
+			} else {
+				if seen[n] {
+					return nil
+				}
+				seen[n] = true
 			}
 			last = n
 			var value json.RawMessage

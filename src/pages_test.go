@@ -285,3 +285,20 @@ func TestSelectivePagesPreviewOnly(t *testing.T) {
 		t.Fatal("disabled recovery transformed")
 	}
 }
+
+// Real ripgrep summary events put data before type. Exact lookup can accept
+// that without changing strict table presentation or allowing duplicate keys.
+func TestLookupReorderedSearchEvents(t *testing.T) {
+	raw := []byte("{\"type\":\"begin\",\"data\":{\"path\":\"a\"}}\n{\"type\":\"match\",\"data\":{}}\n{\"type\":\"end\",\"data\":{}}\n{\"data\":{},\"type\":\"summary\"}\n")
+	if parseRows(raw) != nil {
+		t.Fatal("strict presentation changed")
+	}
+	result, err := lookupRows(raw, `[["group",[],"type"]]`)
+	if err != nil || string(result) != "[{\"groups\":[[\"begin\",1],[\"match\",1],[\"end\",1],[\"summary\",1]],\"hits\":4}]\n" {
+		t.Fatalf("query: %s %v", result, err)
+	}
+	dup := bytes.Replace(raw, []byte(`"data":{},"type":"summary"`), []byte(`"type":"summary","type":"match"`), 1)
+	if parseLookupTable(dup) != nil {
+		t.Fatal("duplicate admitted")
+	}
+}

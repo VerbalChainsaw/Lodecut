@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -331,7 +332,7 @@ func compactCatalog(raw []byte, already int) []byte {
 	if already != 0 || len(raw) < 512 || !eligibleNative(raw) {
 		return raw
 	}
-	t := parseRows(raw)
+	t := parseLookupTable(raw)
 	if t == nil {
 		return raw
 	}
@@ -351,6 +352,29 @@ func compactCatalog(raw []byte, already int) []byte {
 		return raw
 	}
 	return b.Bytes()
+}
+
+// Known query in the same command: use the completed producer exactly once.
+// The explicit human view is profitable only with its real recovery hint.
+func compactQuery(raw []byte, already int, spec string) ([]byte, bool) {
+	if already != 0 || len(raw) < 512 || !eligibleNative(raw) {
+		return raw, false
+	}
+	result, err := lookupRows(raw, spec)
+	if err != nil {
+		return raw, false
+	}
+	id := nativeID(raw)
+	result = append(result, []byte(pickRecoveryHint(id)+"\n")...)
+	base := estimatedTokens(raw)
+	cost := estimatedTokens(result) + pageInitialCost()
+	if len(result) >= len(raw) || base-cost < 64 || cost*100 > base*80 {
+		return raw, false
+	}
+	if publishNative(raw, id) != nil {
+		return raw, false
+	}
+	return result, true
 }
 
 func tablePageRecall(raw []byte, id, path string, args []string) ([]byte, error) {
@@ -475,35 +499,105 @@ func selectedRowsRecall(raw []byte, path string, args []string) ([]byte, error) 
 // retained, original ordinals and exact numeric lexemes. No model or producer
 // is asked to infer or rerun anything.
 func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
-	if len(args) != 4 || len(args[3]) > 65536 || !utf8.ValidString(args[3]) {
+	if len(args) != 4 {
 		return nil, fmt.Errorf("use recall HASH --lookup JSON_OPERATIONS")
 	}
-	t := parseRows(raw)
+	out, err := lookupRows(raw, args[3])
+	if err == nil {
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+	}
+	return out, err
+}
+
+// Parse and validate the entire shape before a query can start a producer.
+// Field membership and cell types require the actual completed result.
+func parseLookupOps(spec string) ([][]json.RawMessage, error) {
+	var ops [][]json.RawMessage
+	if len(spec) > 65536 || !utf8.ValidString(spec) || json.Unmarshal([]byte(spec), &ops) != nil || len(ops) == 0 {
+		return nil, fmt.Errorf("lookup requires get/count/related/sum/group tuples")
+	}
+	for _, op := range ops {
+		var kind string
+		var where [][]json.RawMessage
+		if len(op) < 2 || json.Unmarshal(op[0], &kind) != nil || json.Unmarshal(op[1], &where) != nil ||
+			(len(where) == 0 && (kind != "sum" && kind != "group" || where == nil)) {
+			return nil, fmt.Errorf("invalid lookup operation or predicate")
+		}
+		if (kind == "get" || kind == "sum" || kind == "group") && len(op) == 3 || kind == "count" && len(op) == 2 || kind == "related" && len(op) == 4 {
+		} else {
+			return nil, fmt.Errorf("invalid lookup operation; use get, count, related, sum or group")
+		}
+		seen := map[string]bool{}
+		for _, pair := range where {
+			var field, value string
+			if len(pair) != 2 || len(pair[0]) == 0 || len(pair[1]) == 0 || pair[0][0] != '"' || pair[1][0] != '"' ||
+				json.Unmarshal(pair[0], &field) != nil || json.Unmarshal(pair[1], &value) != nil || !asciiKey.MatchString(field) || len(value) > 512 || seen[field] {
+				return nil, fmt.Errorf("invalid or duplicate lookup string predicate")
+			}
+			seen[field] = true
+		}
+		if kind == "count" {
+			continue
+		}
+		projection := 2
+		if kind == "related" || kind == "group" {
+			var field string
+			if len(op[2]) == 0 || op[2][0] != '"' || json.Unmarshal(op[2], &field) != nil || !asciiKey.MatchString(field) {
+				return nil, fmt.Errorf("invalid related/group field")
+			}
+			if kind == "group" {
+				continue
+			}
+			projection = 3
+		}
+		var fields []string
+		if json.Unmarshal(op[projection], &fields) != nil || len(fields) == 0 || len(fields) > 32 {
+			return nil, fmt.Errorf("invalid lookup projection")
+		}
+		seen = map[string]bool{}
+		for _, field := range fields {
+			if !asciiKey.MatchString(field) || seen[field] {
+				return nil, fmt.Errorf("invalid or duplicate projected field")
+			}
+			seen[field] = true
+		}
+	}
+	return ops, nil
+}
+
+func lookupRows(raw []byte, spec string) ([]byte, error) {
+	operations, err := parseLookupOps(spec)
+	if err != nil {
+		return nil, err
+	}
+	t := parseLookupTable(raw)
 	if t == nil {
 		return nil, fmt.Errorf("original is not a supported ordered array or NDJSON; use --full")
-	}
-	var operations [][]json.RawMessage
-	if json.Unmarshal([]byte(args[3]), &operations) != nil || len(operations) == 0 {
-		return nil, fmt.Errorf("lookup requires an array of get/count/related operation tuples")
 	}
 	type matchedRow struct {
 		Ordinal int                        `json:"ordinal"`
 		Values  map[string]json.RawMessage `json:"values"`
 	}
+	type groupCount struct {
+		Value string `json:"value"`
+		Count int    `json:"count"`
+	}
 	type answer struct {
-		Hits     int           `json:"hits"`
-		Rows     *[]matchedRow `json:"rows,omitempty"`
-		SeedHits *int          `json:"seed_hits,omitempty"`
+		Sums     map[string]json.RawMessage `json:"sums,omitempty"`
+		Groups   *[][2]any                  `json:"groups,omitempty"`
+		Hits     int                        `json:"hits"`
+		Rows     *[]matchedRow              `json:"rows,omitempty"`
+		SeedHits *int                       `json:"seed_hits,omitempty"`
 	}
 	var out bytes.Buffer
 	out.WriteByte('[')
 	for i, op := range operations {
 		var kind string
 		var where [][]json.RawMessage
-		if len(op) < 2 || json.Unmarshal(op[0], &kind) != nil || json.Unmarshal(op[1], &where) != nil || len(where) == 0 ||
-			(kind == "get" && len(op) != 3) || (kind == "count" && len(op) != 2) || (kind == "related" && len(op) != 4) || (kind != "get" && kind != "count" && kind != "related") {
-			return nil, fmt.Errorf("invalid lookup operation; use get, count or related tuples")
-		}
+		// Shape and string types were validated before any data lookup.
+		_ = json.Unmarshal(op[0], &kind)
+		_ = json.Unmarshal(op[1], &where)
 		predicates := map[int]string{}
 		for _, pair := range where {
 			var field, value string
@@ -533,7 +627,17 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 			}
 			projection = 3
 		}
-		if kind != "count" {
+		groupCol := -1
+		if kind == "group" {
+			var field string
+			_ = json.Unmarshal(op[2], &field)
+			var ok bool
+			groupCol, ok = t.index[field]
+			if !ok {
+				return nil, fmt.Errorf("unknown group field")
+			}
+		}
+		if kind != "count" && kind != "group" {
 			if json.Unmarshal(op[projection], &fields) != nil || len(fields) == 0 {
 				return nil, fmt.Errorf("get requires projected fields")
 			}
@@ -585,12 +689,47 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 		matched := []matchedRow{}
 		hits := 0
 		projectedBytes := 0
+		sums := map[string]*big.Int{}
+		if kind == "sum" {
+			for _, field := range fields {
+				sums[field] = new(big.Int)
+			}
+		}
+		groups := []groupCount{}
+		groupIndex := map[string]int{}
 		for rowIndex, cells := range t.cells {
 			if !matches(cells) {
 				continue
 			}
 			hits++
-			if kind != "count" {
+			if kind == "sum" {
+				for _, field := range fields {
+					col := t.index[field]
+					if col >= len(cells) || len(cells[col]) == 0 || len(cells[col]) > 128 {
+						return nil, fmt.Errorf("sum requires bounded integer values in every matched row")
+					}
+					v, ok := new(big.Int).SetString(string(cells[col]), 10)
+					if !ok {
+						return nil, fmt.Errorf("sum requires bounded integer values in every matched row")
+					}
+					sums[field].Add(sums[field], v)
+				}
+			} else if kind == "group" {
+				var val string
+				if groupCol >= len(cells) || len(cells[groupCol]) == 0 || cells[groupCol][0] != '"' || json.Unmarshal(cells[groupCol], &val) != nil {
+					return nil, fmt.Errorf("group requires string values in every matched row")
+				}
+				if i, ok := groupIndex[val]; ok {
+					groups[i].Count++
+				} else {
+					projectedBytes += len(cells[groupCol]) + 48
+					if projectedBytes+out.Len() > filterLimit {
+						return nil, fmt.Errorf("group output exceeds result bound")
+					}
+					groupIndex[val] = len(groups)
+					groups = append(groups, groupCount{val, 1})
+				}
+			} else if kind != "count" {
 				row := matchedRow{Ordinal: rowIndex + 1, Values: map[string]json.RawMessage{}}
 				for _, field := range fields {
 					col := t.index[field]
@@ -607,7 +746,20 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 			}
 		}
 		item := answer{Hits: hits, SeedHits: seedHits}
-		if kind != "count" {
+		if kind == "sum" {
+			item.Sums = map[string]json.RawMessage{}
+			for field, value := range sums {
+				item.Sums[field] = json.RawMessage(value.String())
+			}
+		} else if kind == "group" {
+			// Compact, ordinary JSON tuples [string,count] avoid repeating two
+			// property names for every group; first occurrence order is retained.
+			tuples := make([][2]any, 0, len(groups))
+			for _, g := range groups {
+				tuples = append(tuples, [2]any{g.Value, g.Count})
+			}
+			item.Groups = &tuples
+		} else if kind != "count" {
 			item.Rows = &matched
 		}
 		encoded, err := json.Marshal(item)
@@ -620,7 +772,5 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 		out.Write(encoded)
 	}
 	out.WriteString("]\n")
-	now := time.Now()
-	_ = os.Chtimes(path, now, now)
 	return out.Bytes(), nil
 }

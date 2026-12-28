@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -90,13 +91,15 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		c.Stderr = c.Stdout
 	}
 	var ok atomic.Bool
+	querySpec, isQuery := strings.CutPrefix(presentation, "query:")
+	var queryApplied atomic.Bool
 	done := make(chan error, 1)
 	go func() {
 		if mode == "Run" {
 			// An explicit command can produce data for any client. Keep structured,
 			// failed and incomplete outputs raw; only compact completed human text.
 			initial, interval := firstPreview, nextPreview
-			if presentation == "pages" || presentation == "pages_preview" || presentation == "catalog" {
+			if presentation == "pages" || presentation == "pages_preview" || presentation == "catalog" || isQuery {
 				initial, interval = 0, 0
 			}
 			err := filterCore(r, stdout, func(raw []byte, n int) []byte {
@@ -105,6 +108,11 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 				}
 				if focus != nil {
 					return focus.view(raw, n)
+				}
+				if isQuery {
+					result, applied := compactQuery(raw, n, querySpec)
+					queryApplied.Store(applied)
+					return result
 				}
 				switch presentation {
 				case "search":
@@ -165,6 +173,16 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 	_ = feed.Close()
 	_ = w.Close()
 	ferr := <-done
+	noticeBytes := int64(0)
+	noticeOK := true
+	if isQuery && err == nil && !leftRunning && ferr == nil && !queryApplied.Load() {
+		// runChild has closed its child pipe handles. Write to the original
+		// caller-facing stderr and count our notice only in view, not raw.
+		const note = "[Lodecut: query not applied; original stdout shown.]\n"
+		n, e := io.WriteString(stderr, note)
+		noticeBytes = int64(n)
+		noticeOK = e == nil && n == len(note)
+	}
 	// Finish stdout before the final compact stderr write. While the
 	// producer is running, each channel can still display bounded previews
 	// or stream directly after its capture ceiling is exceeded.
@@ -185,7 +203,7 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 	if tap != nil {
 		tap.exited = !leftRunning && (err == nil || exited)
 	}
-	complete := !leftRunning && (err == nil || exited) && ferr == nil && serr == nil &&
+	complete := !leftRunning && (err == nil || exited) && ferr == nil && serr == nil && noticeOK &&
 		completeCounts(rawOut, rawErr, viewOut, viewErr) && (mode != "Stderr" || stderrWriter != nil) &&
 		(observedMode != "Rerun" || tap != nil)
 	code := 0
@@ -206,8 +224,10 @@ func runTerminalTapped(mode, observedMode, receipt string, argv []string, stdin 
 		policy := ""
 		if presentation == "search" || presentation == "pages" || presentation == "pages_preview" || presentation == "catalog" {
 			policy = "explicit_" + presentation
+		} else if isQuery {
+			policy = "explicit_query"
 		}
-		observePortableResultPolicy(metricsAppOf(appDir()), "", "", cwd, typedCommand(argv), "pipe", rawOut.bytes()+rawErr.bytes(), viewOut.bytes()+viewErr.bytes(), complete, code, err == nil || exited, policy)
+		observePortableResultPolicy(metricsAppOf(appDir()), "", "", cwd, typedCommand(argv), "pipe", rawOut.bytes()+rawErr.bytes(), viewOut.bytes()+viewErr.bytes()+noticeBytes, complete, code, err == nil || exited, policy)
 	} else {
 		observeCompletion(receipt, observedMode, code, rawOut.bytes(), rawErr.bytes(), viewOut.bytes(), viewErr.bytes(), complete)
 	}
