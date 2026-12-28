@@ -114,5 +114,4 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 
 ## December 28 offline successor qualification
 
-[Native compression matrix and exact receipts](docs/evidence/overnight-20261228.md): e188a55 repairs oversized-middle selective preview admission; 84 cases per Windows/Linux, 120 exact mode invocations per host, 511 Go pass events across native lanes, no eligible failures. Actual Windows net selective evidence cost 385,378 -> 51,762 proxy tokens versus stable; direct two-query stock controls still win. Stable 1.6.3 unchanged. No provider calls. 
-
+[Native compression matrix and exact receipts](docs/evidence/overnight-20261228.md): e188a55 repairs oversized-middle selective preview admission; 84 cases per Windows/Linux, 120 exact mode invocations per host, 511 Go pass events across native lanes, no eligible failures. Actual Windows net selective evidence cost 385,378 -> 51,762 proxy tokens versus stable; direct two-query stock controls still win. Stable 1.6.3 unchanged. No provider calls.
