@@ -1,0 +1,41 @@
+{
+  "text_source_sizes": {
+    "system/message/system-prompt": {
+      "utf8_bytes": 69993,
+      "o200k_proxy_tokens": 15006
+    },
+    "user/message/user": {
+      "utf8_bytes": 1015,
+      "o200k_proxy_tokens": 209
+    },
+    "user/message/agent-instructions": {
+      "utf8_bytes": 19333,
+      "o200k_proxy_tokens": 4013
+    },
+    "user/message/runtime-context": {
+      "utf8_bytes": 881,
+      "o200k_proxy_tokens": 211
+    },
+    "user/message/skill-catalog": {
+      "utf8_bytes": 46805,
+      "o200k_proxy_tokens": 10013
+    }
+  },
+  "source": "already-settled A1 native synthetic benchmark, Dec 27",
+  "provider": "deepseek-official",
+  "model": "deepseek-flash",
+  "full_tools": 222,
+  "full_schema_bytes": 251655,
+  "shell_schema_bytes": 3509,
+  "shell_tools": 1,
+  "schema_proxy_tokens_o200k_full_shell": [
+    59435,
+    764
+  ],
+  "deferred_flags_in_historical_header": 0,
+  "recorded_tool_update": null,
+  "native_route_metadata_verified": false,
+  "subset_counterfactual_not_loaded": true,
+  "new_inference": false,
+  "original_header_sha256": "74b8d4a96ee22bf1c19b503af8dfd23f2cb13c0cbfacdcd8793bf0b089d9275d"
+}

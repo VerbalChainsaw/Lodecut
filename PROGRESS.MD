@@ -119,3 +119,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## End-to-end economy research (Dec 28)
 
 [Research and receipts](docs/research/END-TO-END-TOKEN-ECONOMY.md): six actual native compound runs, exact one-execution and late batch, stock file-first wins on evidence cost. Native DSH SDK deferral projection four checks passed offline; account route unqualified.
+
+## End-to-end Phase 2
+
+[Evidence](docs/evidence/research-economy-phase2-20261228.md): 14 native producer/adapter checks; actual historical Flash schema cost and five installed SDK wire tests; fresh adapter metadata 175/13, zero net savings. No new inference; stable unchanged.

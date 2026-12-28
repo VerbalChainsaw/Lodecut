@@ -1,0 +1,83 @@
+{
+  "platform": "posix",
+  "binary_sha256": "fa11232fbaa0eb6fece27566077050e6910630106b05cc46ff5bd8ec53af92c8",
+  "cases": [
+    {
+      "case": "human",
+      "raw_bytes": 10550,
+      "view_bytes": 1975,
+      "reason": "shortened",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "machine",
+      "raw_bytes": 40238,
+      "view_bytes": 40238,
+      "reason": "compound_machine",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "private",
+      "raw_bytes": 10576,
+      "view_bytes": 10576,
+      "reason": "private_command",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "named",
+      "raw_bytes": 10581,
+      "view_bytes": 10581,
+      "reason": "compound_ineligible",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "source",
+      "raw_bytes": 10887,
+      "view_bytes": 10887,
+      "reason": "compound_source",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "small",
+      "raw_bytes": 43,
+      "view_bytes": 43,
+      "reason": "compound_small",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "failed",
+      "raw_bytes": 10530,
+      "view_bytes": 10530,
+      "reason": "producer_failed",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 7,
+      "envelope_preserved": true
+    }
+  ]
+}

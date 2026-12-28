@@ -1,0 +1,54 @@
+{
+  "date_utc": "2026-12-28",
+  "latest_observed_at": "2026-12-28T05:59:55.004857+00:00",
+  "coverage": [
+    {
+      "role": "codex",
+      "placement": "normal",
+      "ledger": "hook-observations",
+      "status": "read",
+      "bytes": 31103,
+      "rows": 132
+    },
+    {
+      "role": "codex",
+      "placement": "normal",
+      "ledger": "portable-observations",
+      "status": "read",
+      "bytes": 47880,
+      "rows": 248
+    },
+    {
+      "role": "claude",
+      "placement": "normal",
+      "ledger": "portable-observations",
+      "status": "read",
+      "bytes": 14500,
+      "rows": 54
+    }
+  ],
+  "native_reconciled_opportunities": [
+    "Lodecut local savings, last 30 UTC days (bytes measured at adapter boundary; approx tokens = bytes / 4, not billing)",
+    "Sources: 2 bounded receipt files; 0 rejected/inaccessible; 0 near daily cap. Unknown includes bypasses without byte counts. Missing, clipped or unsupported streams can be unmeasured. Host post-results can already be truncated.",
+    "Opportunity map (measured adapter bytes, not potential model savings)",
+    "APP  CATEGORY  completed  unchanged  unknown  original-B  view-B  unchanged-B",
+    "claude  compound_machine  15  15  0  309299  309299  309299",
+    "claude  private_command  33  33  0  284094  284094  284094",
+    "claude  compound_ineligible  2  2  0  81586  81586  81586",
+    "codex  compound  96  96  0  18986  18986  18986",
+    "claude  producer_failed  2  2  0  15306  15306  15306",
+    "codex  raw_or_not_profitable  17  17  0  3941  3941  3941",
+    "claude  compound_no_profitable_view  1  1  0  2821  2821  2821",
+    "codex  unchanged  8  8  0  2699  2699  2699",
+    "codex  private_command  1  1  0  6  6  6",
+    "codex  incomplete  0  0  10  0  0  0",
+    "codex  unsupported  0  0  2  0  0  0",
+    "claude  incomplete  0  0  1  0  0  0",
+    "Known retrieval bytes: 0. Unknown results are not measured; protected/private/failed results may intentionally remain raw. Expanded views may preserve access to evidence. Unchanged bytes are investigation targets, not promised savings."
+  ],
+  "native_total": [
+    "TOTAL  -  0/175/13  2  0  718738  718738  0  0  0.0",
+    "Measured net: 0 B (+0.0% of observed original bytes), 175 completed comparisons, 13 unknown; includes known retrieval, not model cost."
+  ],
+  "binary_sha256": "9d7f189792c39c496f8bdc17c1d0a9155fc1fc3f6958cb1e1f93e7996513c346"
+}

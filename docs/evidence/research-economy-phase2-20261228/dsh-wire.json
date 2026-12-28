@@ -1,0 +1,64 @@
+{
+  "sdk": "0.3.0-rc.4",
+  "builtin_flash_tool_update": "addition-only",
+  "transport": "installed Messages adapter, in-process mocked fetch, no external network",
+  "actual_account_route": false,
+  "synthetic_catalog": true,
+  "cases": [
+    {
+      "name": "full",
+      "wire_tools": 222,
+      "marked_deferred": 0,
+      "initial_immediate_tools": 222,
+      "additions": 0,
+      "tool_schema_wire_bytes": 264503,
+      "request_body_bytes": 264724,
+      "mock_stream_received": true,
+      "tool_change_beta_present": false
+    },
+    {
+      "name": "fixed-slim",
+      "wire_tools": 12,
+      "marked_deferred": 0,
+      "initial_immediate_tools": 12,
+      "additions": 0,
+      "tool_schema_wire_bytes": 14271,
+      "request_body_bytes": 14492,
+      "mock_stream_received": true,
+      "tool_change_beta_present": false
+    },
+    {
+      "name": "deferred-catalog",
+      "wire_tools": 222,
+      "marked_deferred": 210,
+      "initial_immediate_tools": 12,
+      "additions": 0,
+      "tool_schema_wire_bytes": 268913,
+      "request_body_bytes": 269134,
+      "mock_stream_received": true,
+      "tool_change_beta_present": false
+    },
+    {
+      "name": "add-one",
+      "wire_tools": 222,
+      "marked_deferred": 210,
+      "initial_immediate_tools": 12,
+      "additions": 1,
+      "tool_schema_wire_bytes": 268913,
+      "request_body_bytes": 269301,
+      "mock_stream_received": true,
+      "tool_change_beta_present": true
+    },
+    {
+      "name": "unsupported-route",
+      "wire_tools": 222,
+      "marked_deferred": 0,
+      "initial_immediate_tools": 222,
+      "additions": 0,
+      "tool_schema_wire_bytes": 264503,
+      "request_body_bytes": 264724,
+      "mock_stream_received": true,
+      "tool_change_beta_present": false
+    }
+  ]
+}

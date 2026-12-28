@@ -102,3 +102,7 @@ Run offline deterministic checks first on Windows + native Linux, reuse existing
 ### Current verdict
 
 Research kickoff and first falsifiable experiments complete; production changes are not authorized by this research-only work. Compound explicit single-execution recovery is demonstrably safe in tested cases, but Lodecut loses to improved stock file-first on evidence-only cost. Native SDK deferral is a concrete implementation opportunity, not live-qualified. File-first visual/text work has real boundary proof; optimized-stock complete-task model trial is outstanding, with exact scope and acceptance above. Stop here rather than buy or simulate provider results. No recurring schedules created.
+
+## Phase 2 completed
+
+[Actual fresh metadata, native result boundary and deferred wire research](../evidence/research-economy-phase2-20261228.md). Current observed protected/machine/ineligible/failure categories dominate; no safety relaxation. Historical Flash 59,435 schema proxy tokens vs 764 shell-only; five SDK wire/mock checks passed. Next: optimize typed capture vs file-first stock and qualify disposable native route.

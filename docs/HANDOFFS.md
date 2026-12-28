@@ -117,3 +117,7 @@ Read [large overnight qualification](evidence/overnight-20261228.md), exact sour
 ## End-to-end research checkpoint
 
 Read [five-lane research program](research/END-TO-END-TOKEN-ECONOMY.md). Next: fresh eligible-compound reason coverage and actual disposable DSH profile/header qualification, then optimized-stock matched task trials with finite approval. No new provider calls or active profile changes.
+
+## Phase 2 research checkpoint
+
+Read [Phase 2 results](evidence/research-economy-phase2-20261228.md); next typed capture/batched retrieval vs strongest stock, reason-only eligibility instrumentation, then disposable actual native profile/header qualification. DSH RPC was down; existing historical journal read directly, no restart. Do not claim authenticated deferral or paid savings.
