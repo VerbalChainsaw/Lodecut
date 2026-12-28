@@ -1,0 +1,83 @@
+{
+  "platform": "nt",
+  "binary_sha256": "f0bc4d17372d8bd61d6b5464c5fde8ab366fc8ab0ea46cc2424e1e83dda5cd6b",
+  "cases": [
+    {
+      "case": "human",
+      "raw_bytes": 10711,
+      "view_bytes": 2010,
+      "reason": "shortened",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "machine",
+      "raw_bytes": 40560,
+      "view_bytes": 40560,
+      "reason": "compound_machine",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "private",
+      "raw_bytes": 10738,
+      "view_bytes": 10738,
+      "reason": "private_command",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "named",
+      "raw_bytes": 10743,
+      "view_bytes": 10743,
+      "reason": "compound_protection_guard",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "source",
+      "raw_bytes": 11049,
+      "view_bytes": 11049,
+      "reason": "compound_source",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "small",
+      "raw_bytes": 45,
+      "view_bytes": 45,
+      "reason": "compound_small",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 0,
+      "envelope_preserved": true
+    },
+    {
+      "case": "failed",
+      "raw_bytes": 10690,
+      "view_bytes": 10690,
+      "reason": "producer_failed",
+      "once": true,
+      "prehook_unchanged": true,
+      "exact_original_or_raw": true,
+      "exit": 7,
+      "envelope_preserved": true
+    }
+  ]
+}

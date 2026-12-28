@@ -106,3 +106,7 @@ Research kickoff and first falsifiable experiments complete; production changes 
 ## Phase 2 completed
 
 [Actual fresh metadata, native result boundary and deferred wire research](../evidence/research-economy-phase2-20261228.md). Current observed protected/machine/ineligible/failure categories dominate; no safety relaxation. Historical Flash 59,435 schema proxy tokens vs 764 shell-only; five SDK wire/mock checks passed. Next: optimize typed capture vs file-first stock and qualify disposable native route.
+
+## Phase 3 completed
+
+[Typed Pick, exact recovery, strongest native stock comparison and finer guard reasons](../evidence/research-economy-phase3-20261228.md). Pick improved Focus proxy by 18.73% on Windows but still loses to minimized native stock. Next prioritize actual native disposable profile and larger selected evidence; no forced compaction.

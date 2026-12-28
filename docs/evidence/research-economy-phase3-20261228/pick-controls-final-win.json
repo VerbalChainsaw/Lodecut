@@ -1,0 +1,66 @@
+{
+  "binary_sha256": "369fdcef17469e02484a23c1ed7b076c4a3d4e7b9fb65ef4581ea6b4405c065a",
+  "platform": "nt",
+  "cases": [
+    {
+      "name": "literal_regex_overlap_context",
+      "passed": true
+    },
+    {
+      "name": "absent_counts_and_exact_recovery",
+      "passed": true
+    },
+    {
+      "name": "no_final_lf",
+      "passed": true
+    },
+    {
+      "name": "literal_not_regex_and_dash_value",
+      "passed": true
+    },
+    {
+      "name": "small_raw",
+      "passed": true
+    },
+    {
+      "name": "all_selected_raw",
+      "passed": true
+    },
+    {
+      "name": "structured_machine_raw",
+      "passed": true
+    },
+    {
+      "name": "binary_raw",
+      "passed": true
+    },
+    {
+      "name": "invalid_utf8_raw",
+      "passed": true
+    },
+    {
+      "name": "six_invalid_arguments_do_not_execute",
+      "passed": true
+    },
+    {
+      "name": "disabled_recall_raw",
+      "passed": true
+    },
+    {
+      "name": "stdin_preserved",
+      "passed": true
+    },
+    {
+      "name": "actual_unittest_failure_preserves_everything_except_measured_time",
+      "passed": true
+    },
+    {
+      "name": "side_by_side_recovery_keeps_exact_executable",
+      "passed": true
+    },
+    {
+      "name": "hardlink_different_profile_path_is_not_short_alias",
+      "passed": true
+    }
+  ]
+}

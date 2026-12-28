@@ -123,3 +123,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## End-to-end Phase 2
 
 [Evidence](docs/evidence/research-economy-phase2-20261228.md): 14 native producer/adapter checks; actual historical Flash schema cost and five installed SDK wire tests; fresh adapter metadata 175/13, zero net savings. No new inference; stable unchanged.
+
+## End-to-end Phase 3
+
+[Phase 3 evidence](docs/evidence/research-economy-phase3-20261228.md): a5eb2db Pick and reason-only diagnostics; 30 native control groups, exact compound comparison and four guarded subcategories. Optimized stock still beats literal selected evidence. No stable promotion or inference.

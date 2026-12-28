@@ -121,3 +121,7 @@ Read [five-lane research program](research/END-TO-END-TOKEN-ECONOMY.md). Next: f
 ## Phase 2 research checkpoint
 
 Read [Phase 2 results](evidence/research-economy-phase2-20261228.md); next typed capture/batched retrieval vs strongest stock, reason-only eligibility instrumentation, then disposable actual native profile/header qualification. DSH RPC was down; existing historical journal read directly, no restart. Do not claim authenticated deferral or paid savings.
+
+## Phase 3 research checkpoint
+
+Read [Phase 3 experiments](evidence/research-economy-phase3-20261228.md). Reuse stronger native shell redirection and rg control (not Python-only or raw). Next native disposable DSH profile/header admission; no global tool stripping or unattended live model calls.
