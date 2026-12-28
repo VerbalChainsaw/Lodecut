@@ -1,0 +1,14 @@
+{
+  "corpus_sha256": "98eee1027e897e603fa26cfe42a7386db7e24039a51a92f903b3db8211cbe2b9",
+  "records": 44,
+  "raw_bytes": 9050,
+  "catalog_bytes": 196,
+  "lookup_bytes": 586,
+  "seed": "TestCompactPagesCostGateAndPassThrough/short",
+  "related_rows": 4,
+  "fail_count": 0,
+  "exact": true,
+  "exact_after_source_deleted": true,
+  "real_missing_join_rejected": true,
+  "binary_sha256": "287e22c05b55306204b65630c1d174a297015bf351058ac0383647ce9ea18d81"
+}

@@ -1,0 +1,166 @@
+{
+  "model": "qwen2.5:3b",
+  "manifest_sha256": "cd232a7a8d590449a99eb8fe29b614ef9bf3624d2d17faa496e1135ba4188be0",
+  "local_only": true,
+  "gpu_selection": "1",
+  "cases": [
+    {
+      "fixture": "case-0",
+      "arm": "catalog",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 230,
+      "eval_count": 71,
+      "elapsed_seconds": 9.312,
+      "plan": {
+        "where_field": "path",
+        "where_value": "src/compact.go",
+        "join_field": "commit",
+        "projection": [
+          "commit",
+          "path",
+          "added",
+          "deleted"
+        ],
+        "absence_field": "path",
+        "absence_value": "absent/definitely-not-present.go"
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1,
+      "answer_hits": 5
+    },
+    {
+      "fixture": "case-0",
+      "arm": "stock",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 177,
+      "eval_count": 71,
+      "elapsed_seconds": 0.61,
+      "plan": {
+        "where_field": "path",
+        "where_value": "src/compact.go",
+        "join_field": "commit",
+        "projection": [
+          "commit",
+          "path",
+          "added",
+          "deleted"
+        ],
+        "absence_field": "path",
+        "absence_value": "absent/definitely-not-present.go"
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1,
+      "answer_hits": 5
+    },
+    {
+      "fixture": "case-1",
+      "arm": "stock",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 183,
+      "eval_count": 77,
+      "elapsed_seconds": 0.594,
+      "plan": {
+        "where_field": "path",
+        "where_value": "tests/research-claude-result-boundary.py",
+        "join_field": "commit",
+        "projection": [
+          "commit",
+          "path",
+          "added",
+          "deleted"
+        ],
+        "absence_field": "path",
+        "absence_value": "absent/definitely-not-present.go"
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1,
+      "answer_hits": 19
+    },
+    {
+      "fixture": "case-1",
+      "arm": "catalog",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 236,
+      "eval_count": 77,
+      "elapsed_seconds": 0.578,
+      "plan": {
+        "where_field": "path",
+        "where_value": "tests/research-claude-result-boundary.py",
+        "join_field": "commit",
+        "projection": [
+          "commit",
+          "path",
+          "added",
+          "deleted"
+        ],
+        "absence_field": "path",
+        "absence_value": "absent/definitely-not-present.go"
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1,
+      "answer_hits": 19
+    },
+    {
+      "fixture": "case-2",
+      "arm": "catalog",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 233,
+      "eval_count": 74,
+      "elapsed_seconds": 0.625,
+      "plan": {
+        "where_field": "path",
+        "where_value": "absent/never-existed.go",
+        "join_field": "commit",
+        "projection": [
+          "commit",
+          "path",
+          "added",
+          "deleted"
+        ],
+        "absence_field": "path",
+        "absence_value": "absent/definitely-not-present.go"
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1,
+      "answer_hits": 0
+    },
+    {
+      "fixture": "case-2",
+      "arm": "stock",
+      "plan_exact": true,
+      "answer_exact": true,
+      "prompt_eval_count": 180,
+      "eval_count": 74,
+      "elapsed_seconds": 0.578,
+      "plan": {
+        "where_field": "path",
+        "where_value": "absent/never-existed.go",
+        "join_field": "commit",
+        "projection": [
+          "commit",
+          "path",
+          "added",
+          "deleted"
+        ],
+        "absence_field": "path",
+        "absence_value": "absent/definitely-not-present.go"
+      },
+      "tool_exit": 0,
+      "error": null,
+      "actual_tool_calls": 1,
+      "answer_hits": 0
+    }
+  ],
+  "cleanup": true,
+  "model_digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"
+}

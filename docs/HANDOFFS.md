@@ -129,3 +129,7 @@ Read [Phase 3 experiments](evidence/research-economy-phase3-20261228.md). Reuse 
 ## Phases 4–6 research checkpoint
 
 Read [actual native profile](evidence/research-economy-phase4-20261228.md), [typed selected rows](evidence/research-economy-phase5-20261228.md), [real local model and exact lookup](evidence/research-economy-phase6-20261228.md). Next: explicit finite native Flash matched full/slim and query-first vs later-unknown with approved budget, or independent offline improvements. Never claim broad matrix model accuracy; use deterministic exact results. Stable unchanged.
+
+## Phases 7–9 research checkpoint
+
+[Evidence and reproducible scripts](evidence/research-economy-phase9-20261228.md). Source fe45228. Practical rule: direct query when known, explicit catalog for late unknown facts, typed exact get/count/related in one batch, no model re-derivation. Final three candidate and three stock real local Qwen planner calls all exact; candidate modestly more costly than strong stock, but huge improvement over prior page/two-round path. Holdout actual Go events established portability. Next typed aggregation and supported native admission; finite live Flash authorization still required. No stable promotion.

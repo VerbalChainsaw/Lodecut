@@ -114,3 +114,7 @@ Research kickoff and first falsifiable experiments complete; production changes 
 ## Phases 4–6 completed
 
 [Phase 4 native AgentLoop scoped admission](../evidence/research-economy-phase4-20261228.md); [Phase 5 real selected structured evidence](../evidence/research-economy-phase5-20261228.md); [Phase 6 actual local Qwen and deterministic lookup](../evidence/research-economy-phase6-20261228.md). Exact lookup is 16/16 per native host; actual local model broad matrix accuracy failed, targeted lookup evidence 15/16 and 607 actual input tokens. No paid calls; stable untouched.
+
+## Phases 7–9 completed
+
+[Capture once, relation batch, actual native local planner](../evidence/research-economy-phase9-20261228.md). Opt-in schema-only catalog, one exact semijoin query for late-discovered related records, actual local model as typed-query planner. Candidate 1,517 vs prior 5,515 Windows proxy; strongest stock 1,478. Native Windows/Linux exact plus real Go-event holdout, 3/3 local model planner/command results each arm. Model planner input 699 vs 540 stock. The throughline is exact projection with minimal evidence and bounded recovery, not blanket compression.

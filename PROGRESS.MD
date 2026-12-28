@@ -131,3 +131,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Phases 4–6
 
 [Native profile](docs/evidence/research-economy-phase4-20261228.md), [structured](docs/evidence/research-economy-phase5-20261228.md), [actual model/lookup](docs/evidence/research-economy-phase6-20261228.md). Source a4de4af, real 696-row corpus and --rows/--lookup candidate, 28 focused Go pass events. Actual Qwen 8 local calls, targeted 15/16 vs broad raw 6/16; deterministic lookup 16/16 per host. No live paid provider proof.
+
+## Phases 7–9: practical exact-query throughline
+
+[Matched native and actual local model evidence](docs/evidence/research-economy-phase9-20261228.md). fe45228 adds opt-in schema-only `--catalog` plus one-batch same-snapshot `related` lookup. 696 public Git records, three exact new task workflows per native host; real 44-event Go holdout exact on both. 1,517 vs 5,515 old Windows proxy, strongest stock 1,478. Actual local planner 3/3 each (699 vs stock 540 input tokens), no model fact restatement. 42 focused Go pass events, 12 real local model calls, zero paid. No stable/profile changes.
