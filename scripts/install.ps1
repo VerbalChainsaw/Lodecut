@@ -31,13 +31,14 @@ $manifestPath = Join-Path $target '.lodecut-install.json'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'src'
 $coreFiles = @('pre.cjs','auto.ps1','lodecut.cjs','SKILL.md','pipeline.toml','lodecut.exe')
 $engineFiles = @('rtk.exe','LICENSE','LICENSE-ENGINE')
-$knownFiles = $coreFiles + $engineFiles
+$hookFile = 'lodecut-hook.exe'
+$knownFiles = $coreFiles + $engineFiles + @($hookFile)
 $hasEngine = Test-Path -LiteralPath (Join-Path $source 'rtk.exe') -PathType Leaf
 # Until version 1.3.0 this was RTK-Codex. An installation takes over from it.
 $oldTarget = Join-Path $skillsRoot 'rtk-output'
 $oldManifestPath = Join-Path $oldTarget '.rtk-install.json'
 $oldFiles = @('pre.cjs','auto.ps1','rtk.cjs','SKILL.md','pipeline.toml','rtk-codex.exe') + $engineFiles
-$payload = if ($hasEngine) { $knownFiles } else { $coreFiles }
+$payload = if ($hasEngine) { $coreFiles + $engineFiles } else { $coreFiles }
 if (!$Uninstall -and $hasEngine -and (Get-FileHash -LiteralPath (Join-Path $source 'rtk.exe')).Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Unexpected optional upstream executable; run prepare.ps1 for the pinned engine.' }
 
 function Read-JsonObject([string]$Path) {
@@ -98,7 +99,8 @@ function Get-Sha256([string]$Path) {
 
 # Match a prior installation of the exact legacy script or native executable.
 $scriptPath = (Join-Path $target 'pre.cjs').Replace('\','/')
-$nativePath = (Join-Path $target 'lodecut.exe').Replace('\','/')
+$consolePath = (Join-Path $target 'lodecut.exe').Replace('\','/')
+$nativePath = (Join-Path $target $hookFile).Replace('\','/')
 if ($scriptPath -match '[%!"$`\p{Cc}\u2018-\u201F]') {
     throw 'CodexHome contains a character that may be expanded by the Codex hook shell.'
 }
@@ -120,6 +122,7 @@ function Get-HookCommand([string]$Program) {
     return "$cmdPath /d /c ""$Program"""
 }
 $nativeCommand = Get-HookCommand $nativePath
+$consoleCommand = Get-HookCommand $consolePath
 $oldCommand = Get-HookCommand (Join-Path $oldTarget 'rtk-codex.exe').Replace('\','/')
 
 # Point the hooks of RTK-Codex to this program, each in its place. Where this
@@ -171,7 +174,24 @@ $hookConfig = if ($null -ne $originalHooks) {
 if ($hookConfig -isnot [System.Collections.IDictionary]) { throw 'Expected an object in hooks.json.' }
 if (!$hookConfig.Contains('hooks')) { $hookConfig.hooks = [ordered]@{} }
 if ($hookConfig.hooks -isnot [System.Collections.IDictionary]) { throw 'hooks.json has an invalid hooks object.' }
-$oldHooks = if ($Uninstall) { 0 } else { Convert-OldHooks $hookConfig.hooks $oldCommand $nativeCommand $legacyPattern }
+$oldHooks = if ($Uninstall) { 0 } else {
+    (Convert-OldHooks $hookConfig.hooks $oldCommand $nativeCommand $legacyPattern)
+}
+# Migrate the previous console executable on all three events, retaining the
+# exact group, timeout and other fields. The host owns trust for the new command.
+$consoleMigrated = 0
+if (!$Uninstall) {
+    foreach ($event in 'PreToolUse','PostToolUse','SessionStart') {
+        foreach ($group in @($hookConfig.hooks[$event])) {
+            if ($null -eq $group -or $group -isnot [System.Collections.IDictionary]) { continue }
+            foreach ($entry in @($group['hooks'])) {
+                if ($entry -is [System.Collections.IDictionary] -and ([string]$entry['command']).Replace('\','/') -eq $consoleCommand.Replace('\','/')) {
+                    $entry['command'] = $nativeCommand; $consoleMigrated++
+                }
+            }
+        }
+    }
+}
 if (!$hookConfig.hooks.Contains('PreToolUse')) { $groups = @() }
 else {
     if ($hookConfig.hooks.PreToolUse -isnot [array]) { throw 'PreToolUse must be an array.' }
@@ -187,9 +207,9 @@ for ($groupIndex=0; $groupIndex -lt $groups.Count; $groupIndex++) {
         $entry = $group.hooks[$hookIndex]
         if ($entry -isnot [System.Collections.IDictionary]) { throw 'Expected hook object.' }
         $normalized = ([string]$entry['command']).Replace('\','/')
-        if ($normalized -notlike '*lodecut-output/pre.cjs*' -and $normalized -notlike '*lodecut-output/lodecut.exe*') { continue }
+        if ($normalized -notlike '*lodecut-output/pre.cjs*' -and $normalized -notlike '*lodecut-output/lodecut.exe*' -and $normalized -notlike '*lodecut-output/lodecut-hook.exe*') { continue }
         $legacy = $normalized -match $legacyPattern
-        $native = $normalized -eq $nativeCommand.Replace('\','/')
+        $native = $normalized -eq $nativeCommand.Replace('\','/') -or $normalized -eq $consoleCommand.Replace('\','/')
         if ($entry['type'] -ne 'command' -or $group['matcher'] -cne '^Bash$' -or (!$legacy -and !$native) -or
             $entry.Contains('commandWindows') -or $entry.Contains('command_windows')) {
             throw 'Conflicting Lodecut hook. Review the existing definition before installation.'
@@ -215,8 +235,9 @@ foreach ($added in $addedHooks) {
     }
     $added.Others = @(foreach ($group in $added.Groups) {
         if ($group -isnot [System.Collections.IDictionary] -or $group.hooks -isnot [array]) { throw "Unexpected $hookEvent group in hooks.json." }
-        $others = @($group.hooks | Where-Object { ([string]$_['command']).Replace('\','/') -ne $nativeCommand.Replace('\','/') })
+        $others = @($group.hooks | Where-Object { ([string]$_['command']).Replace('\','/') -notin @($nativeCommand.Replace('\','/'),$consoleCommand.Replace('\','/')) })
         $added.Present += $group.hooks.Count - $others.Count
+        if ($added.Present -gt 1) { throw "Multiple Lodecut hooks found for $hookEvent. Resolve duplicates before installation." }
         if ($others.Count -eq $group.hooks.Count) { $group }
         elseif ($others.Count -gt 0) { $copy = [ordered]@{}; foreach ($key in $group.Keys) { $copy[$key] = $group[$key] }; $copy.hooks = $others; $copy }
     })
@@ -244,6 +265,31 @@ elseif ($AdoptExisting) {
     }
 }
 
+# The native CLI stays a console subsystem application. Codex launches every
+# hook through a fresh process; Windows otherwise displays a console flash.
+# This unsigned Go build has no signature or checksum to invalidate. Change
+# only PE Subsystem (3=CUI to 2=GUI), retaining code, architecture and pipes.
+function Get-WindowlessHookBytes([string]$Path) {
+    [byte[]]$bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 256 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5a4d) { throw 'Invalid native hook PE.' }
+    $pe = [BitConverter]::ToInt32($bytes,60)
+    if ($pe -lt 64 -or $pe -gt $bytes.Length-184 -or [BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550) { throw 'Invalid native hook PE header.' }
+    $opt = $pe+24
+    if ([BitConverter]::ToUInt16($bytes,$pe+20) -lt 152 -or [BitConverter]::ToUInt16($bytes,$opt) -ne 0x20b -or
+        [BitConverter]::ToUInt16($bytes,$opt+68) -ne 3 -or [BitConverter]::ToUInt32($bytes,$opt+64) -ne 0 -or
+        [BitConverter]::ToUInt32($bytes,$opt+144) -ne 0 -or [BitConverter]::ToUInt32($bytes,$opt+148) -ne 0) { throw 'Expected an unsigned PE32+ console build with no checksum.' }
+    $bytes[$opt+68] = 2
+    return ,$bytes
+}
+# Adopt only an exact, locally generated derivative of an already owned CLI.
+$hookTarget = Join-Path $target $hookFile
+if ((Test-Path -LiteralPath $hookTarget) -and !$ownedFiles.Contains($hookFile) -and $ownedFiles.Contains('lodecut.exe')) {
+    $priorConsole = Join-Path $target 'lodecut.exe'
+    if ((Get-Sha256 $priorConsole) -eq $ownedFiles['lodecut.exe']) {
+        $derived = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData((Get-WindowlessHookBytes $priorConsole)))
+        if ((Get-Sha256 $hookTarget) -eq $derived) { $ownedFiles[$hookFile] = $derived }
+    }
+}
 foreach ($name in $knownFiles) {
     $file = Join-Path $target $name
     if (!(Test-Path -LiteralPath $file)) { continue }
@@ -265,7 +311,7 @@ if (!$Uninstall -and (Test-Path -LiteralPath $oldManifestPath)) {
     }
 }
 
-$hookChanged = $oldHooks -gt 0
+$hookChanged = $oldHooks -gt 0 -or $consoleMigrated -gt 0
 if ($Uninstall) {
     if ($null -eq $manifest) {
         if ($lodecutHooks.Count -eq 0) { Write-Output 'Lodecut is not installed.'; return }
@@ -302,6 +348,7 @@ else {
         }
     }
     if ((Get-LodecutPEArchitecture (Join-Path $source 'lodecut.exe')) -ne $arch) { throw 'Release executable is not native to this Windows architecture.' }
+    [byte[]]$hookBytes = Get-WindowlessHookBytes (Join-Path $source 'lodecut.exe')
     if ($lodecutHooks.Count -eq 0) {
         $groups += [ordered]@{ matcher='^Bash$'; hooks=@([ordered]@{type='command';command=$nativeCommand;timeout=3}) }
         $hookConfig.hooks.PreToolUse = $groups
@@ -402,6 +449,12 @@ try {
             Save-Original $file
             Write-Atomic $file ([IO.File]::ReadAllBytes($inputFile))
             $changedPaths.Add($file)
+        }
+        $newFiles[$hookFile] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($hookBytes))
+        if (!(Test-Path -LiteralPath $hookTarget) -or (Get-Sha256 $hookTarget) -ne $newFiles[$hookFile]) {
+            Save-Original $hookTarget
+            Write-Atomic $hookTarget $hookBytes
+            $changedPaths.Add($hookTarget)
         }
         $manifestBytes = $utf8.GetBytes(([ordered]@{version=1;files=$newFiles} | ConvertTo-Json -Depth 10))
         $newManifestHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($manifestBytes))

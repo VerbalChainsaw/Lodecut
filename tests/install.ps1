@@ -47,7 +47,7 @@ function Invoke-CodexCmd([string]$Command,[string]$InputJson) {
 }
 $hookEventJson = '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}'
 function Check-NativeHook([string]$Command) {
-    Assert-True ($Command -like '*lodecut.exe*' -and $Command -notlike '*pre.cjs*') 'Hook uses the native executable.'
+    Assert-True ($Command -like '*lodecut-hook.exe*' -and $Command -notlike '*pre.cjs*') 'Hook uses the native executable.'
     $output = $hookEventJson | & pwsh -NoProfile -Command $Command
     Assert-True (($output | ConvertFrom-Json).hookSpecificOutput.updatedInput.command -match 'auto\.ps1.*-Structured Git.*git status') 'Native hook produces Git rewrite.'
     $cmdOutput = Invoke-CodexCmd $Command $hookEventJson
@@ -73,6 +73,13 @@ try {
     foreach ($name in $manifest.files.Keys) {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $installed $name)).Hash -eq $manifest.files[$name]) "Payload verified: $name"
     }
+    # Preserve the CLI and validate that the sidecar changes only the PE subsystem.
+    $consoleBytes = [IO.File]::ReadAllBytes((Join-Path $installed 'lodecut.exe'))
+    $guiBytes = [IO.File]::ReadAllBytes((Join-Path $installed 'lodecut-hook.exe'))
+    $offset = [BitConverter]::ToInt32($consoleBytes,60)+24+68
+    Assert-True ([BitConverter]::ToUInt16($consoleBytes,$offset) -eq 3 -and [BitConverter]::ToUInt16($guiBytes,$offset) -eq 2) 'Separate console and windowless subsystems.'
+    $consoleBytes[$offset] = 2
+    Assert-True ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($consoleBytes)) -eq [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($guiBytes))) 'Only subsystem differs.'
     $hookHash = (Get-FileHash -LiteralPath $hooks).Hash
     $installedHook = (Get-Json $hooks).hooks.PreToolUse[1].hooks[0].command
     Check-NativeHook $installedHook
@@ -91,6 +98,7 @@ try {
     Assert-True (Test-Path -LiteralPath (Join-Path $installed 'custom.txt')) 'User file preserved on uninstall.'
     Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'pre.cjs'))) 'Managed payload removed.'
     Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'lodecut.exe'))) 'Native executable removed.'
+    Assert-True (!(Test-Path -LiteralPath (Join-Path $installed 'lodecut-hook.exe'))) 'Windowless hook removed.'
     Assert-True ((Get-FileHash -LiteralPath $config).Hash -eq $configHash) 'Uninstall preserves trust configuration.'
     & $installer -CodexHome $testHome -Uninstall
 
@@ -249,6 +257,28 @@ try {
     Expect-Failure { & $installer -CodexHome $exactHome } 'A file with comments is refused.'
     Assert-True ((Get-FileHash -LiteralPath $exactHooks).Hash -eq $commented -and !(Test-Path -LiteralPath (Join-Path $exactHome 'skills/lodecut-output/lodecut.exe'))) 'Refusal changes nothing.'
     Expect-Failure { & $installer -CodexHome (Join-Path $root 'percent%home') } 'Unsafe shell expansion path rejected.'
+    # Upgrade a real prior console-hook configuration. All three events move
+    # once, and a second install is byte-stable; no trust settings are edited.
+    $priorHome = Join-Path $root 'prior console'
+    & $installer -CodexHome $priorHome
+    $priorHooks = Join-Path $priorHome 'hooks.json'
+    $priorFolder = Join-Path $priorHome 'skills/lodecut-output'
+    $priorManifest = Join-Path $priorFolder '.lodecut-install.json'
+    $priorJson = Get-Json $priorManifest
+    $priorJson.files.Remove('lodecut-hook.exe')
+    [IO.File]::WriteAllText($priorManifest,($priorJson | ConvertTo-Json -Depth 10))
+    # Keep the exact locally derived sidecar; simulate the previous emergency repair.
+    [IO.File]::WriteAllText($priorHooks,([IO.File]::ReadAllText($priorHooks).Replace('lodecut-hook.exe','lodecut.exe')))
+    & $installer -CodexHome $priorHome
+    $newConfig = Get-Json $priorHooks
+    foreach ($event in 'PreToolUse','PostToolUse','SessionStart') {
+        Assert-True ($newConfig.hooks[$event].Count -eq 1 -and $newConfig.hooks[$event][0].hooks.Count -eq 1 -and $newConfig.hooks[$event][0].hooks[0].command -like '*lodecut-hook.exe*') "Migrated $event once."
+    }
+    Assert-True ((Get-Json $priorManifest).files.Contains('lodecut-hook.exe')) 'Exact derivative recorded.'
+    $newHash = (Get-FileHash -LiteralPath $priorHooks).Hash
+    & $installer -CodexHome $priorHome
+    Assert-True ((Get-FileHash -LiteralPath $priorHooks).Hash -eq $newHash) 'Migrated hook configuration idempotent.'
+    & $installer -CodexHome $priorHome -Uninstall
     Write-Output 'PASS installer: native hook in Codex cmd and PowerShell, Node-free clean install, path validation, locked-file install/upgrade/uninstall rollback, concurrent external hook edits, managed v1 migration, idempotency, conflict checks, legacy adoption, unrelated hook/config preservation, malformed configuration.'
 } finally {
     $resolvedRoot = (Resolve-Path -LiteralPath $root).Path

@@ -29,7 +29,7 @@ Test, build and lint commands keep the output of every finished run of about 200
 
 For Claude Code the store is `~/.claude/lodecut-output/.lodecut-output-state`. `claude uninstall` removes the hooks, the rules it added and the program, and leaves kept output there; delete the folder to remove it.
 
-Use `# raw` for sensitive material and machine consumers. It skips Lodecut and its retained copy, not the calling agent’s terminal visibility. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
+Use `# raw` for sensitive material and machine consumers. It skips Lodecut and its retained copy, not the calling agentâ€™s terminal visibility. Compression heuristics cannot reliably detect all private content. Old pre-v1.1 global engine hashes remain in their original store and need explicit legacy rtk.exe recall. Uninstallation preserves recall history.
 
 
 ## Configuration and accounting in 1.6.0
@@ -66,3 +66,7 @@ Run `lodecut run -- EXE ARG...` for eligible human-readable stdout where a nativ
 ## Dev.4 standalone data and search
 
 Use run --search on flat ripgrep results with repeated paths; run --pages on structured JSON arrays/NDJSON for humans. Use ordinary/raw run for machine I/O. First-page savings do not equal all-page savings. Pages buffer bounded stdout until producer exit, stderr stays separate. Private/incomplete/failed/unsupported views fall back raw.
+
+### Windows Codex: repeated console windows
+
+If each native Bash hook opens a foreground console, use the current Windows installer. It creates an owned GUI-subsystem `lodecut-hook.exe` derivative of the verified unsigned console executable and migrates only the three managed Codex commands. The ordinary `lodecut.exe`, recovery commands, pipes, and exit codes remain unchanged. The host may require a new hook trust review; use Codex Settings > Hooks and start a fresh session rather than bypassing trust or restarting the computer. `lodecut doctor --host codex` checks the exact derivative bytes and configured hooks. Older sessions may retain the previous hook command until they reopen.

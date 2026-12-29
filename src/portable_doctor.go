@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -112,6 +113,29 @@ func doctorBinaryReceipt(t doctorTarget, expected string) bool {
 	return expected != "" && strings.EqualFold(fmt.Sprintf("%x", digest.Sum(nil)), expected)
 }
 
+// Verify the windowless hook is the exact unsigned console executable with only
+// its PE subsystem changed. A separate CLI retains terminal exit semantics.
+func doctorWindowlessHook(console, hook string) bool {
+	a, err := readRegular(console)
+	if err != nil || len(a) < 256 || string(a[:2]) != "MZ" {
+		return false
+	}
+	b, err := readRegular(hook)
+	if err != nil || len(a) != len(b) {
+		return false
+	}
+	pe := int(binary.LittleEndian.Uint32(a[60:64]))
+	if pe < 64 || pe > len(a)-184 || !bytes.Equal(a[pe:pe+4], []byte{'P', 'E', 0, 0}) {
+		return false
+	}
+	off := pe + 24 + 68
+	if binary.LittleEndian.Uint16(a[off:off+2]) != 3 {
+		return false
+	}
+	a[off] = 2
+	return bytes.Equal(a, b)
+}
+
 // Check the installer schema in memory: a marker can outlive a missing event.
 func doctorConfiguration(t doctorTarget, data []byte) bool {
 	if t.name == "claude" {
@@ -136,7 +160,11 @@ func doctorConfiguration(t doctorTarget, data []byte) bool {
 	}
 	cmd := posixQuote(t.binary)
 	if runtime.GOOS == "windows" {
-		cmd = filepath.ToSlash(t.binary)
+		hook := filepath.Join(filepath.Dir(t.binary), "lodecut-hook.exe")
+		if !doctorWindowlessHook(t.binary, hook) {
+			return false
+		}
+		cmd = filepath.ToSlash(hook)
 		if !claudePlainPath.MatchString(strings.ReplaceAll(cmd, "~", "_")) {
 			cmd = filepath.Join(os.Getenv("SystemRoot"), "System32", "cmd.exe") + " /d /c \"" + cmd + "\""
 		}
