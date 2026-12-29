@@ -340,7 +340,7 @@ func compactCatalog(raw []byte, already int) []byte {
 	keys, _ := json.Marshal(t.keys)
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "%s: %d records; fields %s\n", t.format, len(t.cells), keys)
-	b.WriteString("No rows sampled; --lookup get/count/related.\n")
+	b.WriteString("No rows sampled; --lookup get/count/related/select/sum/group.\n")
 	b.WriteString(pickRecoveryHint(id))
 	b.WriteByte('\n')
 	base := min(estimatedTokens(raw), nativeTableCost(t))
@@ -515,12 +515,21 @@ func lookupRowsRecall(raw []byte, path string, args []string) ([]byte, error) {
 func parseLookupOps(spec string) ([][]json.RawMessage, error) {
 	var ops [][]json.RawMessage
 	if len(spec) > 65536 || !utf8.ValidString(spec) || json.Unmarshal([]byte(spec), &ops) != nil || len(ops) == 0 {
-		return nil, fmt.Errorf("lookup requires get/count/related/sum/group tuples")
+		return nil, fmt.Errorf("lookup requires get/count/related/select/sum/group tuples")
 	}
 	for _, op := range ops {
 		var kind string
+		if len(op) < 2 || json.Unmarshal(op[0], &kind) != nil {
+			return nil, fmt.Errorf("invalid lookup operation")
+		}
+		if kind == "select" {
+			if _, err := parseBatchSelection(op); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		var where [][]json.RawMessage
-		if len(op) < 2 || json.Unmarshal(op[0], &kind) != nil || json.Unmarshal(op[1], &where) != nil ||
+		if json.Unmarshal(op[1], &where) != nil ||
 			(len(where) == 0 && (kind != "sum" && kind != "group" || where == nil)) {
 			return nil, fmt.Errorf("invalid lookup operation or predicate")
 		}
@@ -597,6 +606,17 @@ func lookupRows(raw []byte, spec string) ([]byte, error) {
 		var where [][]json.RawMessage
 		// Shape and string types were validated before any data lookup.
 		_ = json.Unmarshal(op[0], &kind)
+		if kind == "select" {
+			encoded, err := batchSelectRows(t, op, filterLimit-out.Len()-3)
+			if err != nil {
+				return nil, err
+			}
+			if i > 0 {
+				out.WriteByte(',')
+			}
+			out.Write(encoded)
+			continue
+		}
 		_ = json.Unmarshal(op[1], &where)
 		predicates := map[int]string{}
 		for _, pair := range where {
@@ -773,4 +793,108 @@ func lookupRows(raw []byte, spec string) ([]byte, error) {
 	}
 	out.WriteString("]\n")
 	return out.Bytes(), nil
+}
+
+// A batch shares the selection column and projected field names across many
+// exact string values. Request order is semantic; each absent value has an
+// empty match group. Raw JSON cell values preserve numbers and nested types.
+type batchSelection struct {
+	field  string
+	values []string
+	fields []string
+}
+
+func parseBatchSelection(op []json.RawMessage) (batchSelection, error) {
+	var q batchSelection
+	if len(op) != 4 || json.Unmarshal(op[1], &q.field) != nil || !asciiKey.MatchString(q.field) ||
+		json.Unmarshal(op[2], &q.values) != nil || len(q.values) == 0 || len(q.values) > 128 ||
+		json.Unmarshal(op[3], &q.fields) != nil || len(q.fields) == 0 || len(q.fields) > 32 {
+		return q, fmt.Errorf("select requires field, 1-128 distinct string values, and 1-32 projected fields")
+	}
+	// Go's JSON decoder accepts null into a string without an error. Reject it
+	// explicitly rather than silently interpreting a null selector as "".
+	var rawValues []json.RawMessage
+	_ = json.Unmarshal(op[2], &rawValues)
+	seen := map[string]bool{}
+	for i, value := range q.values {
+		if len(rawValues[i]) == 0 || rawValues[i][0] != '"' || len(value) > 512 || seen[value] {
+			return q, fmt.Errorf("invalid or repeated select value")
+		}
+		seen[value] = true
+	}
+	seen = map[string]bool{}
+	for _, field := range q.fields {
+		if !asciiKey.MatchString(field) || seen[field] {
+			return q, fmt.Errorf("invalid or repeated select field")
+		}
+		seen[field] = true
+	}
+	return q, nil
+}
+
+func batchSelectRows(t *schemaRows, op []json.RawMessage, limit int) ([]byte, error) {
+	q, err := parseBatchSelection(op)
+	if err != nil {
+		return nil, err
+	}
+	keyCol, ok := t.index[q.field]
+	if !ok {
+		return nil, fmt.Errorf("unknown select predicate field")
+	}
+	cols := make([]int, len(q.fields))
+	for i, field := range q.fields {
+		col, ok := t.index[field]
+		if !ok {
+			return nil, fmt.Errorf("unknown select projected field")
+		}
+		cols[i] = col
+	}
+	requested := map[string]int{}
+	groups := make([][]json.RawMessage, len(q.values))
+	for i, value := range q.values {
+		requested[value] = i
+		groups[i] = []json.RawMessage{}
+	}
+	// One scan, not one full table scan per ID. Every row keeps its original
+	// 1-based ordinal. Missing projection cells use a null placeholder plus
+	// an explicit list of 1-based field positions; actual null has no marker.
+	size := 0
+	for i, cells := range t.cells {
+		var value string
+		if keyCol >= len(cells) || len(cells[keyCol]) == 0 || cells[keyCol][0] != '"' ||
+			json.Unmarshal(cells[keyCol], &value) != nil {
+			continue
+		}
+		group, ok := requested[value]
+		if !ok {
+			continue
+		}
+		vals := make([]json.RawMessage, len(cols))
+		var missing []int
+		for j, col := range cols {
+			if col >= len(cells) || cells[col] == nil {
+				missing = append(missing, j+1)
+			} else {
+				vals[j] = cells[col]
+			}
+		}
+		row := []any{i + 1, vals}
+		if len(missing) != 0 {
+			row = append(row, missing)
+		}
+		encoded, err := json.Marshal(row)
+		size += len(encoded) + 1
+		if err != nil || size > limit {
+			return nil, fmt.Errorf("select output exceeds result bound; reduce projection")
+		}
+		groups[group] = append(groups[group], encoded)
+	}
+	encoded, err := json.Marshal(struct {
+		Fields  []string            `json:"fields"`
+		Matches [][]json.RawMessage `json:"matches_by_selector"`
+	}{q.fields, groups})
+	if err != nil || len(encoded) > limit {
+		return nil, fmt.Errorf("select output exceeds result bound; reduce projection")
+	}
+	return encoded, nil
 }
