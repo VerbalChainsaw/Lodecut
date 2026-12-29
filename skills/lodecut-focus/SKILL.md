@@ -1,17 +1,21 @@
 ---
 name: lodecut-focus
-description: "Use query-aware Lodecut focus for large human-readable investigations when you know the facts or patterns needed; retain exact stdout for later recovery without rerunning the producer."
+description: "Choose direct filtering or explicit Lodecut focus for known questions on large public text. Recover exact evidence from a printed handle."
 ---
 
-For a large completed terminal result, when your question is about specific symbols, error markers, IDs, files, or other exact patterns, use one explicit focus command with OR selectors and narrow context.
+Use the native command for private or unclassified data, unknown questions, small results, interactive work, machine consumers and complete evidence. Never capture private or unknown output for later recall. For a known field, ask the producer for just that field or use a bounded search, e.g. Select-String -LiteralPath .\README.md -Pattern 'Install' -Context 1.
+
+Use explicit focus only for large, confirmed public, human-readable text with known selectors when a single retained snapshot is useful and direct filtering cannot cheaply supply the evidence. Batch OR selectors with minimal context. Keep independent commands and their exit statuses separate when a combined result could hide evidence.
 
 ```text
 lodecut run --focus --find "known fact" --grep "ERROR|WARNING" --context 1 -- EXECUTABLE ARG...
 ```
 
-Use the installed 1.6.4-dev.1 or successor canonical CLI. Multiple selectors report exact match counts in request order, including zero and overlaps. Use the normal command instead for interactive work, private material, machine-consumed data, or when you need the entire output. A direct rg/grep or field query can be cheaper if the fact is already known and nothing else will be needed.
+Use the installed 1.6.4-dev.1 or successor canonical CLI. Multiple selectors report exact match counts in request order, including zero and overlaps.
 
 The producer runs once. Focus preserves separate stderr, stdin and exit status. Actual matching lines and requested neighbors are original text; all omitted stdout is recoverable with the printed exact handle. An unprofitable, unsafe, failed or incomplete result stays raw. Do not treat omitted lines as nonexistent. For a follow-up fact use the same executable's `recall ID --grep REGEX --context 1` or `--from N --lines N`, not another producer run.
+
+Count the whole sequence, including headers, follow-up reads, elapsed time and producer reruns. If recall is unavailable, evidence is incomplete or the sequence costs more, use native filtering or raw output. A raw fallback has no guaranteed handle. Never infer absence from omitted lines or rerun a side-effecting command for missing evidence.
 
 `savings --opportunities` exposes measured unchanged and unknown receipt buckets; protected/raw bytes are not promised savings. Never infer billed tokens from these estimates.
 

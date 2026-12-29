@@ -11,6 +11,7 @@ Current Core: [1.6.3 platform downloads and SHA-256](https://github.com/VerbalCh
 
 - [Install, upgrade and uninstall](INSTALLATION.md) — Codex, Claude Code and optional hosts.
 - [Command reference and host limits](FEATURES.md) — automatic behavior, explicit views, repeated runs and recovery.
+- [Focus routing](../skills/lodecut-focus/SKILL.md) and [Codex output guidance](../src/SKILL.md) for Engineering Agent Repairs, 29 December 2026, priority 3. Direct filtering takes precedence for known fields. On Windows with stable 1.6.3, public `git log -100 --oneline v1.6.3` returned 7,364 bytes. Three subject matches with one neighboring line on each side cost 662 bytes via `rg -C1` and 1,037 via focus plus recall. All nine lines and the full recovered output matched. Use focus when retaining a public snapshot justifies the extra context.
 - [Configuration, local storage and privacy](RUNBOOK.md) — operation, retention and troubleshooting.
 - [Evidence and boundaries](EVIDENCE.md) — scoped observed output reduction and what it does not measure.
 - [Full research, verification and competitive comparison](RESEARCH.md)
