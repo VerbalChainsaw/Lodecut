@@ -141,3 +141,7 @@ Read [actual native profile](evidence/research-economy-phase4-20261228.md), [typ
 ## Native DSH tranche checkpoint
 
 [Actual SDK + actual Workbench proof](evidence/research-economy-phase13-20261228.md). Source 757bd24. Native scope skips count events but lack byte length; skip-only stats absent after disposal. Optional observation-only patch, no transformations/extra tools/prompt and exact visible UTF-8 bytes. Broad 51,390→411B matched native targeting, actual 58,805→7,143 fixture wire bytes; same scope skips and no extra round. Active user production bytes still unknown. Next exact Director-selected profile admission and finite authenticated Flash-only trial; do not enable or restart anything automatically.
+
+## Phase 14 checkpoint
+
+[Read compact multi-ID projection evidence](evidence/research-economy-phase14-20261228.md), source b36ab5b. Existing typed query now accepts explicit select tuples; no repeated predicate labels/row keys, absent selectors and missing/null cells exact. Windows/WSL native checks qualified. Use strongest direct query when fact known; candidate long proxy 36.38% lower than old native, 0.77% higher than optimized stock. Next finite approved native Flash trial against equivalent stock; no automatic profile adoption or provider call.

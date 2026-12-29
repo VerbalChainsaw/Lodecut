@@ -1,0 +1,17 @@
+{
+  "event_rows": 48,
+  "sha256": "65ad360d67ddea9d5dbcead8604de11cb393bf51ad0e7556579bb1c586ede94f",
+  "host": "linux",
+  "controls": [
+    "mixed count/select/group actual Go events and atomic invalid later operation",
+    "combined result bound, no partial output, original exact after rejection",
+    "duplicate original key raw with explicit warning; producer once"
+  ],
+  "go_events": {
+    "selected": 23,
+    "pass_rows": 12,
+    "output_bytes": 2691,
+    "raw_bytes": 9824,
+    "exact": true
+  }
+}

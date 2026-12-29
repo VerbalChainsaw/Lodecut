@@ -1,0 +1,114 @@
+{
+  "corpus_rows": 831,
+  "corpus_sha256": "b0f02d9b1120558492c110ab341f22808dcb6fb9c46ae15c590175e08c1cb96c",
+  "unit": "o200k_base proxy tokens",
+  "host": "win32",
+  "workloads": [
+    {
+      "selectors": 2,
+      "matches": 1,
+      "candidate": 99,
+      "legacy": 125,
+      "optimized_stock": 90,
+      "candidate_output_bytes": 119,
+      "legacy_output_bytes": 137,
+      "stock_output_bytes": 120,
+      "ms": {
+        "candidate": 30.45,
+        "legacy": 29.69,
+        "stock": 84.51
+      },
+      "exact": true,
+      "retrieval_rounds_each": 1
+    },
+    {
+      "selectors": 8,
+      "matches": 110,
+      "candidate": 2653,
+      "legacy": 4028,
+      "optimized_stock": 2638,
+      "candidate_output_bytes": 4487,
+      "legacy_output_bytes": 10393,
+      "stock_output_bytes": 4488,
+      "ms": {
+        "candidate": 27.51,
+        "legacy": 31.66,
+        "stock": 81.09
+      },
+      "exact": true,
+      "retrieval_rounds_each": 1
+    },
+    {
+      "selectors": 32,
+      "matches": 302,
+      "candidate": 7273,
+      "legacy": 11360,
+      "optimized_stock": 7234,
+      "candidate_output_bytes": 12268,
+      "legacy_output_bytes": 28794,
+      "stock_output_bytes": 12269,
+      "ms": {
+        "candidate": 28.76,
+        "legacy": 39.41,
+        "stock": 81.23
+      },
+      "exact": true,
+      "retrieval_rounds_each": 1
+    },
+    {
+      "selectors": 64,
+      "matches": 431,
+      "candidate": 10503,
+      "legacy": 16809,
+      "optimized_stock": 10432,
+      "candidate_output_bytes": 17587,
+      "legacy_output_bytes": 41526,
+      "stock_output_bytes": 17588,
+      "ms": {
+        "candidate": 29.67,
+        "legacy": 50.23,
+        "stock": 84.94
+      },
+      "exact": true,
+      "retrieval_rounds_each": 1
+    }
+  ],
+  "controls": [
+    "late selection, source mutation, single producer execution and exact full recovery",
+    "missing/null/empty/Unicode/numeric precision/nested values/duplicates/reordered keys",
+    "7 invalid shapes rejected before producer execution",
+    "unknown columns raw with notice on run, explicit error on recall",
+    "failed producer exact stdout/stderr and exit 7; one execution",
+    "explicit opt-out preserved original and warning"
+  ],
+  "capture_cost": {
+    "candidate": 100,
+    "stock": 77
+  },
+  "capture_ms": [
+    301.35,
+    142.15
+  ],
+  "known_one_shot": {
+    "candidate": 1024,
+    "legacy": 1495,
+    "optimized_stock": 1007,
+    "matches": 39,
+    "exact": true,
+    "producer_runs_each": 1
+  },
+  "raw_once": {
+    "evidence": 31200,
+    "replay_assuming_5_requests": 156000
+  },
+  "long_session_total": {
+    "candidate": 20628,
+    "legacy": 32422,
+    "optimized_stock": 20471
+  },
+  "long_session_cumulative_evidence_replay": {
+    "candidate": 33904,
+    "legacy": 52613,
+    "optimized_stock": 33559
+  }
+}

@@ -143,3 +143,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Native DeepSeek file/search tranche
 
 [Actual DSH Workbench + observer and native wire receipts](docs/evidence/research-economy-phase13-20261228.md). Source 757bd24, opt-in context-only patch can coexist with Workbench without transformations. Actual native read/grep/glob broad 51,390B vs targeted 411B; same six scope skips, exact three facts per arm. Actual two serialized request bytes 58,805→7,143, fixture transport only. Observer-off native text and wire byte equality; 7 receipts, one unknown failure, no source retained. Actual skip-only Workbench stats not persisted. Windows shell regression + six Windows/Linux Go passes. No paid or active profile changes.
+
+## Phase 14: batch exact selection
+
+Candidate b36ab5b: compact exact multi-ID lookup reduces repeated predicate and projection labels, one scan, explicit missing/absent and atomic bounds. [Native Windows/WSL proof](docs/evidence/research-economy-phase14-20261228.md): 831 public history records; long evidence proxy 32,422 to 20,628, optimized stock 20,471. 48 actual Go event records and failure controls exact. Stable/active profiles unchanged, no inference.
