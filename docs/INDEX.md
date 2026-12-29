@@ -87,3 +87,5 @@ Current Core: [1.6.3 platform downloads and SHA-256](https://github.com/VerbalCh
 - [1.6.3 actual public and local delivery receipt](evidence/1.6.3-delivery.md).
 
 - [End-to-end token economy research program](research/END-TO-END-TOKEN-ECONOMY.md) (five lanes, exact native and optimized stock controls, SDK proof).
+
+- [Source reconciliation, legacy RTK-Codex and candidate Main](evidence/source-reconciliation-20261229.md).

@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix="lc-session-") as dd:
  raw_once=cost(rawcmd,rr.stdout,rr.stderr)
  report["raw_once"]={"visible":raw_once,"cumulative_replay":raw_once*7,"evidence_calls":1,"model_requests_assumed":7,"accuracy":"not measured"}
  traffic={k:[v] for k,v in init.items()}
- # Legacy model would get all row projections and calculate sums/group counts; 
+ # Legacy model would get all row projections and calculate sums/group counts;
  # independently compute from exactly those returned rows rather than trust a model.
  for i,ops in enumerate(requests):
   spec=js(ops);expected=oracle(data,ops)

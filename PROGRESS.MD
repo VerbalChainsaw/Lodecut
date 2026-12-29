@@ -151,3 +151,7 @@ Candidate b36ab5b: compact exact multi-ID lookup reduces repeated predicate and 
 ## 1.6.4-dev.1 installable preview
 
 Qualified candidate aff3212, actual Windows and WSL side-by-side install; stable unchanged. Fixed missing/stale canonical Windows setup helpers and exact ownership migration. Native installed query and rollback passed 17 Windows + 11 WSL checks. [Delivery receipt](docs/evidence/1.6.4-dev.1-delivery.md); no paid inference.
+
+## December 29 source reconciliation
+
+[Canonical Main and historical source disposition](docs/evidence/source-reconciliation-20261229.md): complete qualified 1.6.4-dev.1 development source and evidence integrated; actual stable Windows/WSL 1.6.3 remains installed, side-by-side preview verified. No stable promotion or profile activation.
