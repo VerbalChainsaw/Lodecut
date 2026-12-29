@@ -29,6 +29,7 @@ if ($IncludeEngine) {
         'scripts/usage-monitor/live-savings.ps1','scripts/usage-monitor/report.py','scripts/usage-monitor/hook_observations.py')
 }
 
+if (!$IncludeEngine -and $names -notcontains "docs/RELEASE-$version.md") { $names += "docs/RELEASE-$version.md" }
 if ($IncludeEngine -and (Get-FileHash "$root/src/rtk.exe").Hash -ne 'FCEB3207AC8C09F1A460D20FC3D8A1D80A6A5CF2C9D5C8B57ABAFF3D96435938') { throw 'Run prepare.ps1 for the pinned engine.' }
 foreach ($name in $names) { if (!(Test-Path -LiteralPath "$root/$name" -PathType Leaf)) {throw "Missing $name"} }
 if ((& "$root/src/lodecut.exe" version) -ne ("Lodecut $version")) {throw 'Run build.ps1 before packaging'}

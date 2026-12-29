@@ -1,5 +1,7 @@
 # Lodecut
 
+**Candidate 1.6.4-dev.1:** [installable preview and practical query-first usage](docs/RELEASE-1.6.4-dev.1.md). Stable 1.6.3 remains the public release.
+
 **Cut the noise. Keep the evidence.**
 
 Lodecut is a local terminal-output adapter for coding agents. It reduces repetitive command output, preserves meaningful results, and gives the agent a way to retrieve the original eligible output when it needs more detail. The command still runs every time.

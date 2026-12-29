@@ -6,4 +6,9 @@ Run ordinary supported shell commands. A compact Lodecut view is not raw machine
 
 Search views headed `@LDC-RG-2` list a shared `@LDC-ROOT`, optionally `@LDC-TAIL`, followed by per-file `@F` parts. Join root + part + tail literally for each path; following rows retain the original line numbers and text. The printed recall handle verifies the full original when needed.
 
-For a large investigation needing later unknown facts, prefer explicit lodecut run --focus --find TEXT or --grep REGEX -- EXECUTABLE ARGS with exact recall; batch selectors. For known facts use a direct bounded query. Use lodecut run --pages-preview only for sparse structured inspection; preserve raw data for machine consumers and exhaustive needs.
+For large text or log inspection use `lodecut run --pick TEXT [TEXT...] -- EXECUTABLE ARGS` (or --focus with exact literal/regex selectors); batch selectors. Query the original handle instead of re-executing.
+
+For large JSON/NDJSON investigation:
+- Known facts, no later need: direct native filter; tiny commands stay ordinary.
+- Known facts, expensive producer or later evidence: `lodecut run --query JSON_OPS -- EXECUTABLE ARGS`. Later-unknown facts: `lodecut run --catalog -- EXECUTABLE ARGS`, then one `lodecut recall HASH --lookup JSON_OPS` per actual question. Do not rerun the producer.
+- Example JSON_OPS: `[["select","id",["A","B"],["status","path"]]]`. Use exact string fields/IDs. Output fields appear once; match groups follow request order; [] means absent. Each row is [original 1-based ordinal,[field values],optional 1-based missing-field positions]. A null placeholder is missing only when explicitly marked. Other typed operations: get, count, related, sum, group. Use the Focus skill for concrete syntax. If a query cannot apply, original stdout plus a warning is returned; no handle means no retention. Preserve failed commands, private/machine data and full original output when needed.

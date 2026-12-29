@@ -22,12 +22,20 @@ function Assert-Plain([string]$p) {
         if ($x.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked path refused: $p" }
     }
 }
-foreach($p in @($package,$source,$target,$dest)){Assert-Plain $p}
-$names=@('lodecut.exe','auto.ps1','lodecut.cjs','pre.cjs','pipeline.toml','SKILL.md','view.ps1','opencode.js')
+$packageScripts=Join-Path $package 'scripts'
+$targetScripts=Join-Path $target 'scripts'
+foreach($p in @($package,$source,$packageScripts,$target,$dest,$targetScripts)){Assert-Plain $p}
+# Keep legacy manifest names for src assets. Own the exact Windows Codex
+# installer too: setup resolves it next to src, even after a canonical install.
+function PayloadPath([string]$root,[string]$name) {
+    if ($name -in @('scripts/install.ps1','scripts/windows-architecture.ps1')) { return (Join-Path $root $name) }
+    return (Join-Path (Join-Path $root 'src') $name)
+}
+$names=@('lodecut.exe','auto.ps1','lodecut.cjs','pre.cjs','pipeline.toml','SKILL.md','view.ps1','opencode.js','scripts/install.ps1','scripts/windows-architecture.ps1')
 $payload=@{}
 $hashes=@{}
 foreach($n in $names){
-    $p=Join-Path $source $n
+    $p=PayloadPath $package $n
     Assert-Plain $p
     if (!(Test-Path -LiteralPath $p -PathType Leaf)) {throw "Incomplete extracted package: $n"}
     $payload[$n]=[IO.File]::ReadAllBytes($p)
@@ -41,9 +49,13 @@ if(Test-Path -LiteralPath $manifest){
     $prior=Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json -AsHashtable
     if($prior.version -ne 1 -or !$prior.files){throw 'Invalid CLI ownership manifest.'}
 }
+# The pre-manifest canonical installer was copied from the verified 1.6.1
+# integration (3ba3968). Admit this exact predecessor only, never another
+# unowned script merely because its name matches.
+$legacyInstallerSha256='42bb687789fa666aa548ee436b4f05ab3e73ff20483bdd1224c6a1c206330129'
 $before=@{}
 foreach($n in $names){
-    $p=Join-Path $dest $n
+    $p=PayloadPath $target $n
     Assert-Plain $p
     if(Test-Path -LiteralPath $p){
         if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw "Not a regular payload file: $n"}
@@ -51,7 +63,8 @@ foreach($n in $names){
         $h=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($before[$n])).ToLowerInvariant()
         if($h -ne $hashes[$n] -and
             (!$prior -or !$prior.files.Contains($n) -or $h -ne $prior.files[$n]) -and
-            !($n -eq 'lodecut.exe' -and $ExpectedLegacyBinarySha256 -and $h -eq $ExpectedLegacyBinarySha256.ToLowerInvariant())){
+            !($n -eq 'lodecut.exe' -and $ExpectedLegacyBinarySha256 -and $h -eq $ExpectedLegacyBinarySha256.ToLowerInvariant()) -and
+            !($n -eq 'scripts/install.ps1' -and $h -eq $legacyInstallerSha256 -and (!$prior -or !$prior.files.Contains($n)))){
             throw "Unexpected existing CLI file $n; preserve it and reconcile ownership."
         }
     }else{$before[$n]=$null}
@@ -87,10 +100,17 @@ $changed=[Collections.Generic.List[string]]::new()
 $manifestChanged=$false
 $pathChanged=$false
 try{
-    [void](New-Item -ItemType Directory -Force -Path $dest)
+    foreach($dir in @($target,$dest,$targetScripts)){Assert-Plain $dir}
+    [void](New-Item -ItemType Directory -Force -Path $dest,$targetScripts)
     foreach($n in $names){
-        $p=Join-Path $dest $n
-        if($null -ne $before[$n] -and (Get-FileHash -LiteralPath $p).Hash.ToLowerInvariant() -ne [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($before[$n])).ToLowerInvariant()) {throw "Payload changed before write: $n"}
+        $p=PayloadPath $target $n
+        Assert-Plain (Split-Path $p)
+        Assert-Plain $p
+        if ($null -eq $before[$n]) {
+            if (Test-Path -LiteralPath $p) {throw "Payload appeared before write: $n"}
+        } elseif (!(Test-Path -LiteralPath $p -PathType Leaf) -or (Get-FileHash -LiteralPath $p).Hash.ToLowerInvariant() -ne [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($before[$n])).ToLowerInvariant()) {
+            throw "Payload changed before write: $n"
+        }
         if(!(Test-Path -LiteralPath $p) -or (Get-FileHash -LiteralPath $p).Hash.ToLowerInvariant() -ne $hashes[$n]){
             AtomicBytes $p $payload[$n]
             $changed.Add($n)
@@ -104,7 +124,7 @@ try{
         $manifestChanged=$true
     }
     foreach($n in $names){
-        if((Get-FileHash -LiteralPath (Join-Path $dest $n)).Hash.ToLowerInvariant() -ne $hashes[$n]){throw "CLI readback mismatch: $n"}
+        if((Get-FileHash -LiteralPath (PayloadPath $target $n)).Hash.ToLowerInvariant() -ne $hashes[$n]){throw "CLI readback mismatch: $n"}
     }
     if(!$NoUserPath){
         if([Environment]::GetEnvironmentVariable('Path','User') -cne $oldPath){throw 'User PATH changed during repair; retry after reconciliation.'}
@@ -123,7 +143,7 @@ try{
     $err=$_
     if($pathChanged){[Environment]::SetEnvironmentVariable('Path',$oldPath,'User');$env:Path=$oldProcessPath}
     foreach($n in $changed){
-        $p=Join-Path $dest $n
+        $p=PayloadPath $target $n
         if($null -eq $before[$n]){[IO.File]::Delete($p)}else{AtomicBytes $p $before[$n]}
     }
     if($manifestChanged){if($null -eq $beforeManifest){[IO.File]::Delete($manifest)}else{AtomicBytes $manifest $beforeManifest}}
