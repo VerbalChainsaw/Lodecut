@@ -1,0 +1,9 @@
+{
+  "version": "Lodecut 1.6.4-dev.1",
+  "sha256": "8ADB689E3F537B06EF51E31D8D73ADC075E1018098E1CB5E22631C7BF26F7C4B",
+  "stable_sha256": "9D7F189792C39C496F8BDC17C1D0A9155FC1FC3F6958CB1E1F93E7996513C346",
+  "stable_version": "Lodecut 1.6.3",
+  "user_path_unchanged": true,
+  "overlay_prepared": true,
+  "active_profiles_changed": false
+}

@@ -145,3 +145,7 @@ Read [actual native profile](evidence/research-economy-phase4-20261228.md), [typ
 ## Phase 14 checkpoint
 
 [Read compact multi-ID projection evidence](evidence/research-economy-phase14-20261228.md), source b36ab5b. Existing typed query now accepts explicit select tuples; no repeated predicate labels/row keys, absent selectors and missing/null cells exact. Windows/WSL native checks qualified. Use strongest direct query when fact known; candidate long proxy 36.38% lower than old native, 0.77% higher than optimized stock. Next finite approved native Flash trial against equivalent stock; no automatic profile adoption or provider call.
+
+## Installable 1.6.4-dev.1 checkpoint
+
+Read [release preview](RELEASE-1.6.4-dev.1.md) and [delivery](evidence/1.6.4-dev.1-delivery.md), exact source aff3212. Windows/Linux x64 artifacts, side-by-side native executables, canonical setup root fix, ownership migration and rollback. Actual stable profile/CLI 1.6.3 retained. Native model trial and Mac/ARM successor execution not yet qualified. Next user-selected candidate activation and real usage, not repeated offline proof.

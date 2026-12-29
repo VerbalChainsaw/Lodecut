@@ -147,3 +147,7 @@ Dev.5 local package proof: Windows Core SHA c91952543a7077ceaa406608082a29391655
 ## Phase 14: batch exact selection
 
 Candidate b36ab5b: compact exact multi-ID lookup reduces repeated predicate and projection labels, one scan, explicit missing/absent and atomic bounds. [Native Windows/WSL proof](docs/evidence/research-economy-phase14-20261228.md): 831 public history records; long evidence proxy 32,422 to 20,628, optimized stock 20,471. 48 actual Go event records and failure controls exact. Stable/active profiles unchanged, no inference.
+
+## 1.6.4-dev.1 installable preview
+
+Qualified candidate aff3212, actual Windows and WSL side-by-side install; stable unchanged. Fixed missing/stale canonical Windows setup helpers and exact ownership migration. Native installed query and rollback passed 17 Windows + 11 WSL checks. [Delivery receipt](docs/evidence/1.6.4-dev.1-delivery.md); no paid inference.

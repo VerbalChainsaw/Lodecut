@@ -1,0 +1,108 @@
+{
+  "scope": "actual installed DSH native AgentLoop and read/grep/glob, installed RTK Workbench with disposable binary/home + Lodecut observe-only; fixture transport",
+  "provider_live": false,
+  "cases": [
+    {
+      "name": "broad",
+      "workbench_scope_skips": 3,
+      "workbench_skipped": {
+        "size": 0,
+        "scope": 3,
+        "marked": 0,
+        "payload": 0,
+        "ptc": 0,
+        "noop": 0
+      },
+      "visible_text_bytes": {
+        "read": 30466,
+        "grep": 20287,
+        "glob": 637
+      },
+      "total_visible_bytes": 51390,
+      "wire_requests": 2,
+      "wire_serialized_bytes": [
+        2885,
+        55920
+      ],
+      "schema_bytes": 1900,
+      "exact": true,
+      "elapsed_ms": 375
+    },
+    {
+      "name": "narrow",
+      "workbench_scope_skips": 3,
+      "workbench_skipped": {
+        "size": 0,
+        "scope": 3,
+        "marked": 0,
+        "payload": 0,
+        "ptc": 0,
+        "noop": 0
+      },
+      "visible_text_bytes": {
+        "read": 270,
+        "grep": 124,
+        "glob": 17
+      },
+      "total_visible_bytes": 411,
+      "wire_requests": 2,
+      "wire_serialized_bytes": [
+        2885,
+        4258
+      ],
+      "schema_bytes": 1900,
+      "exact": true,
+      "elapsed_ms": 282
+    }
+  ],
+  "observer_control": {
+    "exact_native_text_equality": true,
+    "narrow_observer_elapsed_ms": 282,
+    "narrow_observer_off_elapsed_ms": 278,
+    "wire_request_bytes": [
+      2885,
+      4258
+    ],
+    "no_new_receipt": true
+  },
+  "metrics": {
+    "dsh_read_context": [
+      2,
+      2,
+      0,
+      30736,
+      30736,
+      30736
+    ],
+    "dsh_grep_context": [
+      2,
+      2,
+      0,
+      20411,
+      20411,
+      20411
+    ],
+    "dsh_glob_context": [
+      2,
+      2,
+      0,
+      654,
+      654,
+      654
+    ],
+    "host_failure": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ]
+  },
+  "ledger_rows": 7,
+  "no_source_text": true,
+  "failed_read_raw": true,
+  "workbench_scope_skips": 6,
+  "workbench_compressions": 0,
+  "skip_only_workbench_stats_persisted": false
+}

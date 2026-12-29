@@ -1,0 +1,18 @@
+{
+  "version": "1.6.4-dev.1",
+  "candidate_sha256": "15afc20d12f3c683c724ff9d289c8d87fb47b551987626adb37309e87429e3ff",
+  "stable_sha256": "d438500dd01536bc1c354c9cc7e0081c4b4e9d7aca7843deb43f1b3b10129857",
+  "checks": [
+    "checksum Lodecut-v1.6.3-core-linux-x64.tar.gz",
+    "checksum Lodecut-v1.6.4-dev.1-core-linux-x64.tar.gz",
+    "installed previous native host executables",
+    "upgraded exact candidate native host bytes",
+    "upgrade preserves existing hook/settings bytes",
+    "native installed Codex guidance contains query modes",
+    "native targeted doctors pass",
+    "installed native host exact batch query and one producer",
+    "installed native exact recovery after source changed",
+    "rollback exact stable executables and configuration",
+    "remove preserves user configuration"
+  ]
+}
