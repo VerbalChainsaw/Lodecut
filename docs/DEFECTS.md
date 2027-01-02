@@ -20,3 +20,7 @@ The adversarial scan of December 23, 2026, its fixes and the known limits are in
 ## Slow partial-line presentation (Windows native)
 
 Reproduced installed stable splitting a literal progress line with generated recovery metadata after an earlier preview and quiet partial write. Fixed complete-record boundaries in filter.go; regression tests verify intact literal line, retained repetitive-record folding and exact byte recovery. Installed Windows CLI and Codex 1.6.3+windows.2. See the running PROGRESS.MD receipt for matched before/after bytes, latency and recovery. No universal savings claim.
+
+## Redundant successful native diagnostic excerpt (Windows)
+
+Reproduced real successful Git history inflating 28,198 raw bytes by 1,533 bytes because eight historical subjects were promoted into the early diagnostic excerpt. Known-success raw supplementation now chooses actual severity/logger/compiler records and leaves original output/recovery untouched. Verified installed Windows 1.6.3+windows.3 displayed 28,517 bytes with zero false diagnostic rows; hidden actual warning now surfaced, failure and repetitive control recovery unchanged. Full matched native bytes and latency in PROGRESS.MD.

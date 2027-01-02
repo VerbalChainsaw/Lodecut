@@ -122,3 +122,39 @@ func TestFrontloadRecoveryMovesHintOnceAndKeepsPreview(t *testing.T) {
 		t.Fatal("distinct data changed")
 	}
 }
+
+func TestSuccessfulSupplementKeepsRealLateDiagnosticsNotHistorySubjects(t *testing.T) {
+	t.Setenv("LODECUT_STATE_DIR", t.TempDir())
+	var raw bytes.Buffer
+	for i := 0; i < 800; i++ {
+		fmt.Fprintf(&raw, "%040x 2027-01-02 12:00:00 -0600 fix expected failure in a historical work item %04d\n", i, i)
+	}
+	for _, message := range []string{"WARNING late actual warning", "[worker] ERROR: late actual error", "2027-01-02T12:00:00Z WARN late timestamped warning", "src/main.go:71:2: warning: late compiler warning"} {
+		raw.WriteString(message + "\n")
+	}
+	original := raw.Bytes()
+	success := supplementLongForOutcome(original, 0, true)
+	if !bytes.HasSuffix(success, original) {
+		t.Fatal("successful raw stream changed")
+	}
+	header := success[:len(success)-len(original)]
+	if bytes.Contains(header, []byte("historical work item")) {
+		t.Fatal("ordinary historical words promoted to diagnostics")
+	}
+	for _, message := range []string{"late actual warning", "late actual error", "late timestamped warning", "late compiler warning"} {
+		if !bytes.Contains(header, []byte(message)) {
+			t.Fatalf("genuinely hidden diagnostic missing: %s", message)
+		}
+	}
+	failure := supplementLongForOutcome(original, 0, false)
+	if !bytes.Contains(failure[:len(failure)-len(original)], []byte("historical work item")) {
+		t.Fatal("unknown/failure broad excerpt changed")
+	}
+	if len(success) >= len(failure) {
+		t.Fatal("successful output did not reduce supplemental inflation")
+	}
+	restored, err := engine([]string{"recall", nativeID(original), "--full"}, nil)
+	if err != nil || !bytes.Equal(restored, original) {
+		t.Fatalf("exact recovery failed: %v", err)
+	}
+}

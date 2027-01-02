@@ -222,7 +222,7 @@ func filterHeld(in io.Reader, out io.Writer, mode string, producerOK func() bool
 		if machineData(buf) {
 			return structuredEvidence(buf, n, mode, producerOK)
 		}
-		return supplementLong(buf, n)
+		return supplementLongForOutcome(buf, n, producerOK != nil && producerOK())
 	}, pruneRecall, firstPreview, nextPreview, true, machineData, quiet, longest)
 }
 
