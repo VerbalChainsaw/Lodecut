@@ -474,3 +474,82 @@ func TestSecretScanIsFast(t *testing.T) {
 		t.Log(took)
 	}
 }
+
+// A slow producer can write a human progress line in separate chunks. A
+// recovery header or folded marker must not split that actual line.
+func TestSlowPartialProgressLineStaysIntact(t *testing.T) {
+	snapshotTestEnv(t)
+	r, w := io.Pipe()
+	defer r.Close()
+	defer w.Close()
+	out := make(chan []byte, 32)
+	done := make(chan error, 1)
+	go func() {
+		done <- filterHeld(r, previewWriter{out}, "--terminal-store", nil, 40*time.Millisecond, time.Hour)
+	}()
+	prefix := "Preparing database migration: "
+	if _, err := io.WriteString(w, prefix); err != nil {
+		t.Fatal(err)
+	}
+	seen := string(nextWrite(t, out))
+	if seen != prefix {
+		t.Fatalf("unexpected live prefix %q", seen)
+	}
+	var tail strings.Builder
+	tail.WriteString("completed successfully\n")
+	for i := 0; i < 700; i++ {
+		fmt.Fprintf(&tail, "distinct ordinary diagnostic record %04d: %s\n", i, []string{"ready", "checked", "observed"}[i%3])
+	}
+	if _, err := io.WriteString(w, tail.String()); err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	filterDone(t, done)
+	for len(out) > 0 {
+		seen += string(<-out)
+	}
+	if !strings.Contains(seen, prefix+"completed successfully\n") {
+		t.Fatalf("progress line was split: %.250s", seen)
+	}
+	restored, err := engine([]string{"recall", nativeHintID(t, seen), "--full"}, nil)
+	if err != nil || string(restored) != prefix+tail.String() {
+		t.Fatalf("exact recovery failed: %v", err)
+	}
+}
+
+// An incomplete trailing progress line must not disable compression of all
+// the completed repeated lines that preceded it.
+func TestQuietFlushFoldsOnlyCompleteRecords(t *testing.T) {
+	snapshotTestEnv(t)
+	r, w := io.Pipe()
+	defer r.Close()
+	defer w.Close()
+	out := make(chan []byte, 32)
+	done := make(chan error, 1)
+	go func() {
+		done <- filterHeld(r, previewWriter{out}, "--terminal-store", nil, 40*time.Millisecond, time.Hour)
+	}()
+	prefix := strings.Repeat("waiting for migration lock\n", 250) + "Migration: "
+	if _, err := io.WriteString(w, prefix); err != nil {
+		t.Fatal(err)
+	}
+	seen := string(nextWrite(t, out))
+	if !strings.Contains(seen, "[x250]") || !strings.HasSuffix(seen, "Migration: ") {
+		t.Fatalf("complete records or literal suffix lost: %.250s", seen)
+	}
+	if _, err := io.WriteString(w, "ready\n"); err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	filterDone(t, done)
+	for len(out) > 0 {
+		seen += string(<-out)
+	}
+	if !strings.Contains(seen, "Migration: ready\n") {
+		t.Fatalf("partial line split: %.250s", seen)
+	}
+	restored, err := engine([]string{"recall", nativeHintID(t, seen), "--full"}, nil)
+	if err != nil || string(restored) != prefix+"ready\n" {
+		t.Fatalf("exact recovery failed: %v", err)
+	}
+}

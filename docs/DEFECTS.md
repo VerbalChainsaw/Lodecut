@@ -16,3 +16,7 @@ The adversarial scan of December 23, 2026, its fixes and the known limits are in
 ## Local successor boundary fixes
 
 [Reproducers and before/after evidence](evidence/successor-20261223.md) cover deterministic Unix snapshot lock contention, incorrect complete receipts and late descendant output, Linux literal color-flag parity, and the long-prefix search compression gap. The original 1.6.0 packaged Linux executable reproduces the lock defect; do not equate its earlier installation proof with a successful repeat capture.
+
+## Slow partial-line presentation (Windows native)
+
+Reproduced installed stable splitting a literal progress line with generated recovery metadata after an earlier preview and quiet partial write. Fixed complete-record boundaries in filter.go; regression tests verify intact literal line, retained repetitive-record folding and exact byte recovery. Installed Windows CLI and Codex 1.6.3+windows.2. See the running PROGRESS.MD receipt for matched before/after bytes, latency and recovery. No universal savings claim.

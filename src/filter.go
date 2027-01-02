@@ -464,12 +464,26 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 			return nil
 		}
 		view := segment
-		if allowExpanded && len(segment) >= 512 && eligibleNative(buf) && !machineData(buf) && !hasFoldMarkers(buf) {
-			short := foldAfter(buf[:previewed], segment)
-			before, after := estimatedTokens(segment), estimatedTokens(short)
+		// An idle flush can expose an unfinished line. Fold only whole
+		// records, preserving literal prefixes and suffixes on either side.
+		start, wholeEnd := previewed, end
+		if start > 0 && buf[start-1] != '\n' {
+			if n := bytes.IndexByte(buf[start:end], '\n'); n >= 0 {
+				start += n + 1
+			} else {
+				start = end
+			}
+		}
+		if wholeEnd > start && buf[wholeEnd-1] != '\n' {
+			wholeEnd = start + bytes.LastIndexByte(buf[start:wholeEnd], '\n') + 1
+		}
+		complete := buf[start:wholeEnd]
+		if allowExpanded && len(complete) >= 512 && eligibleNative(buf) && !machineData(buf) && !hasFoldMarkers(buf) {
+			short := foldAfter(buf[:start], complete)
+			before, after := estimatedTokens(complete), estimatedTokens(short)
 			if before-after >= 24 && after*100 <= before*85 {
-				view = short
-				folded = append(folded, [2]int{previewed, end})
+				view = insertAfterPreview(buf[previewed:start], short, buf[wholeEnd:end])
+				folded = append(folded, [2]int{start, wholeEnd})
 			}
 		}
 		previewed = end
@@ -547,6 +561,19 @@ func filterCoreGuarded(in io.Reader, out io.Writer, compact func([]byte, int) []
 			if !passthrough {
 				result := buf[previewed:]
 				compressed := false
+				if errors.Is(read.err, io.EOF) && previewed > 0 && buf[previewed-1] != '\n' {
+					// Complete the literal progress line (including a split
+					// UTF-8 rune) before introducing any generated evidence.
+					end := len(buf)
+					if newline := bytes.IndexByte(buf[previewed:], '\n'); newline >= 0 {
+						end = previewed + newline + 1
+					}
+					if err := write(buf[previewed:end]); err != nil {
+						return err
+					}
+					previewed = end
+					result = buf[previewed:]
+				}
 				if errors.Is(read.err, io.EOF) {
 					compacted := compact(buf, previewed)
 					// Only emit a compressed result if the early prefix still
